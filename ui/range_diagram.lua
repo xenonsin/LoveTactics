@@ -22,6 +22,13 @@ local MAX_CELL = 15                    -- cap so short ranges don't balloon
 local MIN_CELL = 8                     -- floor so long ranges stay legible
 local GAP = 1                          -- hairline gap baked into the step
 
+-- The farthest any two tiles of a fight board sit apart (corner to corner, Manhattan). A reach at or
+-- past it covers the whole board, so the tooltip says "anywhere" instead of drawing it.
+function RangeDiagram.boardSpan()
+    local Arena = require("models.arena")
+    return (Arena.COLS - 1) + (Arena.ROWS - 1)
+end
+
 -- Build the drawable layout for `ab`, fitting within `maxWidth` px. Returns nil when the ability
 -- has no reach to picture (a self-only cast, range 0) so the caller can simply skip the block.
 --
@@ -34,6 +41,8 @@ function RangeDiagram.layout(ab, maxWidth, range)
     if range < 1 then return nil end -- range 0 == self: nothing to diagram
 
     local n = 2 * range + 1 -- one row/col per tile across the widest span of the diamond
+    -- A diamond that cannot fit at the legible floor is not a picture -- it would spill off its box.
+    if maxWidth and n * MIN_CELL > maxWidth then return nil end
     local step = math.max(MIN_CELL, math.min(MAX_CELL, math.floor(maxWidth / n)))
     local size = n * step
 

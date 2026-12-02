@@ -460,20 +460,30 @@ return {
                 "mastery must not cost two whole rifts: %d against the %d a worked run banks",
                 mastery, worked))
 
-            -- EVERY RUNG THE SAME, WHICH IS WHY IT IS FLAT. This case asked the opposite until the
-            -- ladder was re-cut -- "the top rung must cost meaningfully more than the bottom one" --
-            -- and the triangle it was protecting is what front-loaded the shelf: rung 1 cost 1.9
-            -- fights, so a third of the way through floor ONE the city opened 42 rows, and the ladder
-            -- was spent by floor 12 of 15. The escalation lives in the RUNG COUNT now (fifteen
-            -- decisions to keep committing, not eight).
+            -- FRONT-LOADED, BUT NOT THE TRIANGLE (models/class.lua's note, 2026-11-23). The ladder was
+            -- flat until the class-level equip gate made a body's level decide what it can wear; it is
+            -- cheap at the front now, so a diving body keeps pace with its finds. What this holds is the
+            -- shape's two guard rails. The FIRST rung must still cost real play -- the old triangle's cost
+            -- a fifth of a rung, 1.9 fights, and opened 42 rows a third of the way through floor one --
+            -- and every rung must cost more than the one before, so the top stays a climb.
             local first = Class.classLevelCost(1)
             local last = mastery - Class.classLevelCost(Class.CLASS_LEVEL_CAP - 1)
-            assert(last == first, "every rung costs the same, the top one included")
-            -- ...AND A RUNG IS STILL READ IN FLOORS, which is what keeps the stretch honest: the
-            -- surcharge for a repeatable floor is a fraction of a floor per rung, not a free hand.
-            local floors = first / (PER_FIGHT * WORKED)
+            assert(last > first, "the top rung costs more than the first")
+            for n = 2, Class.CLASS_LEVEL_CAP do
+                local rung = Class.classLevelCost(n) - Class.classLevelCost(n - 1)
+                local prev = Class.classLevelCost(n - 1) - Class.classLevelCost(math.max(0, n - 2))
+                assert(rung >= prev, string.format("rung %d costs %d, less than the %d before it", n, rung, prev))
+            end
+            local firstFights = first / PER_FIGHT
+            assert(firstFights >= 3, string.format(
+                "the first rung must not open inside floor one's opening fights: %d buys %.1f fights",
+                first, firstFights))
+            -- ...AND THE AVERAGE RUNG IS STILL READ IN FLOORS, which is what keeps the stretch honest:
+            -- the surcharge for a repeatable floor is a fraction of a floor per rung, not a free hand.
+            local floors = (mastery / Class.CLASS_LEVEL_CAP) / (PER_FIGHT * WORKED)
             assert(floors > 1 and floors <= 1.5, string.format(
-                "a rung is a floor and a bit: %d buys %.2f floors of committed play", first, floors))
+                "an average rung is a floor and a bit: %.1f buys %.2f floors of committed play",
+                mastery / Class.CLASS_LEVEL_CAP, floors))
         end,
     },
 

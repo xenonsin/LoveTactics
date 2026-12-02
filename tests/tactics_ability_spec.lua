@@ -282,12 +282,12 @@ return {
         end,
     },
     {
-        name = "Mark Target marks a foe; Called Shot hits a marked foe harder than an unmarked one",
+        name = "Mark Target marks a foe; Called Shot spends the mark on a big shot and only scratches anyone else",
         fn = function()
             local caster = withGrid("character_archer", { "ability_mark_target", "weapon_iron_bow", "ability_called_shot" })
-            -- Both foes inside the iron bow's 3: Called Shot borrows the bow's reach (rangeFromAdjacent).
             local c = Combat.new(arena(8, 8), { unit(caster, 1, 1) },
-                { unit(dummy("character_bandit"), 1, 4), unit(dummy("character_bandit"), 2, 3) })
+                { unit(dummy("character_bandit"), 1, 4), unit(dummy("character_bandit"), 2, 3),
+                  unit(dummy("character_bandit"), 7, 7) })
             local u = c.units[1]
             u.char.stats.stamina.current = 60
             local mark = itemOf(u.char, "ability_mark_target")
@@ -309,7 +309,18 @@ return {
             assert(Combat.useItem(c, u, called, 1, 4), "called shot on the marked foe")
             local markDmg = markHp - marked.char.stats.health.current
 
-            assert(markDmg > plainDmg, "the marked foe takes more (double + the defense cut)")
+            assert(markDmg > plainDmg, "the marked foe takes more")
+            assert(not Status.has(marked, "status_mark"), "the shot spends the Mark")
+            -- A scratch: a quarter of the ability's own figure, flat, the bearer's Attack not added.
+            local own = called.activeAbility.damage
+            assert(plainDmg >= 1 and plainDmg <= math.max(1, math.floor(own / 4)),
+                "the unmarked foe takes only a scratch (took " .. plainDmg .. ")")
+            -- Raw: the marked shot ignores Defense, so the Mark's own Defense cut bought it nothing.
+            assert(markDmg >= own * 2, "the marked shot lands at least double its own figure (took " .. markDmg .. ")")
+
+            -- The bow's reach, borrowed (rangeFromAdjacent): the far corner is past the iron bow's 3.
+            refresh(c, u)
+            assert(not Combat.useItem(c, u, called, 7, 7), "called shot goes no farther than the bow beside it")
         end,
     },
     {

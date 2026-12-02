@@ -201,7 +201,7 @@ The codebase is organized into layers loaded via `require()`. See
   ordinary draws (`Descent.floorPool`), excused the light-fight filter because **every class open on a
   floor must stand in some party there** -- a body drops from its own class shelf half the time and its
   parents' the other half (`Spoils.lootSharesOf`), so the parties are what keep every shelf droppable.
-  Sixteen race items are the game's ONE equip gate (`Character.canCarry`; docs/classes.md says why). The
+  Sixteen race items carry a race equip gate (`Character.canCarry`; docs/classes.md says why). The
   wiki prints them on their own Adventurers page, apart from the bestiary.
 
   **THE HIRING BOARD OPENS ON TRIP 3** (2026-10-24; it waited on the Crown for a week before that): its room
@@ -257,8 +257,10 @@ The codebase is organized into layers loaded via `require()`. See
   `buildings/`, `quests/`, plus `player.lua`). Models copy these into mutable runtime state;
   blueprints stay immutable. Weapons additionally follow a per-family contract (axes cleave,
   daggers bleed) — see [docs/weapons.md](docs/weapons.md), enforced by `tests/weapon_spec.lua`.
-  Every item also belongs to a **class**, which is the vendor shelf that stocks it and never an equip
-  gate (anyone can carry anything) — see [docs/classes.md](docs/classes.md), enforced by
+  Every item also belongs to a **class**, which is the vendor shelf that stocks it **and an equip gate**:
+  a piece above rung 0 needs its wearer at `unlockLevel` IN THAT EXACT CLASS (`Character.canEquip`,
+  asked only where a player equips, never by `addItem`, which fights use too; consumables exempt; a
+  find still lands in the bag) — see [docs/classes.md](docs/classes.md), enforced by
   `tests/class_spec.lua`. An item's `unlockLevel` is its **grade rank, derived not authored** — what a
   thing is worth sets where it sits — and only three kinds of thing carry a `price` at all: abilities,
   consumables, and a house's opening weapon. **Everything else is found in the rift** -- and a counter
@@ -267,9 +269,12 @@ The codebase is organized into layers loaded via `require()`. See
   backstop that guarantees the piece is reachable at all.
 
   **ONE LADDER, ONE FIELD, ONE RUNG PER FLOOR.** `unlockLevel` runs `0..Class.CLASS_LEVEL_CAP`, the cap
-  is **15 — the floor count** (`Descent.FLOORS`), and a rung costs a floor and a quarter of
-  committed play (`Class.CLASS_LEVEL_STEP = 28`, linear -- a floor measures 22.5 since the 2026-10-24
-  reset cut a floor to about four fights, `. floor-fights`; it was 50 against the persistent rift's ten). So the class level that buys a piece and the floor
+  is **15 — the floor count** (`Descent.FLOORS`), and an AVERAGE rung costs a floor and a quarter of
+  committed play (`Class.CLASS_LEVEL_STEP = 28` -- a floor measures 22.5 since the 2026-10-24
+  reset cut a floor to about four fights, `. floor-fights`; it was 50 against the persistent rift's ten).
+  **The curve is FRONT-LOADED (2026-11-23)**: rung 1 costs half an average rung (`CLASS_LEVEL_FRONT`) and
+  each rung after costs 2 more (14, 16 ... 42), total held at 420, so a diving body keeps pace with the
+  equip gate's finds to about floor ten. `Class.classLevelCost` is the only place the curve lives. So the class level that buys a piece and the floor
   the rift gives it up at are the same number, which is what `tools/drop_tier.lua` always claimed and could not
   deliver while the cap was 8 against fifteen floors. It WAS two fields -- `unlockQuests` (a grade rank
   named for the retired quest board) and `dropTier` (a depth counting from 1) -- with 231 blueprints
@@ -350,11 +355,6 @@ The codebase is organized into layers loaded via `require()`. See
   richer purse (`Spoils.endPurse`) — and what keeps an underground purchase from being priced against a
   permanent upgrade is a ceiling rather than a second purse (`Spoils.askingPrice`). See
   [docs/economy.md](docs/economy.md); `tests/economy_spec.lua` is what keeps it that way.
-- **`assets/`** — images/audio/maps referenced by path from data files (e.g.
-  `assets/hub/city.png`), loaded lazily through `models/sprite.lua`. A missing file resolves to its
-  path string rather than crashing, so art can land incrementally — which also means the art debt is
-  invisible without a sweep. [docs/art-assets.md](docs/art-assets.md) holds the specs, sourcing and
-  artist brief; `& "E:\LOVE\lovec.exe" . art-report` counts what is still outstanding.
   **GOLD IS A STACK, AND NONE GOES DOWN (2026-11-24).** The coin is an item
   (`data/materials/material_gold.lua`, a `currency` material kept out of every forging-stock count):
   one slot in the stash in town, one in the bag underground. `player.gold` is a VIEW onto the stack in
@@ -363,6 +363,11 @@ The codebase is organized into layers loaded via `require()`. See
   writers spend the right coin unchanged. The bag starts every run empty and the Gate opens no purse:
   a run spends what it finds, a wipe loses the bag's coin, the hoist and the mule can send it up, and
   climbing out merges it onto the shelf. `tests/gold_stack_spec.lua`.
+- **`assets/`** — images/audio/maps referenced by path from data files (e.g.
+  `assets/hub/city.png`), loaded lazily through `models/sprite.lua`. A missing file resolves to its
+  path string rather than crashing, so art can land incrementally — which also means the art debt is
+  invisible without a sweep. [docs/art-assets.md](docs/art-assets.md) holds the specs, sourcing and
+  artist brief; `& "E:\LOVE\lovec.exe" . art-report` counts what is still outstanding.
 - **`art/`** — hand-made and commissioned art, **tracked** (where `assets/` is gitignored build output).
   `. art-build` regenerates every composed icon and token unconditionally, then copies `art/` over
   `assets/` so drawn art wins by landing second; `. art-build stale` fails when `assets/` is behind its

@@ -118,6 +118,11 @@ function PoolGrid.new(opts)
     -- `emptyText() -> string|nil`, optional: what an empty well says when the host, not the counter,
     -- is what emptied it (see the draw). Nil for every pool that cannot narrow itself.
     self.emptyText = opts.emptyText
+    -- `isShut(item, cell) -> bool`, optional: a STASH cell the host says cannot be used here -- the
+    -- Loadout's piece above the selected member's class level (Character.canEquip). Drawn with the same
+    -- wash and padlock as a shut store cell, because it is the same answer: a gate, climbed by playing.
+    -- The piece stays in the cell and can still be picked up and moved; the sentence is the host's.
+    self.isShut = opts.isShut
     self.cell = opts.cell or CELL
     self.gap = opts.gap or GAP
     self.arrows = opts.arrows ~= false
@@ -451,7 +456,7 @@ function PoolGrid:drawCell(i, sx, sy)
         love.graphics.setFont(self.smallFont)
         Theme.set(Theme.accentWeapon)
         love.graphics.printf("sold", sx, sy + 3, CELL - badgeInset, "right")
-    elseif cell.locked then
+    elseif cell.locked or (self.mode ~= "store" and self.isShut and self.isShut(item, cell)) then
         Theme.set(Theme.mount, 0.6)
         love.graphics.rectangle("fill", sx, sy, CELL, CELL, 6, 6)
         local lw, lh = 20, 22

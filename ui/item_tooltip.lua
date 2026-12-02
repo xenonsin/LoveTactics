@@ -310,6 +310,16 @@ local function buildBlocks(item, actor, innerW, out, owner, warn)
             value = Item.classDisplayName(item.class),
             valueColor = Class.isRoot(item.class) and CLASS or DISC }
     end
+    -- WHAT IT ASKS OF ITS WEARER (Character.levelRequirement): the level in its own class a body must
+    -- hold to put it on. Red when the card is about a body that is short of it -- the row says the same
+    -- thing the Loadout's refusal says, so a player reads the gate before reaching for the piece.
+    local needClass, needLevel = Character.levelRequirement(item)
+    if needClass then
+        local short = owner and Class.classLevel(owner, needClass) < needLevel
+        blocks[#blocks + 1] = { kind = "stat", label = "Needs",
+            value = Item.classDisplayName(needClass) .. " " .. needLevel,
+            valueColor = short and WARN or nil }
+    end
 
     if item.tags and #item.tags > 0 then
         blocks[#blocks + 1] = { kind = "sep" }
@@ -513,15 +523,24 @@ local function buildBlocks(item, actor, innerW, out, owner, warn)
             -- range stands, which is the floor every qualifying weapon clears.
             local range = (owner and Combat.borrowedRange(owner, item)) or ab.range or 1
             local rangeText = tostring(range)
-            if ab.minRange and ab.minRange > 1 then
+            local minRange = ab.minRange and ab.minRange > 1 and ab.minRange or nil
+            -- A REACH PAST THE BOARD IS "ANYWHERE", AND IS SAID RATHER THAN DRAWN. Called Shot authors
+            -- 30 to mean "any tile in sight"; printed as a number and pictured as a diamond it was a
+            -- 61-tile map spilling off the tooltip, promising a figure no fight board can hold.
+            local boardWide = range >= RangeDiagram.boardSpan()
+            if boardWide then
+                local reach = ab.requiresSight and "in sight" or "anywhere"
+                rangeText = minRange and (minRange .. "+ " .. reach)
+                    or (ab.requiresSight and "Any in sight" or "Anywhere")
+            elseif minRange then
                 -- A weapon with a dead zone shows the band it can hit (e.g. "2-3") rather than just the max.
-                rangeText = ab.minRange .. "-" .. range
+                rangeText = minRange .. "-" .. range
             end
             blocks[#blocks + 1] = { kind = "stat", label = "Range", value = rangeText }
             -- A little diamond map of that reach beneath the number: the caster at the centre, the
             -- tiles it can strike tinted green (a friendly cast) or red (a hostile one). The shelf reads
             -- the same three colours the board does, so an item's reach is one picture wherever it is met.
-            local diagram = RangeDiagram.layout(ab, innerW, range)
+            local diagram = not boardWide and RangeDiagram.layout(ab, innerW, range)
             if diagram then
                 blocks[#blocks + 1] = { kind = "rangediag", layout = diagram, color = bandColor }
             end

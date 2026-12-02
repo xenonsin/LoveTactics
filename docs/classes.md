@@ -9,27 +9,45 @@ quietly loses its weapons — or claims a keyword no item of its own actually ha
 
 ## A class is a shelf with a point of view
 
-An item's `class` decides **which vendor stocks it**, and nothing else. It never gates who may equip
-it: anyone can carry anything (`models/item.lua`). That is not an oversight to be fixed later, it is
-the point — it is what lets a player build a bespoke class by mixing shelves. A ninja is mage gear on
-a rogue.
+An item's `class` decides **which vendor stocks it**, and **what a body must have climbed to wear it**.
 
-So a class does not say *who may carry this*. It says *what kind of answer this is*.
+> **THE CLASS-LEVEL GATE (2026-11-23).** A piece above rung 0 (`unlockLevel > 0`) needs its wearer to
+> hold that level **in the piece's own class** -- exactly that class: not a parent, not a crossing
+> built on it (`Character.canEquip`, `Character.levelRequirement`). It answers the question left open
+> in the race round below. Until then anyone could carry anything, and a find was better gear the
+> moment it dropped, so a body never grew into anything. Now `unlockLevel` is the floor that gives a
+> piece up, the rung a shelf deals it at, and the level a body wears it at.
+>
+> - **Exempt:** consumables (a gate on a draught prices a need) and any class nobody can climb
+>   (`playable = false`, the Creature bucket). Abilities are gated like everything else.
+> - **Finds are still collected.** A piece nobody can wear yet still lands in the bag and rides home.
+>   The gate stops the *landing* in a grid, never the finding.
+> - **It is not `canCarry`.** `Character.addItem` asks `canCarry`, and that is also how a fight moves
+>   gear (a steal, a summon's kit, an enemy's drop list). The level gate is asked only where a player
+>   equips (`ui/panels/party.lua`'s `refuseCarry`). A piece already in a grid, such as a companion's
+>   own kit or a hire's gift, stays and works.
+> - **What it costs mixing shelves:** technique banks only into the declared class, so a rogue's mage
+>   level is whatever it climbed while standing in mage. Off-class gear is worn at the level a body
+>   earned there. A ninja is still mage gear on a rogue, but only a rogue who has stood in mage.
+> - **Readout:** a padlock over the pool cell for the member on the rail, a *Needs Rogue 7* row on the
+>   card (red when that member is short), and on a press, *"Iron Halberd needs Fighter 7. Mira is
+>   Fighter 5."* `tests/equip_level_spec.lua` holds it.
 
-> **ONE EXCEPTION, AND IT IS A RACE, NEVER A CLASS.** The sixteen race items (`models/adventurers.lua`'s
+So a class says *what kind of answer this is*, and how far a body has to climb to give it.
+
+> **THE OTHER GATE IS A RACE.** The sixteen race items (`models/adventurers.lua`'s
 > `RACE_ITEMS` -- Mountain's Root, Flawless Shot, Red Mark...) carry `race = "<race>"`, and no body of
 > another race may equip one (`Character.canCarry`, asked by `Character.addItem` and every Loadout
 > landing path). The author picked a hard gate over three softer options on 2026-10-09 ("The Rift's
-> Adventurers", round 3). It does not reach classes: asked in the same round whether classes should
-> restrict more generally, the answer was left open, and until it is answered every other piece in the
-> game is carried by anyone.
+> Adventurers", round 3), and left open whether classes should restrict more generally. The gate above
+> answers that.
 
 There are three different ideas in this codebase that all sound like "class", and they are decoupled
 on purpose. Keep them apart:
 
 | Idea | What it is | Where it lives |
 |---|---|---|
-| **`class`** | The vendor shelf. **What this file defines.** Never gates equipment. | `item.class`, `Item.CLASSES` |
+| **`class`** | The vendor shelf. **What this file defines.** Also the equip gate: `unlockLevel` in this class. | `item.class`, `Item.CLASSES` |
 | **weapon `family`** | The mechanic a weapon inherits — axes cleave, daggers bleed. | a tag; [weapons.md](weapons.md) |
 | **growth class** | What a character *actually casts*, tallied per use. Emergent, never assigned. | `Character.recordUse` → `Growth.dominantClass` |
 

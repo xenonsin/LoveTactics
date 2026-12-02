@@ -368,10 +368,10 @@ end
 local RACE_PLURAL = { dwarf = "dwarves", elf = "elves", human = "humans", goblin = "goblins",
     kobold = "kobolds", naga = "naga", oni = "oni", orc = "orcs" }
 
--- MAY THIS BODY CARRY THIS ITEM AT ALL? The one equip gate in the game, and it is a RACE gate only:
--- a race item (models/adventurers.lua's RACE_ITEMS) names its race and no other body may equip it
--- (the author, round 3 of "The Rift's Adventurers", 2026-10-09, option C). A class still gates
--- nothing -- docs/classes.md's "anyone can carry anything" holds for every other piece. Takes a live
+-- MAY THIS BODY CARRY THIS ITEM AT ALL? The gate every grid path asks, fights included, and it is a
+-- RACE gate only: a race item (models/adventurers.lua's RACE_ITEMS) names its race and no other body
+-- may equip it (the author, round 3 of "The Rift's Adventurers", 2026-10-09, option C). The CLASS-LEVEL
+-- gate is Character.canEquip below, asked only where a player equips -- see why there. Takes a live
 -- item or a blueprint. Returns false plus the sentence a refusal says.
 function Character.canCarry(char, item)
     -- FORGING STOCK IS NEVER WORN. It sits in the stash or the pack and is spent at the Forge, so a grid
@@ -384,6 +384,45 @@ function Character.canCarry(char, item)
     if not race then return true end
     if char and char.race == race then return true end
     return false, (def.name or "That item") .. " can only be carried by " .. (RACE_PLURAL[race] or race) .. "."
+end
+
+-- WHAT A PIECE ASKS OF ITS WEARER: its class and the level in it, or nil when it asks nothing. A piece
+-- above rung 0 needs its wearer to hold that level IN THE PIECE'S OWN CLASS -- exactly that class, not a
+-- parent or a crossing built on it (the author, 2026-11-23), so a Rogue who moved on to Ninja at Rogue 5
+-- wears rogue gear to tier 5 until they stand in Rogue again. `unlockLevel` is the one tier field (the
+-- grade rank, which is also the floor the rift gives the piece up at). Consumables ask nothing: a gate
+-- on a draught prices a need. Nor does a class nobody can climb (`playable = false`, the Creature
+-- bucket) -- a requirement no body can ever meet is not a gate, it is a lock with no key.
+function Character.levelRequirement(item)
+    if not item or Item.isStackable(item) then return nil end
+    local def = Item.defs[item.id] or item
+    local need, class = def.unlockLevel or 0, def.class
+    if need <= 0 or not class then return nil end
+    local classDef = require("models.class").defs[class]
+    if not classDef or classDef.playable == false then return nil end
+    return class, need
+end
+
+-- MAY THIS BODY PUT THIS PIECE IN ITS GRID? Character.canCarry plus the class-level gate above.
+--
+-- A SEPARATE QUESTION FROM canCarry, AND IT HAS TO STAY ONE. canCarry is asked by Character.addItem,
+-- which is also how a fight moves gear: a thief's steal, a summon's kit, a mask, a slime's strip, an
+-- enemy fielded with its drop list. None of those bodies has climbed anything, and folding the level
+-- gate in there would silently empty every one of them. This is asked where a PLAYER lands a piece on
+-- a member (ui/panels/party.lua's refuseCarry) and nowhere else. A piece already in a grid stays and
+-- works -- a companion's own kit, a hire's gift -- the gate stops the landing, not the wearing.
+-- Returns false plus the sentence the Loadout says.
+function Character.canEquip(char, item)
+    local ok, why = Character.canCarry(char, item)
+    if not ok then return false, why end
+    local class, need = Character.levelRequirement(item)
+    if not class then return true end
+    local held = require("models.class").classLevel(char, class)
+    if held >= need then return true end
+    local def = Item.defs[item.id] or item
+    local cname = Item.classDisplayName(class)
+    return false, string.format("%s needs %s %d. %s is %s %d.", def.name or "That item", cname, need,
+        (char and char.name) or "This body", cname, held), class, need
 end
 
 function Character.addItem(char, item)

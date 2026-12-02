@@ -171,6 +171,11 @@ end
 -- Read off Item.defs by `class`, the field the vendor shelves on, so the showcase is the real shelf.
 -- A body's trophies (`unstocked`, `dropOnly`) are left out: no counter sells them, so they are neither
 -- a fair sample of the shelf nor a goal the class ladder can reach.
+--
+-- PARKED (2026-12-01): the "LEARNED FROM <HOUSE>" block is not drawn in either place it stood (the detail
+-- pane's list and the first pick's compact row). The showcase itself still computes -- tests read it --
+-- so un-parking is this one flag.
+local SHOWCASE_PARKED = true
 local SHELF_ORDER = { weapon = 1, ability = 2, armor = 3, utility = 4, consumable = 5 }
 local poolCache, showcaseCache, instanceCache = {}, {}, {}
 
@@ -1747,6 +1752,7 @@ end
 -- "LEARNED FROM THE COLOSSEUM", as the first pick's compact row: the showcase (see `showcase`), samples across
 -- the ladder and then, a step apart and ringed, the goal at the top of it.
 function ClassEditor:drawShelfBlock(id, x, y, w, floor)
+    if SHOWCASE_PARKED then return y end
     local small = self.fonts.small
     local ICON, GAP, STEP = 34, 6, 14
     if y + small:getHeight() + 6 + ICON > floor then return y end
@@ -1773,6 +1779,7 @@ local KIND = { weapon = "Weapon", ability = "Ability", armor = "Armor", utility 
 
 -- `reserve` is the room the blocks under it will want: a second row is drawn only if it leaves them that.
 function ClassEditor:drawShelfList(id, x, y, w, floor, reserve)
+    if SHOWCASE_PARKED then return y end
     local pool = shelfPool(id)
     if #pool == 0 then return y end
     local small, body = self.fonts.small, self.fonts.body

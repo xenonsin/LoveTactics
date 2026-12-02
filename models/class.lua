@@ -351,34 +351,58 @@ Class.CLASS_LEVEL_CAP = 15
 -- to a hard bound: 19.6 unit-turns over seven bodies is 2.7 turns each, two actions at
 -- TECHNIQUE_PER_ACTION. Playing better cannot move this much, which is the property an anchor wants.
 --
--- LINEAR, AND THE OLD TRIANGLE IS WHY. This was STEP * N * (N+1) / 2, anchored on the same committed
--- descent and correct AT THE BOTTOM -- rung 8 landed at 828 against ~840 banked. What a triangle does
--- is front-load, and measured against the shelf it front-loads catastrophically: rung 1 cost 23, which
--- is 1.9 fights, so the first 42 rows opened a third of the way through floor ONE, rung 2 landed on the
--- floor-one stair and the ladder was MAXED on floor 12 of 15 -- three floors with nothing left to open.
--- Adding rungs makes a triangle worse at that end, not better: at fifteen rungs and the same anchor the
--- step falls to 9 and rung 1 arrives inside the first fight.
+-- FRONT-LOADED, ON PURPOSE, SINCE 2026-11-23 -- and against what this note used to argue, which is kept
+-- below because the failure it records is the one this shape is cut to avoid.
 --
--- AND LINEAR IS THE ONLY CURVE THAT FITS, which is worth writing down because it is not a preference.
--- Ask for the rungs to be evenly spaced in floors -- rung 1 at one floor's play, rung 15 at fifteen
--- times that -- over the family STEP_A * n + STEP_B * n(n+1)/2: A + B = STEP and 15A + 120B =
--- 15 * STEP solve to B = 0 at any STEP. Any rising toll buys its rise by pulling rung 1 in earlier,
--- which is the front-loading failure above. The scale of the whole ladder is a separate decision from
--- its shape, and it is the one the quarter makes: stretching every rung by the same factor keeps B at
--- zero and moves only how many floors the fifteen add up to.
+-- WHY IT TURNED. The class-level EQUIP gate (Character.canEquip) made a body's level the thing that
+-- decides what it can WEAR, and a piece's `unlockLevel` is the floor that gives it up. On the flat
+-- ladder a rung cost a floor and a quarter, so a body diving through the rift fell a rung behind the
+-- finds every four floors: level 6 at floor 8, level 12 at the Crown, and the bag filled with padlocks.
+-- The author asked for FFT's shape (JP to job level 2 is 200 of the 3000 that buys level 8): cheap
+-- early rungs, a steeper top.
 --
--- WHAT THE TRIANGLE WAS PROTECTING IS NOT LOST. Its argument was that a flat ladder makes the decision
--- to keep committing stop being a decision after the second rung. That argument is about how many
--- decisions there are, and there are fifteen now rather than eight -- the escalation moved out of the
--- per-rung toll and into the rung count. What a body pays to keep climbing is a floor, every time, and
--- a floor is the most expensive unit this mode has.
+-- THE SHAPE: the first rung costs HALF the average (CLASS_LEVEL_FIRST), and each rung after it costs
+-- CLASS_LEVEL_RISE more than the last. The two are DERIVED from STEP and FRONT so the TOTAL is unchanged
+-- -- mastery is still STEP * CAP = 420, still the one-and-a-quarter runs the band in tests/growth_spec
+-- pins. Only where the rungs fall inside that total moved. Read in worked floors (22.5 a floor):
+--
+--     rung      1    2    3    4    5    6    7    8   10   12   15
+--     flat    1.2  2.5  3.7  5.0  6.2  7.5  8.7 10.0 12.4 14.9 18.7
+--     now     0.6  1.3  2.1  3.0  4.0  5.1  6.2  7.5 10.2 13.3 18.7
+--
+-- So a committed body stands a rung ahead of the depth for the first four floors, level with it to about
+-- floor ten, and falls behind only at the bottom, where the deepest finds are meant to be grown into.
+--
+-- WHAT THE OLD TRIANGLE GOT WRONG, AND WHY THIS IS NOT IT. It was STEP * n(n+1)/2: the first rung cost a
+-- FIFTH of the average, 1.9 fights, so a third of the way through floor ONE the city opened 42 rows, and
+-- the ladder was spent by floor 12 of 15. Two things differ here. The first rung is HALF the average
+-- (about three and a half fights, the end of floor one), not a fifth. And the total is held, so the
+-- ladder cannot run out early: rung 15 lands where it always did. The shelf DOES open sooner in the
+-- middle -- rung 8's stock by floor 7.5 rather than 10 -- and that is the cost of the shape, accepted
+-- with it.
+--
+-- THE ARGUMENT THAT LINEAR WAS "THE ONLY CURVE THAT FITS" held only for its premise: rungs evenly
+-- spaced in floors. That premise is what was given up. (Over STEP_A * n + STEP_B * n(n+1)/2, even spacing
+-- solves to B = 0 at any STEP; any rise pulls rung 1 earlier, which is now the point.)
 Class.CLASS_LEVEL_STEP = 28
 
+-- The share of an average rung the FIRST rung costs. 1 is the flat ladder; FFT's job levels sit near a
+-- half. Below about a third the first rung lands inside floor one's opening fights and reopens the
+-- triangle's failure above.
+Class.CLASS_LEVEL_FRONT = 0.5
+
+-- Derived, so the total to the cap never moves: rung k costs FIRST + RISE * (k - 1), and the fifteen sum
+-- to STEP * CAP. With STEP 28 and FRONT 0.5 that is 14, 16, 18 ... 42.
+Class.CLASS_LEVEL_FIRST = Class.CLASS_LEVEL_STEP * Class.CLASS_LEVEL_FRONT
+Class.CLASS_LEVEL_RISE = 2 * (Class.CLASS_LEVEL_STEP - Class.CLASS_LEVEL_FIRST) / (Class.CLASS_LEVEL_CAP - 1)
+
 -- The career technique needed to reach class level `n`. Zero at nought, which is the floor every body
--- starts on and the one Balance reads as the item's authored magnitude.
+-- starts on and the one Balance reads as the item's authored magnitude. The ONE place the curve lives:
+-- every reading of a rung -- the level, the progress bar, a seeded hire, a spec's fixture -- asks this.
 function Class.classLevelCost(n)
     n = math.max(0, math.min(Class.CLASS_LEVEL_CAP, n or 0))
-    return Class.CLASS_LEVEL_STEP * n
+    local cost = Class.CLASS_LEVEL_FIRST * n + Class.CLASS_LEVEL_RISE * n * (n - 1) / 2
+    return math.floor(cost + 0.5)
 end
 
 -- What level `char` holds in class or discipline `key`, 0..CLASS_LEVEL_CAP.

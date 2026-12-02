@@ -23,8 +23,8 @@ unlocked.** A vendor's "standing" is nothing more than that count of completed q
 (`Quest.sponsorProgress`); there is no reputation score.
 
 An item's `class` (`fighter`, `priest`, `hunter`, `knight`, `mage`, `rogue`, `alchemist`) decides
-*where you buy* it, never *who may equip it* — anyone can carry anything, which is what lets a
-player build a bespoke class by mixing shelves (a ninja is mage gear on a rogue).
+*where you buy* it, and its `unlockLevel` is the level **in that class** a body must hold to equip it
+(`Character.canEquip`; consumables and rung 0 are exempt — see docs/classes.md).
 
 Each vendor also names a deadly `sin`, and its quest line ends facing that sin's general. Seven
 generals dead opens the Gate Below. Read [story.md](story.md) before adding a quest to the end of a

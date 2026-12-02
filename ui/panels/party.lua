@@ -370,6 +370,8 @@ function Party:layoutPool()
         onSeen = function(item)
             if Player.seeNew(self.player, Player.NEW_STASH, item and item.id) then Player.save() end
         end,
+        -- The padlock on a piece the member on the rail cannot wear yet (Party:outOfReach).
+        isShut = function(item) return self:outOfReach(item) end,
     })
     self.pool.side = self:poolSource()
     self:refreshStash()
@@ -1240,15 +1242,26 @@ function Party:refuseUnread(item)
     return true
 end
 
--- Refuse a race item on a body of another race, out loud (Character.canCarry -- the one equip gate,
--- models/adventurers.lua). Asked at the top of every path that lands a piece on a member, beside
--- refuseUnread, for the same reason: it has to stop the landing, and a refusal with no sentence reads
--- as a dropped click.
-function Party:refuseRace(char, item)
-    local ok, why = Character.canCarry(char, item)
+-- Refuse a piece this member may not wear, out loud: a race item on a body of another race, or a piece
+-- above the member's level in its class (Character.canEquip). Asked at the top of every path that lands
+-- a piece on a member, beside refuseUnread, for the same reason: it has to stop the landing, and a
+-- refusal with no sentence reads as a dropped click.
+function Party:refuseCarry(char, item)
+    local ok, why = Character.canEquip(char, item)
     if ok then return false end
     self:setMsg(why, false)
     return true
+end
+
+-- IS THIS PIECE ABOVE THE SELECTED MEMBER'S LEVEL IN ITS CLASS? What puts the padlock on a pool cell.
+-- The level gate alone, not the whole of Character.canEquip: the padlock says "climb to open this", and
+-- a race item or a lump of ore is shut for reasons no amount of climbing changes -- those keep their
+-- sentence on the press and draw plain.
+function Party:outOfReach(item)
+    local char = self:currentChar()
+    if not (char and item) then return false end
+    local class, need = Character.levelRequirement(item)
+    return class ~= nil and require("models.class").classLevel(char, class) < need
 end
 
 -- POOL -> current grid cell. `side` is the container the piece is coming out of (the band or the column
@@ -1257,7 +1270,7 @@ function Party:placeIntoGrid(stashIndex, cell, side)
     local char = self:currentChar()
     if not (char and self.player) then return end
     if self:refuseUnread(self:poolList(side)[stashIndex]) then return end
-    if self:refuseRace(char, self:poolList(side)[stashIndex]) then return end
+    if self:refuseCarry(char, self:poolList(side)[stashIndex]) then return end
     if Item.isBound(char.inventory[cell]) then return end -- a bound relic can't be displaced from its cell
     local incoming = self:poolTake(stashIndex, side)
     if not incoming then return end
@@ -1282,7 +1295,7 @@ function Party:transferStashToGrid(poolIndex, cell, side)
     local stashIndex = self:stashIndex(poolIndex, side)
     local stashItem = self:poolList(side)[stashIndex]
     if not stashItem then return end
-    if self:refuseRace(self:currentChar(), stashItem) then return end
+    if self:refuseCarry(self:currentChar(), stashItem) then return end
     if Item.isStackable(stashItem) and (stashItem.quantity or 1) > 1 then
         self:openQuantityPopup(stashItem, cell, side)
     else
@@ -1520,7 +1533,7 @@ function Party:giveGridItemToMember(cell, memberIdx)
     local item = char.inventory[cell]
     if not item then return end
     if Item.isBound(item) then self.grid:cancelPickup() return end -- a bound relic can't be given away
-    if self:refuseRace(member, item) then self.grid:cancelPickup() return end
+    if self:refuseCarry(member, item) then self.grid:cancelPickup() return end
     Character.removeItem(char, item)
     if not Character.addItem(member, item) then
         -- No room: return it to where it came from (its cell just freed up).
@@ -1541,7 +1554,7 @@ function Party:givePoolItemToMember(poolIndex, memberIdx, side)
     local item = self:poolList(side)[stashIndex]
     if not item then return end
     if self:refuseUnread(item) then self:cancelPoolPickup(); return end
-    if self:refuseRace(member, item) then self:cancelPoolPickup(); return end
+    if self:refuseCarry(member, item) then self:cancelPoolPickup(); return end
     self:poolTake(stashIndex, side)
     if not Character.addItem(member, item) then
         self:poolPut(item, side)
@@ -1602,7 +1615,7 @@ function Party:equipStashItem(poolIndex, side)
     local stashItem = self:poolList(side)[self:stashIndex(poolIndex, side)]
     if not (char and stashItem) then return end
     if self:refuseUnread(stashItem) then return end
-    if self:refuseRace(char, stashItem) then return end
+    if self:refuseCarry(char, stashItem) then return end
     local slot = Character.firstEmptySlot(char)
     if not slot and not self:canMergeStack(char, stashItem) then
         self:setMsg((char.name or "This character") .. "'s inventory is full.", false)
