@@ -744,6 +744,8 @@ function Save.snapshot(player)
         tripsCounted = (runsStarted or (player.tripsCounted or 0) > 0) and (player.tripsCounted or 0) or nil,
         purseTrip = player.purseTrip,
         riftMule = player.riftMule or nil, -- the Rift Mule, found on floor 5 (models/send_up.lua)
+        -- The highest story tier beaten on the quest board (models/quest_board.lua, 2026-12-17).
+        questTier = (player.questTier or 0) > 0 and player.questTier or nil,
         ngPlus = ngPlus,
         campaignsFinished = campaignsFinished,
         day = day,
@@ -1490,6 +1492,7 @@ function Save.restore(snap)
             - ((type(snap.descentRun) == "table") and 1 or 0)),
         purseTrip = tonumber(snap.purseTrip),
         riftMule = snap.riftMule == true or nil, -- absent: not found yet
+        questTier = tonumber(snap.questTier), -- absent: no story tier beaten yet
         -- (`packUpgrades`, the bag steps bought before 2026-11-24, is ignored: the bag has no ceiling.)
         hireBoard = snap.hireBoard and {
             trip = tonumber(snap.hireBoard.trip) or 0,

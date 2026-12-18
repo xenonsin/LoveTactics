@@ -38,6 +38,18 @@ local function ctxFor(party, extra)
     return c
 end
 
+-- Lift the relic park for one case's length (Relic.PARKED, parked again 2026-12-17), so the trip's
+-- machinery is still exercised for real; restored even when the case fails.
+local function withRelics(fn)
+    return function()
+        local was = Relic.PARKED
+        Relic.PARKED = false
+        local ok, err = pcall(fn)
+        Relic.PARKED = was
+        if not ok then error(err, 0) end
+    end
+end
+
 return {
     {
         name = "the registry loads the relic data files with the expected shape",
@@ -556,12 +568,15 @@ return {
     -- THE TRIP (2026-10-24): relics are back as a per-trip layer. See models/relic.lua's banner.
     -- -----------------------------------------------------------------------------------------------
     {
-        name = "the park is lifted: the Altar and the Stone roll again, the Reliquary does not",
+        -- (2026-12-17) PARKED AGAIN with the quest board's return ("park relics"): the flag and the two
+        -- stops' blueprints say so together. The cases below that test the trip's machinery lift the
+        -- flag for their own length (withRelics), which is what the banner promises a park allows.
+        name = "relics are parked: the Altar, the Stone and the Reliquary all stand down",
         fn = function()
-            assert(Relic.PARKED == false, "Relic.PARKED is declared and false")
+            assert(Relic.PARKED == true, "Relic.PARKED is declared and true")
             local Encounter = require("models.encounter")
-            assert(not Encounter.get("encounter_shrine").parked, "the Altar is un-parked")
-            assert(not Encounter.get("encounter_weeping_stone").parked, "the Weeping Stone is un-parked")
+            assert(Encounter.get("encounter_shrine").parked, "the Altar is parked")
+            assert(Encounter.get("encounter_weeping_stone").parked, "the Weeping Stone is parked")
             assert(Encounter.get("encounter_relic_cache").parked,
                 "the Reliquary stays parked: a first-time stair deals the pick of three now")
             local n = 0
@@ -615,7 +630,7 @@ return {
     },
     {
         name = "a stair deals its slate only the first time it is beaten in this run",
-        fn = function()
+        fn = withRelics(function()
             local player = { floors = {} }
             local s = Relic.newState()
             local ids = Relic.offerStair(s, player, 3, { depth = 3 })
@@ -640,11 +655,11 @@ return {
             Relic.offerStair(s2, { floors = {} }, 1, { depth = 1 })
             assert(Relic.answerOffer(s2, nil) == nil and s2.offer == nil and Relic.total(s2) == 0,
                 "skip spends the slate and grants nothing")
-        end,
+        end),
     },
     {
         name = "an elite drops one relic per floor per trip",
-        fn = function()
+        fn = withRelics(function()
             local s = Relic.newState()
             local id = Relic.eliteDrop(s, 2, { depth = 2 })
             assert(id and Relic.defs[id], "the first elite on a floor drops a relic")
@@ -655,7 +670,7 @@ return {
             assert(Relic.eliteDrop(s, 3, { depth = 3 }), "another floor drops its own")
             local nextTrip = Relic.newState()
             assert(Relic.eliteDrop(nextTrip, 2, { depth = 2 }), "a new trip starts the count again")
-        end,
+        end),
     },
     {
         name = "the Weeping Stone's price lasts the trip and is given back at its end",
@@ -697,7 +712,7 @@ return {
     },
     {
         name = "the cart deals two relics beside its gear, re-dealt per trip",
-        fn = function()
+        fn = withRelics(function()
             local enc = { stock = { { id = "some_item", price = 10, bought = false } } }
             Relic.stockMerchant(enc, { depth = 4 }, 1, function(p) return p - 1 end)
             local relics = 0
@@ -714,11 +729,11 @@ return {
             Relic.stockMerchant(enc, { depth = 4 }, 2)
             assert(#enc.stock == 3 and enc.stock[1].id == "some_item", "a new trip keeps the gear")
             assert(not enc.stock[2].bought and not enc.stock[3].bought, "and re-deals the relics")
-        end,
+        end),
     },
     {
         name = "a quit mid-trip keeps the relics, the waiting offer and the Stone's ledger",
-        fn = function()
+        fn = withRelics(function()
             local Save = require("models.save")
             local Descent = require("models.descent")
             local Overworld = require("models.overworld")
@@ -750,6 +765,6 @@ return {
             assert(back.relicState.eliteFloors and back.relicState.eliteFloors["1"],
                 "the floor's elite drop stays spent")
             assert(back.relicState.stoneToll.someone == 4, "the Stone's ledger survives, so the way out can pay it back")
-        end,
+        end),
     },
 }

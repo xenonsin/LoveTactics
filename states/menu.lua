@@ -420,6 +420,24 @@ local function buildDebugMenu()
         -- from what playing it hands over -- and the Inn's visit is on top of that, because the button
         -- is for reaching a company that can walk down rather than one two clicks short of it.
         { label = "Skip Prologue", action = skipPrologue },
+        -- THE QUEST MAP, before the board exists (2026-12-17, step 1 of the quest board's return): a fresh
+        -- company with Act 0 paid out, straight onto a tier-1 test posting (models/quest_run.lua).
+        { label = "Quest Map (test)", action = function()
+            Player.newSlot()
+            require("states.prologue").skip(Player.active)
+            local QuestRun = require("models.quest_run")
+            local run = QuestRun.begin(Player.active, QuestRun.testPosting(1), os.time() % 100000)
+            State.switch(require("states.quest_map"), { player = Player.active, run = run })
+        end },
+        -- THE RIFT, PARKED (2026-12-17): the quest board took its card, and the fifteen floors stay
+        -- reachable here on the most recent save, exactly as they were (states/gate.lua).
+        { label = "Rift (parked)", action = function()
+            local recent = Save.slots()[1]
+            if not (recent and Save.loadable(Save.peek(recent.file))) then return end
+            Player.start(false, recent.file)
+            if not Player.active then return end
+            State.switch(require("states.gate"), { player = Player.active, run = Player.active.descentRun })
+        end },
         -- DRAFT, alone now. It shares none of the campaign's progression and is still being built, which
         -- is what this column is for: a mode lives here until it is worth putting in front of a player.
         --

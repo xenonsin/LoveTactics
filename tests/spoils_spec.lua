@@ -883,27 +883,26 @@ return {
         --
         -- Measured before: floor 8 averaged depth 1.98 with 7.6% of drops near its own tier. After:
         -- 5.21 and 40.7%.
+        -- (2026-12-17) REWRITTEN FOR DROPS ONLY. This measured deep gear arriving off BANDITS on floor
+        -- eight, which only the class-shelf share could pay -- and that share is gone (Spoils.DROPS_ONLY:
+        -- a fight pays its bodies' lists). What survives of "a floor pays gear that belongs to it" is
+        -- the band: nothing a floor pays sits above its ceiling or below its floor.
         name = "a deep floor pays gear that belongs to it",
         fn = function()
             local Character = require("models.character")
-            local function sample(floor)
-                local units = {}
-                for i = 1, 3 do units[i] = { char = Character.instantiate("character_bandit") } end
-                local sum, n = 0, 0
-                for _ = 1, 1500 do
-                    for _, got in ipairs(Spoils.roll({ enemyUnits = units, day = 20,
-                        floorLevel = floor * 2 }).loot) do
-                        sum, n = sum + Spoils.depthOf(Item.defs[got]), n + 1
+            local units = {}
+            for i = 1, 3 do units[i] = { char = Character.instantiate("character_bandit") } end
+            for _, floor in ipairs({ 1, 4, 8, 15 }) do
+                local fl = floor * 2
+                local lo, hi = Spoils.rankBand({ floorLevel = fl, day = 20, kind = "combat" })
+                for _ = 1, 400 do
+                    for _, got in ipairs(Spoils.roll({ enemyUnits = units, day = 20, floorLevel = fl }).loot) do
+                        local d = Spoils.depthOf(Item.defs[got])
+                        assert(d >= lo and d <= hi, "floor level " .. fl .. " paid " .. got
+                            .. " at depth " .. d .. ", outside its band " .. lo .. "-" .. hi)
                     end
                 end
-                assert(n > 200, "floor " .. floor .. " paid almost nothing -- nothing to measure")
-                return sum / n
             end
-
-            local shallow, deep = sample(1), sample(8)
-            assert(deep > shallow * 2, "floor 8 averaged depth " .. string.format("%.2f", deep)
-                .. " against floor 1's " .. string.format("%.2f", shallow)
-                .. " -- what a floor pays has stopped tracking how deep it is")
         end,
     },
     {

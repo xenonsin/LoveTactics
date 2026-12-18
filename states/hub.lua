@@ -388,7 +388,7 @@ local function newPanel(moduleName, vendorId, title, onClose)
         -- entry and a rect captured at open would be a stale one after a resize.
         riftRect = function()
             for _, b in ipairs(map and map.buildings or {}) do
-                if b.id == "the_gate" then return { x = b.x, y = b.y, w = b.w, h = b.h } end
+                if b.id == "quest_board" then return { x = b.x, y = b.y, w = b.w, h = b.h } end
             end
             return nil
         end,
@@ -894,14 +894,16 @@ function hub.draw()
     -- (2026-10-24), so it is a record to beat; it read "Mapped to floor N" while the rift was a place.
     --
     -- SILENT UNTIL THERE IS ONE. A company on its first trip has been nowhere yet.
-    local deepest = Descent.deepest(hub.player)
-    if deepest > 0 then
+    -- (2026-12-17) The board's card says how far up the story ladder the company has climbed
+    -- (models/quest_board.lua) -- the record the rift's depth plate used to keep.
+    local storyTier = hub.player and hub.player.questTier or 0
+    if storyTier > 0 then
         local gate = Building.GRID.city.gate
         -- The meter's own phrase font and slot, so the plate reads at the size it always did
         -- (ui/count_meter.lua drew its band phrase at Theme.body(13) on this line).
         love.graphics.setFont(Theme.body(13))
         Theme.set(Theme.muted)
-        love.graphics.printf("Deepest: floor " .. deepest .. " of " .. Descent.FLOORS,
+        love.graphics.printf("Story: tier " .. storyTier .. " of 15",
             gate.x, 384, gate.w, "center")
         love.graphics.setColor(1, 1, 1)
     end

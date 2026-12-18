@@ -299,10 +299,18 @@ return {
 
         -- Measured rather than read: the draw can come back short at a rank the catalogue is thin at,
         -- so the claim is about the DISTRIBUTION and has to be sampled.
+        -- (2026-12-17) A chest holds what its ground's bodies carry (Spoils.DROPS_ONLY, `dropsFrom`), so
+        -- each sample names the ground: the quest map's own tier-1 and tier-10 grounds.
+        local QuestRun = require("models.quest_run")
+        local Stop = require("models.stop")
+        local function bodies(tier)
+            return Stop.groundBodies(QuestRun.ctx(QuestRun.new(QuestRun.testPosting(tier), tier)))
+        end
+        local shallowBodies, deepBodies = bodies(1), bodies(10)
         local short, deep = 0, 0
         for _ = 1, 60 do
-            short = math.max(short, #Spoils.cache({ floorLevel = 1, day = 1 }))
-            deep = math.max(deep, #Spoils.cache({ floorLevel = 20, day = 12 }))
+            short = math.max(short, #Spoils.cache({ floorLevel = 1, day = 1, dropsFrom = shallowBodies }))
+            deep = math.max(deep, #Spoils.cache({ floorLevel = 20, day = 12, dropsFrom = deepBodies }))
         end
         assert(short >= 2, "a shallow chest never held more than one piece")
         assert(deep >= 2, "a deep chest never held more than one piece")
@@ -311,7 +319,7 @@ return {
         -- reaches. Asserted at the shallow end, which is where a symmetric band used to break it.
         local _, _, centre = Spoils.rankBand({ floorLevel = 1, day = 1 })
         for _ = 1, 40 do
-            for _, id in ipairs(Spoils.cache({ floorLevel = 1, day = 1 })) do
+            for _, id in ipairs(Spoils.cache({ floorLevel = 1, day = 1, dropsFrom = shallowBodies })) do
                 assert(Spoils.depthOf(Item.defs[id]) <= centre,
                     "floor one handed over " .. id .. ", which is ranked deeper than floor one reaches")
             end

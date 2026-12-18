@@ -523,9 +523,10 @@ return {
                     string.format("seed %d: floor %d has %d hoists", seed, floor, countKind(grid, "hoist")))
                 assert(countKind(grid, "relic_cache") == 0, string.format(
                     "seed %d: floor %d placed a Reliquary, which is still parked", seed, floor))
-                if floor == 1 then
+                -- (2026-12-17) Relics are parked again, and the Stone with them: no floor places one.
+                if floor == 1 or require("models.relic").PARKED then
                     assert(countKind(grid, "weeping_stone") == 0, string.format(
-                        "seed %d: floor one placed a Weeping Stone", seed))
+                        "seed %d: floor %d placed a Weeping Stone", seed, floor))
                 else
                     assert(countKind(grid, "weeping_stone") >= 1, string.format(
                         "seed %d: floor %d has no Weeping Stone", seed, floor))
@@ -545,7 +546,9 @@ return {
         assert(one.min == Descent.FLOOR_TEXTURE + select(2, Descent.floorBudget(1, 1)) + hoist,
             "floor one's budget moved with the relics")
         local two, seated = Descent.floorBudget(1, 2)
-        assert(two.min == Descent.FLOOR_TEXTURE + seated + 1 + hoist,
-            "floor two's budget does not make a place for its Weeping Stone")
+        -- (2026-12-17) ...unless relics are parked, when there is no Stone to seat (Descent.relicStops).
+        local stone = require("models.relic").PARKED and 0 or 1
+        assert(two.min == Descent.FLOOR_TEXTURE + seated + stone + hoist,
+            "floor two's budget does not match its Weeping Stone")
     end },
 }

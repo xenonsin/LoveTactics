@@ -876,6 +876,111 @@ local function slotDrawer(day, kind, enemyUnits, scale, floorLevel, player)
     end
 end
 
+-- A FIGHT PAYS ITS BODIES' AUTHORED DROP LISTS, AND NOTHING ELSE (2026-12-17, the quest board's
+-- return: the author's note on M5, "each node pays the authored loot list", and the answer that the
+-- depth-banded draw is removed). Off, slotDrawer above is the whole of it: a rank band, the bodies'
+-- lists at that rank, their class shelves (Spoils.lootSharesOf), any item at the rank when both are
+-- empty, and a share of standing draughts. On, every one of those but the first is gone -- a piece
+-- comes off a `drops` list of a body that stood in the fight (or a chest's `dropsFrom`), the class
+-- shelves are the backstop for everything no body carries (Quest.shelfRung), and a fight whose bodies
+-- carry no list pays its gold and salvage and no piece. The chance rolls in rollLoot are untouched.
+Spoils.DROPS_ONLY = true
+
+-- A BODY'S STANDOUT STAYS A CHASE. Under the old draw a body's deepest piece was diluted by its class
+-- shelf at the same rank; with the shelf gone it stands alone there and would pay whenever that rank
+-- came up. So a pick that lands on a body's top-ranked entry takes it at this chance and otherwise
+-- falls to the rank below -- the author's "a powerful one as low percentage", held by
+-- tests/spoils_spec.lua.
+Spoils.PRIZE_CHANCE = 0.4
+
+-- Draw without repeats from the union of the bodies' lists (and `extra`, a list of character ids whose
+-- lists also count). TWO RULES OF THE OLD DRAW ARE KEPT, because both are about the list itself rather
+-- than about what fills a gap in it: the DEPTH GATE (a piece above the floor's rank band never falls,
+-- however a body carries it) and RANK AS RARITY (a rank is picked off the band the way slotDrawer picks
+-- one, so a body's deep piece stays the rare one -- docs/drops.md). What the company does not hold comes
+-- first; only when every listed piece is held does a body repeat itself.
+local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel)
+    local broken = brokenHeadsIn(enemyUnits)
+    local lo, hi, centre = Spoils.rankBand({ floorLevel = floorLevel, day = day or 1, kind = kind or "combat" })
+    local gated = floorLevel ~= nil
+    local seen, listed, prize = {}, {}, {}
+    -- Each body's top-ranked entry, read off the whole list before the band trims it.
+    local function markPrize(drops)
+        local top
+        for _, id in ipairs(drops or {}) do
+            local d = Item.defs[id] and Spoils.depthOf(Item.defs[id])
+            if d and (not top or d > top) then top = d end
+        end
+        for _, id in ipairs(drops or {}) do
+            if top and Item.defs[id] and Spoils.depthOf(Item.defs[id]) == top then prize[id] = true end
+        end
+    end
+    local function add(id, fromUnit)
+        local def = Item.defs[id]
+        if not def or def.bound or def.noSteal or seen[id] then return end
+        if def.onlyWhenBroken and not (fromUnit and broken[def.onlyWhenBroken]) then return end
+        if gated then
+            local d = Spoils.depthOf(def)
+            if d > hi or d < lo then return end
+        end
+        seen[id] = true
+        listed[#listed + 1] = id
+    end
+    for _, unit in ipairs(enemyUnits or {}) do
+        for _, body in ipairs(bodyDefs(unit)) do
+            if body.drops and #body.drops > 1 then markPrize(body.drops) end
+            for _, id in ipairs(body.drops or {}) do add(id, true) end
+        end
+        -- ...and what the body was CARRYING, which is authored too (its blueprint's kit): the old
+        -- draw's `own` pool held both, and a body's own sword is the plainest loot there is.
+        local char = unit and unit.char
+        if char and char.inventory and not char.dropsWithheld then
+            for _, item in ipairs(Character.eachItem(char) or {}) do
+                if item and item.id then add(item.id, true) end
+            end
+        end
+    end
+    for _, charId in ipairs(extra or {}) do
+        local def = Character.defs[charId]
+        for _, id in ipairs((def and def.drops) or {}) do add(id, false) end
+        -- ...and the kit its blueprint carries, which a fight against it pays too (above).
+        local ok, char = pcall(Character.instantiate, charId)
+        if ok and char and char.inventory then
+            for _, item in ipairs(Character.eachItem(char) or {}) do
+                if item and item.id then add(item.id, false) end
+            end
+        end
+    end
+    local taken = {}
+    local function poolOf(rank, fresh)
+        local pool = {}
+        for _, id in ipairs(listed) do
+            local def = Item.defs[id]
+            if not taken[id] and (fresh == not Spoils.companyOwns(player, id))
+                and (rank == nil or Spoils.depthOf(def) == rank) then
+                pool[#pool + 1] = { id = id, weight = 1 }
+            end
+        end
+        return pool
+    end
+    -- A rank that holds nothing falls to the nearest rank BELOW it, never above: falling up would hand
+    -- a body's standout over every time a shallow rank came up empty, which is the chase collapsing.
+    local function ladder(rank, fresh)
+        if not gated then return pick(poolOf(nil, fresh)) end
+        for r = rank, lo, -1 do
+            local id = pick(poolOf(r, fresh))
+            if id and not (prize[id] and rnd() >= Spoils.PRIZE_CHANCE) then return id end
+        end
+        return nil
+    end
+    return function()
+        local rank = gated and pickRank(lo, hi, centre) or nil
+        local id = ladder(rank, true) or ladder(rank, false)
+        if id then taken[id] = true end
+        return id
+    end
+end
+
 local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, player)
     if override then
         local out = {}
@@ -886,7 +991,8 @@ local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, play
     end
     local bump = math.sqrt(scale or 1)
     local elite = kind == "elite"
-    local fill = slotDrawer(day, kind, enemyUnits, scale, floorLevel, player)
+    local fill = Spoils.DROPS_ONLY and dropsOnlyDrawer(enemyUnits, player, nil, day, kind, floorLevel)
+        or slotDrawer(day, kind, enemyUnits, scale, floorLevel, player)
 
     local out = {}
     if rnd() < math.min(0.95, (elite and 0.90 or 0.55) * bump) then
@@ -938,7 +1044,13 @@ function Spoils.cache(opts)
     opts = opts or {}
     local lo, hi = Spoils.CACHE_PIECES.min, Spoils.CACHE_PIECES.max
     local n = opts.count or (lo + math.floor(rnd() * (hi - lo + 1)))
-    local fill = slotDrawer(opts.day or 1, "treasure", nil, 1, opts.floorLevel, opts.player)
+    -- DROPS ONLY: a chest holds what the ground's bodies carry (`opts.dropsFrom`, character ids), and a
+    -- chest with nobody behind it is empty rather than a depth-banded roll.
+    -- A caller that names NO ground at all (`dropsFrom` nil) is not a quest's chest -- the campfire
+    -- run's deal (models/rogue_run.lua) draws its finds this way -- and keeps the depth-banded draw.
+    local fill = Spoils.DROPS_ONLY and opts.dropsFrom
+        and dropsOnlyDrawer(nil, opts.player, opts.dropsFrom, opts.day, "treasure", opts.floorLevel)
+        or slotDrawer(opts.day or 1, "treasure", nil, 1, opts.floorLevel, opts.player)
 
     local out = {}
     for _ = 1, math.max(0, n) do

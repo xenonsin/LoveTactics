@@ -64,7 +64,7 @@ return {
         { "character_rowan", "The champion wasn't in the report but you did well to take it down.", tag = 2 },
         { "character_rowan", "PLACEHOLDER -- why a champion was on floor one at all, said in front of the guild.", tag = 3 },
         { "character_rowan", "PLACEHOLDER -- what that means for the city above the Rift.", tag = 4 },
-        { "character_rowan", "Let's collect our pay and see what work The Rift is offering, {name}.", tag = 5 },
+        { "character_rowan", "Let's collect our pay and see what work is posted on the Quest Board, {name}.", tag = 5 },
         { "guild", "PLACEHOLDER -- the attendant asks what the company brings up.", tag = 10 },
         { "character_avatar", "PLACEHOLDER -- the avatar lays the Demon Champion's horn on the counter.", tag = 11 },
         { "character_rowan", "PLACEHOLDER -- she stands as the guild's witness: the avatar took it down.", tag = 8 },

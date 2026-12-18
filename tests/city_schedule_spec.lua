@@ -99,7 +99,7 @@ return {
                 if not b.locked then open[#open + 1] = b.id end
             end
             table.sort(open)
-            assert(table.concat(open, ",") == "armory,bastion,the_gate",
+            assert(table.concat(open, ",") == "armory,bastion,quest_board",
                 "trip 0 with nobody hurt is the two ways out plus the knight's shelf; got " .. table.concat(open, ","))
             assert(not Offer.openSet(fresh, Building.defs.cathedral).mend, "nobody is hurt, so nothing to mend")
             assert(not Offer.openSet(fresh, Building.defs.cathedral).shelf, "the priest's shelf is trip 1's")

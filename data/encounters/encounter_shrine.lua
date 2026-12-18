@@ -8,6 +8,7 @@
 return {
     name = "Sin's Altar",
     kind = "shrine",
+    parked = true, -- PARKED AGAIN 2026-12-17 with the relics (Relic.PARKED)
     weight = 1,
     depth = 1,
 }

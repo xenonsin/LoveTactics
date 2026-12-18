@@ -419,6 +419,53 @@ function prologue.runOverworld(quest, resume)
     game.xpCap = prologue.xpCap()
 end
 
+-- THE FLIGHT LEG ON A LINEAR MAP (2026-12-17). The overworld is parked with the rift; the leg is the
+-- quest map's first lesson instead -- eight stops in a line, the same stops in the same order, ending on
+-- the Champion (QuestRun.prologue). It differs from a posting in four ways, all of them Act 0's:
+-- no deployment and no class credit (prologue.runBattle's), a loss retries the fight from a snapshot
+-- rather than wiping, there is no Abandon, and the Champion's fall pays the exit and the horn and hands
+-- back here rather than to the city. runOverworld stays for the parked walk and its spec.
+function prologue.runFlightMap(quest)
+    local p = Player.active
+    Player.restore(p)
+    local QuestRun = require("models.quest_run")
+    local run = QuestRun.prologue(quest)
+    local hooks = { noAbandon = true }
+    function hooks.battle(opts, node)
+        opts.party = p.roster
+        opts.deploy = false
+        opts.classCredit = false
+        opts.xpCeiling = prologue.xpCap().ceiling
+        opts.lossLabel = nil
+        opts.onLoss = nil -- the defeat panel offers Try Again only, as every Act 0 fight does
+        local snapshot = Save.snapshot(p)
+        local retryOpts = opts
+        opts.onRetry = function()
+            local fresh = Save.restore(snapshot)
+            if fresh then
+                for k, v in pairs(fresh) do Player.active[k] = v end
+            end
+            retryOpts.party = Player.active.roster
+            retryOpts.stash = Player.active.stash
+            State.switch(require("states.battle"), retryOpts)
+        end
+    end
+    function hooks.onBossWin()
+        prologue.payExit(Player.active)
+        if Player.materialCount(Player.active, prologue.HORN_ID) < 1 then
+            Player.addMaterial(Player.active, prologue.HORN_ID, 1)
+        end
+        local turnBack = quest.map.objective.opensExit and quest.map.objective.opensExit.scene
+        local Conversation = require("models.conversation")
+        if turnBack and Conversation.defs and Conversation.defs[turnBack] then
+            return Conversation.play(turnBack, prologue.resume)
+        end
+        prologue.resume()
+    end
+    State.switch(require("states.quest_map"), { player = p, run = run, hooks = hooks })
+    if quest.opening then require("models.conversation").play(quest.opening, function() end) end
+end
+
 -- ---------------------------------------------------------------------------
 -- Beat thunk builders
 -- ---------------------------------------------------------------------------
@@ -439,6 +486,12 @@ end
 -- its argument.
 local function overworld(quest)
     return function(resume) prologue.runOverworld(quest, resume) end
+end
+
+-- The leg as it is played now: a linear quest map (prologue.runFlightMap). A saved board cannot resume
+-- it -- a quit mid-leg restarts the leg, which is eight stops long.
+local function flightMap(quest)
+    return function() prologue.runFlightMap(quest) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -479,7 +532,7 @@ local function buildBeats()
         -- the banner and holds it for the next FULL scene. That is now the overworld opening, which
         -- states/game.lua plays with no `deferJoins`, so Conversation.drainJoins folds it on there.
         -- Every companion is announced this way; the prologue does not special-case its first one.
-        overworld(FLIGHT_QUEST),
+        flightMap(FLIGHT_QUEST),
         -- THE CHAMPION FELLS ROWAN AT ITS LAST STAGE, and this is where that is collected on. The
         -- `fell` response on its relic puts her down by script at 33% (utility_demon_sigil.lua), the
         -- objective's win writes the injury to the ledger (states/game.lua's inflictInjuries), and the

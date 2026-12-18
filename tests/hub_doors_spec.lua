@@ -134,8 +134,8 @@ return {
                 assert(not seen[b.id], b.id .. " is on the board twice")
                 seen[b.id] = true
             end
-            assert(seen.the_gate and seen.armory,
-                "the stair and the Armory are open on a fresh save; they are the city's two doors")
+            assert(seen.quest_board and seen.armory,
+                "the Quest Board and the Armory are open on a fresh save; they are the city's two doors")
         end,
     },
 }

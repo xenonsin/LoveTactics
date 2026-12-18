@@ -44,7 +44,7 @@ return {
         name = "building registry discovers def files by filename",
         fn = function()
             -- The two doors that are not counters...
-            assert(Building.defs.the_gate, "the_gate missing")
+            assert(Building.defs.quest_board, "quest_board missing")
             assert(Building.defs.armory, "armory missing")
             -- ...and two of the seven houses. The rooms the city used to spend cards on -- the Market,
             -- the Cafe, the Inn, the Forge, the Touchstone, the Dueling Grounds -- are lines on those
@@ -67,8 +67,8 @@ return {
             -- Board, then the Rift, then the Bounty Board, and back. So what this line pins is the
             -- RULE rather than a favourite: whatever the city's way out is currently called, it sorts
             -- ahead of every room you visit before or after using it. Under a distance run that is the
-            -- stair (data/buildings/the_gate.lua).
-            assert(list[1].id == "the_gate",
+            -- stair (data/buildings/quest_board.lua).
+            assert(list[1].id == "quest_board",
                 "the Rift should sort first: it is the city's front door, and order 1 is what says so")
         end,
     },
@@ -218,7 +218,7 @@ return {
             -- ...AND THE KNIGHT'S HOUSE, which is trip 0's shelf on the city schedule (models/offer.lua's
             -- Offer.SCHEDULE): one shelf and one feature per homecoming, and the first shelf is the one
             -- for the gear the company is already carrying. tests/city_schedule_spec.lua is the table.
-            assert(table.concat(open, ",") == "armory,bastion,the_gate",
+            assert(table.concat(open, ",") == "armory,bastion,quest_board",
                 "a fresh city opens on the armory, the stair and the knight's shelf; got " ..
                 table.concat(open, ", "))
 
@@ -231,7 +231,7 @@ return {
                 if not b.locked then bare[#bare + 1] = b.id end
             end
             table.sort(bare)
-            assert(table.concat(bare, ",") == "armory,bastion,the_gate",
+            assert(table.concat(bare, ",") == "armory,bastion,quest_board",
                 "trip 0's shelf is the schedule's, whoever is on the roster; got " ..
                 table.concat(bare, ", "))
 
@@ -482,10 +482,10 @@ return {
         name = "blueprints are untouched after Building.list",
         fn = function()
             Building.list(3)
-            local named = Building.defs.the_gate.name
+            local named = Building.defs.quest_board.name
             Building.list(1)
-            assert(Building.defs.the_gate.name == named, "building name changed")
-            assert(Building.defs.the_gate.locked == nil, "building blueprint mutated")
+            assert(Building.defs.quest_board.name == named, "building name changed")
+            assert(Building.defs.quest_board.locked == nil, "building blueprint mutated")
         end,
     },
 }

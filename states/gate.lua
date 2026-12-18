@@ -84,6 +84,22 @@ local countMeter = require("ui.count_meter").new()
 --
 -- Floor to floor is untouched: that is a fresh enter with no Gate in between, `run.entry` is still set,
 -- and re-snapshotting there would bank a run's finds just for walking downstairs.
+-- SETTING OUT ON A POSTING (2026-12-17, the quest board's return). The board hands this screen a
+-- posting (states/quest_board.lua), and this screen is kept for what it already does well -- the four
+-- plates over the roster and the loadout -- before the company walks onto the quest's map. The picks
+-- the picker wrote onto the scratch run ride into the quest's own run container.
+local function setOut()
+    gate.panel = nil
+    local QuestRun = require("models.quest_run")
+    local picked = gate.run and gate.run.party
+    local run = QuestRun.begin(gate.player, gate.posting,
+        (gate.posting.seed or 0) + (gate.player.runsStarted or 0) * 7919 + os.time() % 9973)
+    if picked and gate.player.descentRun then gate.player.descentRun.party = picked end
+    gate.player.runsStarted = (gate.player.runsStarted or 0) + 1
+    Player.active = gate.player
+    State.switch(require("states.quest_map"), { player = gate.player, run = run })
+end
+
 local function descend()
     gate.panel = nil
     -- The first visit's coach bubble is spent HERE, by the deed, not by the screen having been looked
@@ -132,7 +148,9 @@ function gate:build()
     })
 
     local items = {}
-    if Gate.canDescend(gate.player, gate.run) then
+    if gate.posting then
+        items[#items + 1] = { label = "Set Out", action = setOut, coach = true }
+    elseif Gate.canDescend(gate.player, gate.run) then
         -- ONE STAIR. A fresh expedition starts at floor one (the rift resets every run); a resumed one
         -- goes back down to the floor it is standing on.
         local deep = gate.fresh and 1 or Descent.depth(gate.run)
@@ -202,7 +220,12 @@ function gate:build()
         end,
     }
 
-    items[#items + 1] = { label = "Back to the City", action = function()
+    items[#items + 1] = { label = gate.posting and "Back to the Board" or "Back to the City", action = function()
+        if gate.posting then
+            -- The scratch run held only the picks; nothing was set out on.
+            gate.player.descentRun = nil
+            return State.switch(require("states.quest_board"), { player = gate.player })
+        end
         State.switch(require("states.hub"))
     end }
     gate.menu = Menu.new(items, {
@@ -218,6 +241,7 @@ end
 function gate.enter(self, opts)
     opts = opts or {}
     gate.player = opts.player or Player.active
+    gate.posting = opts.posting
     -- STANDING HERE IS BEING OUT OF THE HOLE, so the company is topped back up -- to the ceiling a
     -- injury leaves them, not through it (models/injury.lua's healShare).
     --
@@ -319,7 +343,7 @@ function gate.draw()
 
     love.graphics.setFont(titleFont)
     Theme.set(Theme.accentAmber)
-    love.graphics.printf("The Gate", 0, 48, Scale.WIDTH, "center")
+    love.graphics.printf(gate.posting and (gate.posting.name or "The Quest") or "The Gate", 0, 48, Scale.WIDTH, "center")
 
     love.graphics.setFont(smallFont)
     Theme.set(Theme.muted)

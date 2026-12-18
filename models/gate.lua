@@ -89,6 +89,9 @@ end
 
 -- Does this run count as a trip if it ended now?
 function Gate.tripCounts(run, wiped)
+    -- A QUEST counts only when its boss falls (2026-12-17, the author's "need to win"): a wiped or
+    -- abandoned quest opens nothing in the city. models/quest_run.lua stamps `bossDown`.
+    if run and run.quest then return run.bossDown == true end
     if wiped then return true end
     return run ~= nil and (run.fightsWon or 0) > 0
 end

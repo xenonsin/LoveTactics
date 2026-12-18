@@ -125,7 +125,17 @@ The codebase is organized into layers loaded via `require()`. See
 - **`states/`** — screens as plain tables with optional LÖVE callbacks (`enter`, `update`,
   `draw`, `keypressed`, `mousepressed`, `gamepadpressed`, …). `states/init.lua` is the
   minimal manager: `State.switch(state, ...)` sets the current state and calls its `enter`.
-  Flow: `menu → hub → Gate → game`. **The campaign is the descent** (`states/gate.lua`,
+  Flow: `menu → hub → Quest Board → Gate → quest map → battle`.
+
+  **THE QUEST BOARD REPLACES THE RIFT (2026-12-17)** -- see [docs/quests.md](docs/quests.md). Each
+  posting is a House's, and its map is a 7-row node map in the style of Slay the Spire
+  (`models/quest_map.lua`, `states/quest_map.lua`) that always ends at a boss. One story posting per
+  tier (`data/story_spine.lua`) moves `player.questTier`. A fight pays only its bodies' loot lists
+  (`Spoils.DROPS_ONLY`). The trip counts only when the boss falls. Relics, the Hoist and the Mule are
+  parked. The prologue's flight leg is a linear map. Everything below about the rift, the floors and
+  the overworld describes the PARKED mode, which the debug column's "Rift (parked)" still reaches.
+
+  The old flow was `menu → hub → Gate → game`. **The campaign was the descent** (`states/gate.lua`,
   `models/descent.lua`): one rift of **15 floors** — seven circles of two, plus the Crown under them —
   fought a floor at a time, with the Gate at the edge of the city as its only door.
 

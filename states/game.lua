@@ -4437,15 +4437,8 @@ function game:openEncounter(cell, opts)
             -- day-one band -- nothing dearer than 100 gold -- for the whole of the descent however far
             -- down it was met. Both numbers are derived from the floor now rather than named twice:
             -- the band off the day that floor borrows, the depth off the level it fights at.
-            local deep = { floor = math.max(1, Descent.deepest(game.player)) }
-            for _, id in ipairs(Spoils.shelf({ depth = Descent.depth(deep),
-                floorLevel = Descent.floorLevel(deep), count = 3 })) do
-                -- CLAMPED TO WHAT THE RIFT MAY ASK (Spoils.askingPrice). One purse now, so an
-                -- unclamped shelf price down here would be weighed against a permanent upgrade --
-                -- which is the failure the retired second currency existed to prevent.
-                enc.stock[#enc.stock + 1] =
-                    { id = id, price = Spoils.askingPrice(Item.defs[id].price), bought = false }
-            end
+            -- (2026-12-17) The shelf is built by models/stop.lua now, shared with the quest map.
+            enc.stock = require("models.stop").merchantStock({ floor = math.max(1, Descent.deepest(game.player)) })
         end
         -- THE RELIC SHELF, BACK (2026-10-24, models/relic.lua): two relics beside the gear, priced by
         -- rung and depth (Relic.price) under the rift's asking-price ceiling. The road is the shop, and
@@ -4488,17 +4481,7 @@ function game:openEncounter(cell, opts)
             -- The panel has a purse and no player, so the count comes from here -- the same sentence the
             -- city's shelf prints (ui/panels/shop.lua's Shop:heldLine), because it is the same fact and a
             -- road that phrased it differently would read as a different question.
-            heldLine = function(entry)
-                local total, stashed, worn = Player.ownedCount(game.player, entry.id)
-                if total <= 0 then return "You have none." end
-                local parts = {}
-                -- "ON HAND" RATHER THAN "IN THE STASH": this cart is met underground, where the stash
-                -- is a building in a city the company cannot reach. Player.ownedCount counts the pack
-                -- into the same figure, and one word covers both.
-                if stashed > 0 then parts[#parts + 1] = stashed .. " on hand" end
-                if worn > 0 then parts[#parts + 1] = worn .. " carried" end
-                return "You have " .. total .. " already: " .. table.concat(parts, ", ") .. "."
-            end,
+            heldLine = function(entry) return require("models.stop").heldLine(game.player, entry) end,
             onBuy = function(entry)
                 -- SLICE G: on Envy's waste the cart may be a mimic, and it springs on Buy -- before the
                 -- coin moves, and it pays a chest's worth rather than the stock on its counter.

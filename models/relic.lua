@@ -100,7 +100,10 @@ Relic.defs = require("models.registry").load("data/relics", "data.relics")
 -- shelf) deal nothing while it is true, and every other function behaves the same either way, so the
 -- specs exercise the real thing whichever way it is set. Putting the park back is this line plus
 -- `parked = true` on the Altar's and the Stone's blueprints.
-Relic.PARKED = false
+-- PARKED AGAIN, 2026-12-17 (the quest board's return; the author denied "relics last one quest" with
+-- "park relics"). The quest map deals no relic stop and no elite or boss pays one; the parked rift's
+-- sources go quiet through this same flag.
+Relic.PARKED = true
 
 -- ---------------------------------------------------------------------------
 -- The ladder

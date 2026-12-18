@@ -428,7 +428,7 @@ return {
     ["line.conversation_prologue_arrival.2"] = { en = "The champion wasn't in the report but you did well to take it down.", ja = "" },  -- TODO
     ["line.conversation_prologue_arrival.3"] = { en = "PLACEHOLDER -- why a champion was on floor one at all, said in front of the guild.", ja = "" },  -- TODO
     ["line.conversation_prologue_arrival.4"] = { en = "PLACEHOLDER -- what that means for the city above the Rift.", ja = "" },  -- TODO
-    ["line.conversation_prologue_arrival.5"] = { en = "Let's collect our pay and see what work The Rift is offering, {name}.", ja = "" },  -- TODO
+    ["line.conversation_prologue_arrival.5"] = { en = "Let's collect our pay and see what work is posted on the Quest Board, {name}.", ja = "" },  -- TODO
     ["line.conversation_prologue_arrival.8"] = { en = "PLACEHOLDER -- she stands as the guild's witness: the avatar took it down.", ja = "" },  -- TODO
     ["line.conversation_prologue_arrival.9"] = { en = "PLACEHOLDER -- the attendant takes the horn and her word, and asks what class the avatar will be entered as.", ja = "" },  -- TODO
     ["line.conversation_prologue_classes.1"] = { en = "PLACEHOLDER -- the fight is won, and that is the first of what we came down here to do.", ja = "" },  -- TODO
