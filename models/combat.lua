@@ -1629,6 +1629,8 @@ function Combat.addUnit(combat, char, side, x, y, opts)
     -- A body arriving mid-fight (a wave, a summon, a rotation) walks into the same weather.
     unit.fieldCondition = combat.condition
     applyUnitPassives(unit)
+    -- A debug Breach fight fits every arrival's health too, a wave as much as the opening line.
+    if combat.breach and combat.opened then require("models.breach").fit(combat, unit) end
     -- The ground it was set down on. AFTER applyUnitPassives, because the flier check reads the grid
     -- that pass has just finished folding -- a body put down on a fort has to know whether it is
     -- standing on the parapet or hovering over it before its first stat is ever read.

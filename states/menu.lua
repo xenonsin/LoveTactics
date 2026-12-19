@@ -358,6 +358,13 @@ local function buildMenu()
         end,
     }
 
+    -- THE CAMPFIRE RUN: a quick roguelike mode beside the campaign, sharing its fights and none of its
+    -- save (states/rogue.lua, models/rogue_run.lua). Pick four at the fire, then room by room.
+    items[#items + 1] = {
+        label = "Campfire Run",
+        action = function() State.switch(require("states.rogue")) end,
+    }
+
     -- THE DESCENT IS THE POST-GAME, and this is the door. It appears once the campaign has actually been
     -- beaten (Player.hasFinishedCampaign, banked at the `endsCampaign` seam rather than at New Game+),
     -- and not before.
@@ -454,6 +461,9 @@ local function buildDebugMenu()
         -- DRAFT: it shares none of the campaign's progression and is still being built, which is what
         -- this column is for -- a mode lives here until it is worth putting in front of a player.
         { label = "Draft", action = function() State.switch(require("states.draft")) end },
+        -- WARBAND: the Draft's shop on the battle screen's board (states/warband.lua), in the same
+        -- column for the same reason.
+        { label = "Warband", action = function() State.switch(require("states.warband")) end },
         -- Opens the setup panel first: ground, depth, and an authored encounter or a hand-built roster.
         { label = "Mock Battle", action = function() menu.openMockSetup() end },
         -- Every tile-field pattern on one board, for looking at the shader rather than arguing about

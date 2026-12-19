@@ -6,7 +6,7 @@ return {
     flavor = "It is hungry, and it is honest about that. The Arcanum finds the honesty restful.",
     sprite = "assets/items/parasitic_staff.png",
     type = "weapon",
-    tags = { "staff", "magical", "melee" }, -- magical: routes through magicDamage / magicDefense; strikes at melee range
+    tags = { "staff", "impact", "physical", "melee" }, -- physical: a blunt blow through damage / defense, the Iron Crook's routing; strikes at melee range
     -- The Arcanum's, and now stocked by it. The `class` was always doing a second job -- it is what the
     -- strike TALLIES for growth (Combat.useItem -> Character.recordUse), which is why the mage and the
     -- priest are both issued one and both grow a little more arcane for leaning on it (models/growth.lua).
@@ -25,9 +25,9 @@ return {
         range = 1, -- adjacent only (Manhattan distance)
         speed = 4, -- time cost: feeds initiative + pushes the actor back
         cost = { stat = "stamina", amount = 6 }, -- spends the renewable resource...
-        damage = Curve.ramp(12, 22), -- damage = power + the wielder's Magic Damage, minus Magic Defense
+        damage = Curve.ramp(12, 22), -- damage = power + the wielder's Damage, minus Defense
         effect = function(fx)
-            fx.damage(fx.target)          -- magicDamage-scaled hit
+            fx.damage(fx.target)          -- physical hit (tags default to the item's)
             fx.restore(fx.user, "mana", 5) -- ...to refill the scarce one
         end,
     },

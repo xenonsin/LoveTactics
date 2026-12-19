@@ -902,6 +902,7 @@ local function finishBattle(result)
         if spoils and battle.rescue and battle.rescue.delvers and #battle.rescue.delvers > 0 then
             spoils.delvers = battle.rescue.delvers
         end
+        if battle.spoilsFor then spoils = battle.spoilsFor(spoils) end
     end
 
     -- THE BENCH'S SHARE OF THE FIGHT. Paid here, and here rather than at either of the overworld's
@@ -5374,6 +5375,11 @@ local function commitDeploy(opts, deployed, front, placed)
     -- Ring the bell: passives, reservations, the stamina refill and every battle-opener trait, once,
     -- with the company standing where it is going to stand. See Combat.openBattle.
     Combat.openBattle(battle.combat)
+    -- DEBUG: a mode that asked for Breach health (models/breach.lua) has every body fitted at the bell.
+    -- `opts.breach` may be a function, asked now, so a toggle in the deploy beat takes this fight.
+    local breach = opts.breach
+    if type(breach) == "function" then breach = breach() end
+    if breach then require("models.breach").apply(battle.combat) end
 
     -- Opening boons: statuses a run relic (or a companion ability) queued to open this fight under -- a
     -- barrier, Haste, an empower (models/relic.lua's grantBoon). Applied here, once the units are built
@@ -5608,7 +5614,10 @@ local function openDeployPhase(opts)
     -- minute zero and at minute ten (ui/battle_map.lua's drawDeployZone) -- and the rest is the board
     -- itself (see deployOverlays).
     battle.map:setOverlays(deployOverlays())
-    battle.deploy = DeployPhase.new({
+    -- A MODE MAY BRING ITS OWN PHASE (`opts.deployPhase`, a constructor taking these same opts): the
+    -- Warband's buy phase is this beat with a shop under the board (ui/warband_phase.lua). It answers
+    -- the same calls this file makes on the phase, and commits through the same onCommit.
+    battle.deploy = (opts.deployPhase or DeployPhase.new)({
         combat = battle.combat, map = battle.map, arena = battle.arena,
         roster = opts.party or {}, player = opts.player, gutter = gutterRect(),
         column = battle.deployControlRect,
@@ -5686,6 +5695,9 @@ function battle.enter(self, opts)
     -- only: what it names is granted downstream, never here. Nil for every caller with no objective
     -- behind it (a road stop, a mock battle, a draft, a duel).
     battle.objectiveReward = opts.objectiveReward
+    -- A mode with its own economy rewrites what a win pays before the victory panel shows it, so the
+    -- panel names what the player actually gets (models/warband.lua). Nil everywhere else.
+    battle.spoilsFor = opts.spoilsFor
     battle.generalsStanding = opts.generalsStanding
     battle.depth = opts.depth or 1 -- how deep this board is: the far side's level and the spoils band
     -- The campaign player, kept so a won fight can pay the bench its share of the experience
