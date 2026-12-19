@@ -135,6 +135,19 @@ The codebase is organized into layers loaded via `require()`. See
   parked. The prologue's flight leg is a linear map. Everything below about the rift, the floors and
   the overworld describes the PARKED mode, which the debug column's "Rift (parked)" still reaches.
 
+  **CLASSES ARE PARKED AND A LEVEL IS A QUEST WON (2026-12-18).** A body cannot change class and the
+  player never sees one (`Class.CHANGE_PARKED`: no Classes tab, no first pick at the arrival, no class
+  line on any sheet, card or tooltip). It grows by a **native chart** (`Growth.chartOf`: the blueprint's
+  class table + `personalGrowth`, or a whole authored `growthChart` -- the avatar's) plus
+  `Growth.BONUS_POINTS` (2) rolled per level off the save's seed (`Growth.bonusFor`; roster only, so
+  enemies, drafts and netplay grow by the chart alone). **Every body's level is `Player.companyLevel` =
+  1 + `player.questsWon`**, advanced by `QuestRun.complete` → `Player.winQuest`, which levels the whole
+  roster (bench and recruits too) and hands the city's Advancement panel the rows. Experience still
+  accrues and levels nobody (`Experience.PARKED`). The class-level equip gate is parked
+  (`Character.EQUIP_GATE_PARKED`). Technique and class levels still bank and still gate the shelves and
+  the forge. `tests/quest_level_spec.lua`. Wherever the text below talks about declaring classes,
+  the equip gate, or XP levels, it describes the parked system.
+
   The old flow was `menu → hub → Gate → game`. **The campaign was the descent** (`states/gate.lua`,
   `models/descent.lua`): one rift of **15 floors** — seven circles of two, plus the Crown under them —
   fought a floor at a time, with the Gate at the edge of the city as its only door.

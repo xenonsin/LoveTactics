@@ -882,7 +882,8 @@ function prologue.skip(player)
 
     -- ...and Rowan's recommendation, which the played road owes from the arrival scene on (states/hub.lua):
     -- the avatar's first class is still to be picked, free, in the Armory (Class.pickOwed).
-    player.classPick = true
+    -- (Not while changing class is parked -- there is no pick to owe: Class.CHANGE_PARKED.)
+    if not require("models.class").CHANGE_PARKED then player.classPick = true end
 
     -- Stop 7 is a plain rest, so the company reaches the gate whole.
     Player.restore(player)

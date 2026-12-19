@@ -108,6 +108,7 @@ end
 -- level-ups on this screen. Trimmed to the top three: a busy character can touch more houses than a
 -- row has width for, and the tail is rounding.
 local function sharesText(entry)
+    if not Class.shown() then return "" end -- a body's class is not shown (Class.CHANGE_PARKED)
     local shares = entry.shares
     if not shares then return "as " .. classLabel(entry.class) end
 
@@ -530,13 +531,14 @@ function Advancement:drawEntry(entry, x, y, w, h)
     love.graphics.setColor(0.75, 0.7, 0.5)
     local gt = gainsText(entry.gains)
     local gainW = self.smallFont:getWidth(gt)
-    local classText = Theme.ellipsize(sharesText(entry), self.smallFont,
-        math.max(60, w - (tx - x) - gainW - 20))
+    local shares = sharesText(entry)
+    local classText = shares ~= "" and Theme.ellipsize(shares, self.smallFont,
+        math.max(60, w - (tx - x) - gainW - 20)) or ""
     love.graphics.print(classText, tx, y + 24)
 
     love.graphics.setColor(0.72, 0.78, 0.86)
-    local classW = self.smallFont:getWidth(classText)
-    love.graphics.print(gt, tx + classW + 10, y + 24)
+    local classW = classText ~= "" and (self.smallFont:getWidth(classText) + 10) or 0
+    love.graphics.print(gt, tx + classW, y + 24)
 end
 
 function Advancement:drawFooter()

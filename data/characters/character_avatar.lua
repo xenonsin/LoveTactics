@@ -86,6 +86,18 @@ return {
     -- NO PERSONAL GROWTH (removed 2026-11-02): the avatar grows by its class alone. It carried
     -- { stamina = 2 } as "the character rather than the build", but it read as a constant +2 SP stuck
     -- to every class's chart, and the blank slate needs no gift to be one.
+    --
+    -- ...AND THEN A CHART OF ITS OWN (2026-12-18), because changing class is parked (Class.CHANGE_PARKED)
+    -- and the Novice's +1-everything was only ever the table she grew by until she picked a first class.
+    -- `growthChart` is the WHOLE chart (Growth.chartOf): it replaces the class table, and a level adds
+    -- Growth.BONUS_POINTS more on top, rolled. A sword-first all-rounder that keeps the physical/magical
+    -- symmetry argued above at half weight on the magic side: 12 points, against a root class's 11-12.
+    -- Draft numbers for the author to tune; tests/growth_spec.lua holds it to the class floors.
+    growthChart = {
+        health = 4, stamina = 2, mana = 1,
+        damage = 2, magicDamage = 1,
+        defense = 1, magicDefense = 1,
+    },
     stats = {
         health = 62, mana = 20, stamina = 15,
         staminaRegen = 2,

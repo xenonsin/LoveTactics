@@ -34,7 +34,7 @@ local function gatedRoot(class)
     end)
 end
 
-return {
+return require("tests.support.unparked")({
     { name = "a piece above rung 0 needs that level in its own class", fn = function()
         local id = gatedRoot("rogue")
         assert(id, "no gated rogue piece to test with")
@@ -82,4 +82,4 @@ return {
         assert(Character.canCarry(fresh, Item.instantiate(id)), "canCarry took on the level gate")
         assert(Character.addItem(fresh, Item.instantiate(id)), "addItem refused a gated piece")
     end },
-}
+})

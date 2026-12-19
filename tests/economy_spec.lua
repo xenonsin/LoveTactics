@@ -31,7 +31,7 @@ local function plenty(n)
     return t
 end
 
-return {
+return require("tests.support.unparked")({
     -- ---------------------------------------------------------------------
     -- The purse: one of it, and a ceiling on what the rift may ask
     -- ---------------------------------------------------------------------
@@ -385,4 +385,4 @@ return {
             assert(e.stats.health.current < e.stats.health.max, "a plain rest healed in full")
         end,
     },
-}
+})

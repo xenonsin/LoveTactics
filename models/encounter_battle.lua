@@ -211,11 +211,14 @@ function EncounterBattle.build(opts)
     local enemyLevel = opts.enemyLevel
         or require("models.descent").dangerLevel({ floor = opts.depth or 1 })
     local partyUnits, enemyUnits = {}, {}
+    -- The spawn floor, read the way states/battle.lua reads it (`spawnFloor = false`: none).
+    local spawnFloor = opts.floorLevel
+    if opts.spawnFloor ~= nil then spawnFloor = opts.spawnFloor end
     -- Escorted allies fight on the party's side but are not the player's characters, so they get
     -- fresh instances and run themselves -- scaled like the far side, not left at level 1.
     for _, u in ipairs(arena.allies or {}) do
         partyUnits[#partyUnits + 1] =
-            { char = Growth.spawn(u.id, enemyLevel, opts.floorLevel), x = u.x, y = u.y, control = "ai" }
+            { char = Growth.spawn(u.id, enemyLevel, spawnFloor), x = u.x, y = u.y, control = "ai" }
     end
     -- WHAT THIS FIGHT PUT IN THEIR HANDS, keyed by body id: gear the encounter is holding rather than
     -- gear the blueprint gave them (a mimic's swallowed chest -- models/mimic.lua). Read on the walked-
@@ -224,7 +227,7 @@ function EncounterBattle.build(opts)
     local carried = (opts.encounter and opts.encounter.carried) or nil
     for _, u in ipairs(arena.enemies) do
         enemyUnits[#enemyUnits + 1] =
-            { char = Growth.spawn(u.id, enemyLevel, opts.floorLevel, carried and carried[u.id]),
+            { char = Growth.spawn(u.id, enemyLevel, spawnFloor, carried and carried[u.id]),
               x = u.x, y = u.y }
     end
 

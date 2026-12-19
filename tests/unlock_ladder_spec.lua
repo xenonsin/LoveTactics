@@ -33,7 +33,7 @@ local function histogram()
     return hist
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "nothing is gated past the top of the ladder that opens it",
         fn = function()
@@ -330,4 +330,4 @@ return {
                 cityLow, cityHigh, cityHigh / math.max(1, cityLow), MARGIN))
         end,
     },
-}
+})

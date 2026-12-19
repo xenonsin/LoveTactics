@@ -1928,7 +1928,7 @@ local function spawnReinforcements()
         -- Grown like any other arrival on the far side. The village grunt this exists for is
         -- `scaling = false`, so it stays blueprint-exact and the parry lesson's arithmetic holds.
         local unit = Combat.addUnit(battle.combat,
-            Growth.spawn(s.char, battle.enemyLevel, battle.floorLevel), "enemy", s.x, s.y)
+            Growth.spawn(s.char, battle.enemyLevel, battle.spawnFloor), "enemy", s.x, s.y)
         unit.scriptKey = s.x .. "," .. s.y
         -- A reinforcement may name where it lands in the ORDER as well as on the board. Combat.addUnit
         -- gives an arrival its natural initiative, which drops it wherever its own speed says -- fine
@@ -1957,7 +1957,7 @@ end
 local function spawnWaves()
     if not battle.combat then return end
     require("models.waves").tick(battle.combat, battle.encounterCtx or {},
-        { level = battle.enemyLevel, floor = battle.floorLevel }, fireWave)
+        { level = battle.enemyLevel, floor = battle.spawnFloor }, fireWave)
 end
 
 -- ---------------------------------------------------------------------------
@@ -5730,6 +5730,10 @@ function battle.enter(self, opts)
     battle.enemyLevel = opts.enemyLevel
         or require("models.descent").dangerLevel({ floor = battle.depth or 1 })
     battle.floorLevel = opts.floorLevel
+    -- What the far side may never spawn below. The fight's floorLevel unless the caller names its own:
+    -- `spawnFloor = false` is a quest's "the enemy follows the company" (QuestRun.battleOpts), where
+    -- floorLevel still prices the purse but no longer props the enemy's level up.
+    if opts.spawnFloor == nil then battle.spawnFloor = opts.floorLevel else battle.spawnFloor = opts.spawnFloor end
     battle.fallen = nil                  -- who went down in THIS fight, for the launcher's injuries
     battle.routed = nil                  -- ...and whether the loss left anybody standing (see lose)
     battle.summary = nil                 -- the victory/defeat overlay, once the fight is decided
@@ -5870,7 +5874,7 @@ function battle.enter(self, opts)
     -- falls to the first blow through no decision of the player's.
     for _, u in ipairs(battle.arena.allies or {}) do
         battle.partyUnits[#battle.partyUnits + 1] =
-            { char = Growth.spawn(u.id, battle.enemyLevel, battle.floorLevel), x = u.x, y = u.y, control = "ai" }
+            { char = Growth.spawn(u.id, battle.enemyLevel, battle.spawnFloor), x = u.x, y = u.y, control = "ai" }
     end
     -- The far side is normally minted fresh from blueprint ids. `opts.enemyChars` hands over live
     -- instances instead -- a stored build's team, carrying the levelling, the gear placement and
@@ -5887,7 +5891,7 @@ function battle.enter(self, opts)
             -- mimic swallowed (models/mimic.lua). Read off the encounter rather than held in a local:
             -- this function sits within a couple of declarations of Lua 5.1's 200-local ceiling (see
             -- the ctx note above), and crossing it is a compile error naming an unrelated line.
-            char = (enemyChars and enemyChars[i]) or Growth.spawn(u.id, battle.enemyLevel, battle.floorLevel,
+            char = (enemyChars and enemyChars[i]) or Growth.spawn(u.id, battle.enemyLevel, battle.spawnFloor,
                 battle.encounter and battle.encounter.carried and battle.encounter.carried[u.id]),
             x = u.x, y = u.y,
         }

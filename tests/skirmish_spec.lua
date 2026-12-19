@@ -64,7 +64,10 @@ local function openedBodies(def, day)
     return #Arena.clampComposition(Arena.resolveComposition(def.composition, ctx), Arena.enemyCap(ctx))
 end
 
-return {
+-- (2026-12-18) Measured with the class park lifted (tests/support/unparked.lua): the company is
+-- levelled by banking the experience a floor pays, and experience levels nobody while parked. Until
+-- the quest danger ladder is re-cut for one level per quest won, this keeps measuring the old company.
+return require("tests.support.unparked")({
     { name = "an ordinary road fight opens at the skirmish cap, however deep the run gets", fn = function()
         -- Prestige 200 is well past anything a campaign reaches, on purpose: the compositions grow off
         -- it without bound, so if the ceiling holds here it holds everywhere. This is the case that
@@ -364,4 +367,4 @@ return {
         assert(#stale == 0, "the slow backlog names " .. #stale .. " fight(s) this pass never met: "
             .. table.concat(stale, ", ") .. " -- delete the row (tests/support/slow_road_fights.lua)")
     end },
-}
+})

@@ -12,7 +12,7 @@ local Character = require("models.character")
 local Player = require("models.player")
 local Descent = require("models.descent")
 
-return {
+return require("tests.support.unparked")({
     { name = "the curve is a ladder, not a wall or a slide", fn = function()
         -- Level 1 is free, every rung after it costs the same, and none of them costs nothing.
         --
@@ -403,4 +403,4 @@ return {
                 Experience.levelFor(xp), Descent.BOTTOM_DANGER))
         end,
     },
-}
+})

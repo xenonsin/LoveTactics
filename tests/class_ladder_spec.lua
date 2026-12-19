@@ -557,4 +557,4 @@ tests[#tests + 1] = { name = "every class maps to the house that sells it, and t
     assert(Vendor.forClass(nil) == nil, "a classless item wants no house")
 end }
 
-return tests
+return require("tests.support.unparked")(tests)

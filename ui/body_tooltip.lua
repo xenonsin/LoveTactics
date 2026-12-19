@@ -68,6 +68,7 @@ end
 -- precedence and the same fallback the loadout panel's ledger keeps, so a renamed-away id reads as a
 -- slug in both places instead of vanishing from one.
 local function classLabel(char)
+    if not Class.shown() then return nil end -- a body's class is not shown (Class.CHANGE_PARKED)
     local key = char.discipline or char.class
     if not key then return nil end
     return Class.displayName(key) or titleCase(key)

@@ -39,7 +39,7 @@ local function playerAt(standing)
     return p
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "building registry discovers def files by filename",
         fn = function()
@@ -488,4 +488,4 @@ return {
             assert(Building.defs.quest_board.locked == nil, "building blueprint mutated")
         end,
     },
-}
+})

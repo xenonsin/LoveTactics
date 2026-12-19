@@ -150,7 +150,8 @@ function LevelupCard.forLevel(char, summary, opts)
         char = char,
         name = char.name or char.id or "?",
         fromLevel = summary.fromLevel, toLevel = summary.toLevel,
-        classTitle = classTitle(summary.class),
+        -- No class on the card while a body's class is not shown (Class.CHANGE_PARKED).
+        classTitle = require("models.class").shown() and classTitle(summary.class) or "",
         rows = LevelupCard.rows(values, summary.gains),
         playSound = opts.playSound,
     })

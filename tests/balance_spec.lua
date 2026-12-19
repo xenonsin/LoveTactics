@@ -125,7 +125,7 @@ local function where(row)
         row.prestige, row.id, row.quest, tostring(row.difficulty))
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "no body walls every melee weapon in the game",
         fn = function()
@@ -553,4 +553,4 @@ return {
                 .. "work is invisible:\n  " .. table.concat(bad, "\n  "))
         end,
     },
-}
+})

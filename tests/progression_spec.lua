@@ -74,7 +74,7 @@ local function playerAt(standing)
     return p
 end
 
-return {
+return require("tests.support.unparked")({
     -- ---------------------------------------------------------------- economy
     {
         name = "spendGold refuses a purchase the player cannot afford, and charges nothing",
@@ -1163,4 +1163,4 @@ return {
             assert(#built.allies == 0, "no allies were asked for, so none should spawn")
         end,
     },
-}
+})

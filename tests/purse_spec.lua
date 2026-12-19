@@ -59,7 +59,7 @@ local function bloodMoney(gold)
     return hp - f.char.stats.health.current, purse
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "no purse: Blood Money lands its floor and spends nothing (inert outside the campaign)",
         fn = function()
@@ -510,4 +510,4 @@ return {
             end
         end,
     },
-}
+})

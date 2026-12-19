@@ -412,9 +412,17 @@ end
 -- a member (ui/panels/party.lua's refuseCarry) and nowhere else. A piece already in a grid stays and
 -- works -- a companion's own kit, a hire's gift -- the gate stops the landing, not the wearing.
 -- Returns false plus the sentence the Loadout says.
+--
+-- THE LEVEL HALF IS PARKED (2026-12-18, the author): with changing class parked a body could only ever
+-- climb its own class, so the gate would lock every other shelf's gear above rung 0 forever. While
+-- EQUIP_GATE_PARKED is true this is canCarry alone -- anyone wears anything again. The requirement is
+-- still computed (Character.levelRequirement) for whoever wants to read it.
+Character.EQUIP_GATE_PARKED = true
+
 function Character.canEquip(char, item)
     local ok, why = Character.canCarry(char, item)
     if not ok then return false, why end
+    if Character.EQUIP_GATE_PARKED then return true end
     local class, need = Character.levelRequirement(item)
     if not class then return true end
     local held = require("models.class").classLevel(char, class)

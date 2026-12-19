@@ -149,7 +149,19 @@ local function fight(node, from)
             if node.kind == "boss" then
                 -- The posting pays (models/quest_board.lua) and, if it is an authored quest, its outro
                 -- plays before the city -- the scene that carries a companion's join.
-                QuestRun.complete(player, run)
+                local paid = QuestRun.complete(player, run) or {}
+                -- The city opens on what the quest paid and who it levelled (ui/panels/advancement.lua,
+                -- read off player.pendingSummary by states/hub.lua's enter).
+                local Item = require("models.item")
+                local Character = require("models.character")
+                local def = paid.character and Character.defs[paid.character]
+                player.pendingSummary = {
+                    title = (run.posting and run.posting.name) or "Quest Complete",
+                    gold = paid.gold,
+                    received = paid.item and Item.defs[paid.item] and { Item.instantiate(paid.item) } or nil,
+                    recruited = def and { name = def.name } or nil,
+                    advancement = paid.advancement or {},
+                }
                 local outro = run.posting and run.posting.outro
                 if outro and require("models.conversation").defs and require("models.conversation").defs[outro] then
                     return require("models.conversation").play(outro, toCity)

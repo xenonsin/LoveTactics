@@ -182,6 +182,7 @@ function ForgePanel.new(opts)
     self.sel, self.scroll = 1, 0
     self.chipRects = {}
     self.pay = "technique" -- or "gold": how a technique track is paid (Forge.due)
+    if require("models.class").TECHNIQUE_PARKED then self.pay = "gold" end -- technique is parked
     self.mx, self.my = -1, -1
     self:refresh()
     self.closeButton = CloseButton.new(self.boxX + BOX_W, self.boxY)
@@ -363,6 +364,7 @@ function ForgePanel:setPay(pay)
     local row = self:current()
     local cost = row and (row.cost or self:aimedCost())
     if not (cost and (cost.technique or 0) > 0) then return end
+    if require("models.class").TECHNIQUE_PARKED then return end -- gold only while technique is parked
     if pay == self.pay then return end
     self.pay = pay
     Sound.play("ui.move")
@@ -1307,7 +1309,7 @@ function ForgePanel:drawBill(row, cost, x, y, w, batch, aim, level)
     local bx = x + w - bw
 
     -- THE PAY SWITCH, on the caption row over the button, on a row that has a technique track to pay.
-    if cost.technique > 0 then
+    if cost.technique > 0 and not require("models.class").TECHNIQUE_PARKED then
         local sy, sh = y - 24, 18
         Theme.set(Theme.panel)
         love.graphics.rectangle("fill", bx - 6, sy, bw + 6, sh)

@@ -313,8 +313,9 @@ local function buildBlocks(item, actor, innerW, out, owner, warn)
     -- WHAT IT ASKS OF ITS WEARER (Character.levelRequirement): the level in its own class a body must
     -- hold to put it on. Red when the card is about a body that is short of it -- the row says the same
     -- thing the Loadout's refusal says, so a player reads the gate before reaching for the piece.
+    -- (Not while the gate is parked -- Character.EQUIP_GATE_PARKED -- a row for a rule that does not hold.)
     local needClass, needLevel = Character.levelRequirement(item)
-    if needClass then
+    if needClass and not Character.EQUIP_GATE_PARKED then
         local short = owner and Class.classLevel(owner, needClass) < needLevel
         blocks[#blocks + 1] = { kind = "stat", label = "Needs",
             value = Item.classDisplayName(needClass) .. " " .. needLevel,

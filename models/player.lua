@@ -500,6 +500,11 @@ function Player.recruit(player, charId)
     char.xp = joining
     player.roster[#player.roster + 1] = char
     Experience.resolve(char)
+    -- One level for the whole company now (Player.companyLevel): a newcomer joins at it, bonuses rolled.
+    if Experience.PARKED then
+        require("models.growth").resolve(char, Player.companyLevel(player),
+            { seed = require("models.seed").base(player), native = true })
+    end
     -- Announce the newcomer in the next conversation to play: "[<name> has joined your Party]" folded
     -- onto the end of that scene (models/conversation.lua). Required lazily so this stays the low-level
     -- model it is -- the queue is display-only data, and a scene always follows a recruit.
@@ -869,12 +874,53 @@ end
 -- read: { char, fromLevel, toLevel, class, classes, gains }.
 function Player.resolveLevels(player)
     local Experience = require("models.experience")
+    if Experience.PARKED then return Player.levelCompany(player) end
     local summaries = {}
     for _, char in ipairs((player and player.roster) or {}) do
         local summary = Experience.resolve(char)
         if summary then summaries[#summaries + 1] = summary end
     end
     return summaries
+end
+
+-- ---------------------------------------------------------------------------
+-- THE COMPANY'S LEVEL IS THE QUESTS IT HAS WON (2026-12-18, the author).
+-- ---------------------------------------------------------------------------
+--
+-- "The character levels will be equal to the quests completed. After each victory everyone levels up."
+-- One counter, `player.questsWon`, advanced by QuestRun.complete when a posting's boss falls -- an
+-- abandon, a wipe or a rout counts nothing -- and every body on the roster stands at one more than it,
+-- bench and newcomers included. Level 1 is the company that has won nothing yet (Act 0 is not a
+-- quest). Experience still accrues on the side and nothing reads it (Experience.PARKED).
+--
+-- A body is never levelled DOWN (Growth.resolve runs forward only), so a save made under the old climb
+-- keeps the levels it had and simply waits for the count to pass it.
+function Player.companyLevel(player)
+    local Growth = require("models.growth")
+    return math.max(1, math.min(Growth.LEVEL_CAP, 1 + ((player and player.questsWon) or 0)))
+end
+
+-- Bring every roster body up to the company's level, rolling each level's randomized bonus off the
+-- save's seed (Growth.bonusFor). Returns the summaries of the bodies that advanced, in roster order --
+-- the shape ui/panels/advancement.lua draws. Idempotent.
+function Player.levelCompany(player)
+    local Growth = require("models.growth")
+    local summaries = {}
+    if not player then return summaries end
+    local target = Player.companyLevel(player)
+    local seed = require("models.seed").base(player)
+    for _, char in ipairs(player.roster or {}) do
+        local summary = Growth.resolve(char, target, { seed = seed, native = true })
+        if summary then summaries[#summaries + 1] = summary end
+    end
+    return summaries
+end
+
+-- A quest won: the count climbs and the company levels with it. Returns the level-up summaries.
+function Player.winQuest(player)
+    if not player then return {} end
+    player.questsWon = (player.questsWon or 0) + 1
+    return Player.levelCompany(player)
 end
 
 function Player.hasCompleted(player, questId)
@@ -968,6 +1014,14 @@ end
 function Player.standing(player)
     local Class = require("models.class")
     local total = 0
+    -- Technique parked (Class.TECHNIQUE_PARKED): every body holds its level in every class, so the sum
+    -- runs over the bodies -- each counts one class's worth, as a body standing in one house did.
+    if Class.TECHNIQUE_PARKED then
+        for _, char in ipairs((player and player.roster) or {}) do
+            total = total + Class.classLevel(char, "novice")
+        end
+        return total + 1
+    end
     for _, char in ipairs((player and player.roster) or {}) do
         for key in pairs(char.technique or {}) do
             total = total + Class.classLevel(char, key)

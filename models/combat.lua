@@ -14289,6 +14289,8 @@ function Combat.awardTechnique(combat, unit, item)
         return amount
     end
 
+    -- Nothing banks while technique is parked (Class.TECHNIQUE_PARKED): a class level is the body's level.
+    if Class.TECHNIQUE_PARKED then return 0 end
     local banked = bank(Class.techniqueFor(Growth.classOf(unit.char), key), Class.TECHNIQUE_PER_ACTION)
 
     if #crossings > 0 then combat.techniqueCrossing = { unit = unit, rungs = crossings } end

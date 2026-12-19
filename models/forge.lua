@@ -68,6 +68,8 @@ Forge.GOLD_PER_TECHNIQUE = 14 -- TENTATIVE
 -- and the technique due. Paying gold on a bill with no technique on it changes nothing.
 function Forge.due(cost, pay)
     if not cost then return 0, 0 end
+    -- Technique is parked (Class.TECHNIQUE_PARKED): every technique track is paid in gold.
+    if require("models.class").TECHNIQUE_PARKED then pay = "gold" end
     if pay == "gold" and (cost.technique or 0) > 0 then
         return (cost.gold or 0) + (cost.goldInstead or cost.technique * Forge.GOLD_PER_TECHNIQUE), 0
     end
@@ -229,6 +231,8 @@ end
 -- NOT a ceiling. Forge.ceilingFor is read by the balance tools against a fake player that unlocks
 -- nothing, and folding this into it would silently flatten every earned class they measure.
 function Forge.untrained(player, class)
+    -- Nobody unlocks a class while changing class is parked (Class.CHANGE_PARKED): every house forges.
+    if Class.CHANGE_PARKED then return false end
     return class ~= nil and Class.isEarned(class) and not Class.isUnlocked(player, class)
 end
 

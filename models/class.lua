@@ -16,6 +16,31 @@ local Class = {}
 
 Class.defs = Registry.load("data/classes", "data.classes")
 
+-- CHANGING CLASS IS PARKED (2026-12-18, the author): a body is the class its blueprint authored and
+-- stays it. Its growth is a NATIVE CHART read off the blueprint (Growth.chartOf), its level is the
+-- company's (Player.companyLevel: one per quest won), and the player never sees a class name on a body.
+-- So while this is true: the Armory has no Classes tab, the avatar owes no first pick at the arrival,
+-- a stale declaration on a save is ignored by growth, and the class line on every sheet is dropped.
+-- Everything underneath (unlocks, seals, deeds, the Roll's editor) stays on disk and stays tested; set
+-- this false and the Classes tab, the forced first pick and declared growth come back as they were.
+Class.CHANGE_PARKED = true
+
+-- TECHNIQUE IS PARKED TOO (2026-12-18, the author): no action banks technique (Combat's bank), the
+-- forge bills gold where it billed technique (Forge.due), and no readout names it. What technique USED
+-- to buy -- a class level, which opens shelves, sets the forge ceiling, turns the market and scales an
+-- item's magnitude -- is read off the BODY'S LEVEL instead (Class.classLevel): one rung per level past
+-- the first, in every class at once, capped at CLASS_LEVEL_CAP. The level is the company's (one per
+-- quest won), so a quest won opens a rung on every shelf. Enemies read the same rule off their spawned
+-- level, so mastery stays symmetric. Banked technique on a save is kept, untouched, for the day this
+-- flag comes down.
+Class.TECHNIQUE_PARKED = true
+
+-- Is a body's class something the player is shown? The inverse of the park, named for the question the
+-- interface asks, so a sheet reads `if Class.shown() then` rather than a double negative.
+function Class.shown()
+    return not Class.CHANGE_PARKED
+end
+
 -- The parent classes of `id` -- the classes it is earned FROM. {} for a root or an unknown id.
 --
 -- READ OFF `requires`, WHICH IS NOW THE ONLY FIELD. A blueprint used to carry its parents in `classes`
@@ -408,6 +433,10 @@ end
 -- What level `char` holds in class or discipline `key`, 0..CLASS_LEVEL_CAP.
 function Class.classLevel(char, key)
     if not (char and key) then return 0 end
+    if Class.TECHNIQUE_PARKED then
+        -- The body's level stands in for technique (see TECHNIQUE_PARKED above).
+        return math.max(0, math.min(Class.CLASS_LEVEL_CAP, (char.level or 1) - 1))
+    end
     local earned = (char.technique or {})[key] or 0
     local level = 0
     for n = 1, Class.CLASS_LEVEL_CAP do
@@ -520,6 +549,7 @@ Class.AVATAR_ID = "character_avatar"
 
 -- Is the recommendation still owed to `char`?
 function Class.pickOwed(player, char)
+    if Class.CHANGE_PARKED then return false end
     return type(player) == "table" and player.classPick == true
         and type(char) == "table" and char.id == Class.AVATAR_ID
 end

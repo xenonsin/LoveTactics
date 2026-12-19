@@ -28,7 +28,7 @@ local function stashHas(p, id)
     return false
 end
 
-return {
+return require("tests.support.unparked")({
     { name = "the Novice is the starter: not a root, no shelf, an even growth table, the avatar's class", fn = function()
         assert(Class.defs.novice, "data/classes/novice.lua is missing")
         assert(Class.isStarter("novice") and not Class.isRoot("novice") and not Class.isEarned("novice"),
@@ -502,4 +502,4 @@ return {
         local sfe = Item.defs.ability_summon_fire_elemental
         assert(sfe.class == "mage" and sfe.unlockLevel == 6, "Summon Fire Elemental: mage, rung 6")
     end },
-}
+})

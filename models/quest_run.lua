@@ -342,7 +342,11 @@ function QuestRun.battleOpts(run, node, player, cb)
         biome = ctx.biome,
         depth = run.tier,
         floorLevel = ctx.quest.floorLevel,
-        enemyLevel = ctx.quest.dangerLevel,
+        -- THE ENEMY FOLLOWS THE COMPANY (2026-12-18, the author): every body the quest fields is minted
+        -- at the company's level (Player.companyLevel -- one per quest won), and the tier's floor no
+        -- longer props it up (`spawnFloor = false`). floorLevel stays: it is what the tier PAYS.
+        enemyLevel = player and require("models.player").companyLevel(player) or ctx.quest.dangerLevel,
+        spawnFloor = false,
         houseMaterial = nil,
         party = Descent.party(player and player.descentRun, player),
         player = player,
@@ -415,7 +419,8 @@ function QuestRun.grant(player, run, spoils)
         Player.grantItem(player, id, Spoils.foundLevel(floorLevel))
     end
     for id, n in pairs(spoils.materials or {}) do Player.addMaterial(player, id, n) end
-    -- The bench's levels (the fielded four resolved on the board, Experience.resolveOnBoard).
+    -- The bench's levels (the fielded four resolved on the board, Experience.resolveOnBoard). A no-op
+    -- while experience levelling is parked: a level is a quest won (QuestRun.complete).
     require("models.experience").resolveParty(player.roster)
 end
 
@@ -436,7 +441,12 @@ function QuestRun.complete(player, run)
     Player.unpack(player)
     require("models.gate").homecoming(player, d, false)
     close(player)
-    return require("models.quest_board").pay(player, run.posting or {})
+    -- THE VICTORY LEVELS THE COMPANY (Player.winQuest): the quest count climbs and every body takes the
+    -- level -- before the posting pays, so a companion it hands over joins at the new level.
+    local ups = Player.winQuest(player)
+    local paid = require("models.quest_board").pay(player, run.posting or {})
+    paid.advancement = ups
+    return paid
 end
 
 -- ABANDONED between nodes: the bag comes home, nothing is paid, and the trip does not count.

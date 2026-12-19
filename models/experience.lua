@@ -389,8 +389,14 @@ end
 --
 -- Idempotent: Growth.resolve is a no-op on a character already at its target, so calling this after every
 -- battle costs nothing on a body that has not earned a level since the last one.
+--
+-- PARKED (2026-12-18, the author): a level is one QUEST WON now, and the whole company takes it at once
+-- (Player.companyLevel, Player.levelCompany, called from QuestRun.complete). Experience is still awarded
+-- and saved -- nothing reads it into a level -- so lifting this flag restores the climb as it was.
+Experience.PARKED = true
+
 function Experience.resolve(char)
-    if not char then return nil end
+    if not char or Experience.PARKED then return nil end
     return Growth.resolve(char, Experience.levelFor(char.xp))
 end
 

@@ -28,7 +28,7 @@ local function weaponOf(char, id)
     end
 end
 
-return {
+return require("tests.support.unparked")({
     -- --------------------------------------------------------------- growth tables
     {
         name = "every class has a growth table, and it only names real stats",
@@ -831,4 +831,4 @@ return {
                 .. "nothing in the game ever stands on", bottom, Growth.LEVEL_CAP))
         end,
     },
-}
+})

@@ -55,7 +55,7 @@ local function hexedSword()
     return sword
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "the trip table: one shelf and one feature a homecoming, the whole city by trip 8",
         fn = function()
@@ -288,4 +288,4 @@ return {
             end
         end,
     },
-}
+})

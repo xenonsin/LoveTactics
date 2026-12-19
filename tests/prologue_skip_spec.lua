@@ -48,7 +48,7 @@ local function skipped()
     return player
 end
 
-return {
+return require("tests.support.unparked")({
     {
         -- THE SKIP HAS TO DEAL THE INJURY, AND THEN IT WALKS IT THROUGH THE INN. The Demon Champion
         -- fells Rowan at its last stage, and that one mark is what grows the INN on the plaza
@@ -334,4 +334,4 @@ return {
             assert(Offer.openedOn(player, "hunters_lodge.shelf") == 0, "the pick's house opens first")
         end,
     },
-}
+})

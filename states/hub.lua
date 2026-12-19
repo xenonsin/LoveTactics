@@ -748,9 +748,18 @@ function hub.enter()
 
     -- A PICK STILL OWED IS MADE BEFORE ANYTHING ELSE: a save quit with the Roll held open, or the
     -- prologue skip (which owes it too), comes back into the city to the same forced panel.
-    if hub.player.hubIntro ~= "arrival" and hub.player.classPick then
+    if hub.player.hubIntro ~= "arrival" and hub.player.classPick and not Class.CHANGE_PARKED then
         openFirstPick()
         return
+    end
+    -- CLASS CHANGE IS PARKED (Class.CHANGE_PARKED): a save quit while the pick was owed comes back to the
+    -- street with the debt dropped, and the scene the pick used to close into plays in its place.
+    if hub.player.classPick and Class.CHANGE_PARKED then
+        hub.player.classPick = nil
+        if hub.player.hubIntro == "pick" then
+            afterFirstPick()
+            return
+        end
     end
 
     -- The first visit to the hub (New Game only; the prologue set this flag -- states/prologue.lua).
@@ -779,8 +788,14 @@ function hub.enter()
             -- the guild, and the pick it buys is made on the spot (openFirstPick).
             -- The horn is the proof the recommendation is made over, and it stays on the counter.
             Player.spendMaterials(hub.player, { material_champion_horn = 1 })
-            hub.player.classPick = true
-            openFirstPick()
+            if Class.CHANGE_PARKED then
+                -- No class to pick: a body is the class it was authored (Class.CHANGE_PARKED). Straight on
+                -- to the scene the pick's panel used to close into.
+                afterFirstPick()
+            else
+                hub.player.classPick = true
+                openFirstPick()
+            end
             Player.save()
         end)
         return -- nothing else opens over the arrival; there is no pending summary on a first visit

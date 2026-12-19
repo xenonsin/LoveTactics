@@ -29,7 +29,7 @@ local function bank(player, key, amount)
     return char
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "a +n weapon's Power resolves to that level's tuned value, and the name gains a suffix",
         fn = function()
@@ -323,4 +323,4 @@ return {
             end
         end,
     },
-}
+})

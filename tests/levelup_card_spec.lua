@@ -22,7 +22,7 @@ local function boardWithLevelUp()
     return char, roster, { unit }, unit
 end
 
-return {
+return require("tests.support.unparked")({
     { name = "rows: every stat in order, and a chip only on a stat that grew", fn = function()
         local rows = LevelupCard.rows({ health = 30, damage = 9 }, { health = 3, damage = 0, speed = -1 })
         assert(#rows == #LevelupCard.STAT_ORDER, "one row per stat")
@@ -153,4 +153,4 @@ return {
         assert(char.stats.health.max == health and char.level == 2, "and nothing applied twice")
         assert(#Experience.resolveOnBoard(units, roster) == 0, "the seam itself is idempotent")
     end },
-}
+})

@@ -602,17 +602,107 @@ Growth.PERSONAL_BUDGET = 2
 -- Apply one level's worth of `class` growth to `char`, whole and undiluted, plus whatever the body
 -- carries of its own. The single-class path, kept for callers that mean exactly one table. Returns the
 -- per-stat gains applied; unknown class is a no-op.
-function Growth.applyLevel(char, class)
-    local def = Growth.defs[class]
-    if not def then return {} end
+function Growth.applyLevel(char, class, bonus, native)
+    local gains
+    if native then
+        gains = Growth.chartOf(char, true)
+        if not next(gains) then return {} end
+    else
+        local def = Growth.defs[class]
+        if not def then return {} end
+        gains = {}
+        for stat, amount in pairs(def) do gains[stat] = amount end
+        for stat, amount in pairs(Growth.personal(char) or {}) do
+            gains[stat] = (gains[stat] or 0) + amount
+        end
+    end
+    for stat, amount in pairs(bonus or {}) do gains[stat] = (gains[stat] or 0) + amount end
+    bake(char, gains)
+    return gains
+end
 
+-- ---------------------------------------------------------------------------
+-- THE NATIVE CHART (2026-12-18): a body grows by who it IS, not by what it stands in.
+-- ---------------------------------------------------------------------------
+--
+-- Fire Emblem's shape. Changing class is parked (Class.CHANGE_PARKED), so a body's growth is a fact
+-- about the character and is read off its blueprint every time:
+--
+--   `growthChart` on the blueprint   THE chart, whole -- a hand-authored line that replaces the class
+--                                    table and the personal table both. The avatar has one: it stands
+--                                    in the Novice, whose +1-everything table was a placeholder for the
+--                                    first class it no longer picks.
+--   otherwise                        the blueprint's own class table plus its personal table -- which is
+--                                    exactly what a companion or a hire already grew by, so nothing that
+--                                    was not the avatar moves.
+--
+-- NATIVE ONLY ON THE ROSTER'S OWN PATH (`native`, passed by Player.levelCompany and the sheet's
+-- forecast). There, while the park holds, a stale `declaredClass` on an old save is IGNORED (an avatar a
+-- save declared into mage grows by her own chart). Everywhere else -- Balance's yardstick, the sims, a
+-- netplay build -- a declaration is a deliberate steer and Growth.classOf decides, as it always did.
+-- With the park lifted the roster falls back to Growth.classOf too.
+function Growth.chartClass(char, native)
+    if not (native and require("models.class").CHANGE_PARKED) then return Growth.classOf(char) end
+    if char and char.class and Growth.defs[char.class] then return char.class end
+    local def = char and char.id and Character.defs[char.id]
+    if def and def.class and Growth.defs[def.class] then return def.class end
+    return Growth.classOf(char)
+end
+
+-- One level's FIXED gains for `char`, per stat -- a fresh table the caller may keep.
+function Growth.chartOf(char, native)
     local gains = {}
-    for stat, amount in pairs(def) do gains[stat] = amount end
+    local def = char and char.id and Character.defs[char.id]
+    if native and def and def.growthChart and require("models.class").CHANGE_PARKED then
+        for stat, amount in pairs(def.growthChart) do gains[stat] = amount end
+        return gains
+    end
+    for stat, amount in pairs(Growth.defs[Growth.chartClass(char, native)] or {}) do gains[stat] = amount end
     for stat, amount in pairs(Growth.personal(char) or {}) do
         gains[stat] = (gains[stat] or 0) + amount
     end
-    bake(char, gains)
     return gains
+end
+
+-- THE RANDOMIZED BONUS on top of the fixed chart: this many extra points a level, each landing on one
+-- of the stats the chart grows, weighted by how much the chart grows it -- so a knight's luck runs to
+-- health and armour and a mage's to mana and magic, which is the Fire Emblem feel of "a good level"
+-- without its blank ones. The chart is the floor; the bonus is the swing.
+--
+-- Two against a chart of eleven or twelve: a visible difference between two playthroughs of the same
+-- companion by the late game, never the reason a build works.
+--
+-- ROLLED OFF THE SAVE'S SEED, the body and the level (Growth.bonusFor), never off a clock: reloading
+-- before a level does not re-roll it, and nothing about the run is needed to reproduce it. What a roll
+-- bought is baked into char.growth like everything else, so the save carries it without a new field.
+-- Only the player's company rolls (Player.levelCompany passes the seed); a spawned enemy, a draft unit
+-- and a netplay build grow by the chart alone, so the bestiary's balance and the duel's hash hold.
+Growth.BONUS_POINTS = 2
+
+-- The bonus points `char` rolls at `level` under `seed`: `{ stat = points }`, or {} with no seed.
+function Growth.bonusFor(char, level, seed)
+    if not seed or Growth.BONUS_POINTS <= 0 then return {} end
+    local chart = Growth.chartOf(char, true)
+    local stats, total = {}, 0
+    for _, stat in ipairs(sortedKeys(chart)) do
+        stats[#stats + 1] = stat
+        total = total + chart[stat]
+    end
+    if total <= 0 then return {} end
+    local Seed = require("models.seed")
+    local who = Seed.text(tostring(char.id or char.name or "?"))
+    local out = {}
+    for i = 1, Growth.BONUS_POINTS do
+        local pick = Seed.mix(seed, who, level, i) % total
+        for _, stat in ipairs(stats) do
+            pick = pick - chart[stat]
+            if pick < 0 then
+                out[stat] = (out[stat] or 0) + 1
+                break
+            end
+        end
+    end
+    return out
 end
 
 -- What the next level would add, per stat, if it landed right now -- `{ health = 2, damage = 1 }`.
@@ -628,14 +718,10 @@ end
 -- remainder to carry, so the forecast is now the same every level and says so.
 function Growth.previewLevel(char)
     if not char then return {} end
-    local gains = {}
-    for stat, amount in pairs(Growth.defs[Growth.classOf(char)] or {}) do gains[stat] = amount end
-    -- The body's own table too, or the forecast would promise less than the level delivers -- and this
-    -- function's whole contract is that it cannot drift from what Growth.resolve applies.
-    for stat, amount in pairs(Growth.personal(char) or {}) do
-        gains[stat] = (gains[stat] or 0) + amount
-    end
-    return gains
+    -- The native chart (Growth.chartOf): the class table and the body's own table, or its whole
+    -- authored chart. The randomized bonus (Growth.BONUS_POINTS) is not in it -- it is not known until
+    -- the level lands -- and the sheet says so beside the forecast.
+    return Growth.chartOf(char, true)
 end
 -- Catch `char` up to `targetLevel`. Idempotent: never runs backward, so calling it again at the same
 -- level does nothing. Returns { fromLevel, toLevel, class, levels, gains } when the character actually
@@ -661,12 +747,17 @@ end
 --
 -- A multi-level jump (a roster catching up on load) applies the class's table once PER LEVEL rather than
 -- as one batch, so three levels at once land exactly where three separate levels would.
-function Growth.resolve(char, targetLevel)
+-- `opts.seed`, when given, rolls the randomized bonus (Growth.bonusFor) on every level crossed, and
+-- `opts.native` grows by the body's native chart (Growth.chartOf); only the player's company passes
+-- them (Player.levelCompany, Player.recruit).
+function Growth.resolve(char, targetLevel, opts)
     char.level = char.level or 1
     if char.level >= targetLevel then return nil end
 
     local fromLevel = char.level
-    local class = Growth.classOf(char)
+    local native = opts and opts.native
+    local class = Growth.chartClass(char, native)
+    local seed = opts and opts.seed
 
     -- Checkpoint: from here on the level-up reading is the delta above these amounts.
     char.techniqueAtLevel = char.techniqueAtLevel or {}
@@ -677,7 +768,7 @@ function Growth.resolve(char, targetLevel)
     local totalGains = {}
     while char.level < targetLevel do
         char.level = char.level + 1
-        for stat, amount in pairs(Growth.applyLevel(char, class)) do
+        for stat, amount in pairs(Growth.applyLevel(char, class, Growth.bonusFor(char, char.level, seed), native)) do
             totalGains[stat] = (totalGains[stat] or 0) + amount
         end
     end

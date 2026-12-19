@@ -39,7 +39,7 @@ local function campaignPrestige()
     return campaignQuests() * Quest.PRESTIGE_PER_QUEST
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "the level curve is monotonic, starts at 1, and never passes the cap",
         fn = function()
@@ -109,4 +109,4 @@ return {
             assert(#Player.resolveLevels(p) == 0, "experience beyond the cap advances no one")
         end,
     },
-}
+})

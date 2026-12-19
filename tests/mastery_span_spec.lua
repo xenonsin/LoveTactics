@@ -34,7 +34,7 @@ local function wielder(level)
     return { char = { technique = { knight = Class.classLevelCost(level) } } }
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "mastery is a bonus on top of the authored magnitude, never a penalty below it",
         fn = function()
@@ -141,4 +141,4 @@ return {
             end
         end,
     },
-}
+})

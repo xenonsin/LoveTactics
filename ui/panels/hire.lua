@@ -67,7 +67,10 @@ end
 local function calling(id)
     local class, race = Hire.split(id)
     local r = race and Race.get(race)
-    return ((r and r.name) or race or "?") .. " " .. (Class.displayName(class) or class or "?")
+    local people = (r and r.name) or race or "?"
+    -- A body's class is not shown while changing class is parked (Class.CHANGE_PARKED): the people alone.
+    if not Class.shown() then return people end
+    return people .. " " .. (Class.displayName(class) or class or "?")
 end
 
 function HirePanel.new(opts)

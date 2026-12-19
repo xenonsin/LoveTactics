@@ -46,7 +46,7 @@ local function find(blocks, kind, label)
     end
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "the card names the body, its class and its pools -- and never lists the kit",
         fn = function()
@@ -130,4 +130,4 @@ return {
             assert(BodyTooltip.blocks(Player.new(), nil) == nil, "the card drew for nobody")
         end,
     },
-}
+})

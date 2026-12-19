@@ -446,7 +446,11 @@ function Party.new(opts)
     end
     self.modes = { "loadout" }
     if opts.tactics ~= false and allowed("tactics") then self.modes[#self.modes + 1] = "tactics" end
-    if opts.classes ~= false and allowed("classes") then self.modes[#self.modes + 1] = "classes" end
+    -- No Classes tab while changing class is parked (Class.CHANGE_PARKED), unless a host asks for the
+    -- tab by name (`only = "classes"`, the parked first pick's own panel).
+    if opts.classes ~= false and allowed("classes") and (Class.shown() or opts.only == "classes") then
+        self.modes[#self.modes + 1] = "classes"
+    end
     if opts.stats then self.modes[#self.modes + 1] = "stats" end
     -- ONE TAB AND NOTHING ELSE (`only`): the panel as a screen of its own rather than as the Loadout. The
     -- avatar's first class is the one use (states/hub.lua's openFirstPick) -- a pick the player cannot
@@ -1260,6 +1264,7 @@ end
 function Party:outOfReach(item)
     local char = self:currentChar()
     if not (char and item) then return false end
+    if Character.EQUIP_GATE_PARKED then return false end -- the gate is parked: nothing is padlocked
     local class, need = Character.levelRequirement(item)
     return class ~= nil and require("models.class").classLevel(char, class) < need
 end
@@ -2447,7 +2452,10 @@ function Party:drawFocus()
     -- the peek open. Lit to full ink while it is engaged, so the handle says it is one.
     love.graphics.setFont(self.smallFont)
     local heading = "Lv " .. tostring(char.level or 1)
-    local clause = "  -  " .. Party.declaredClassLabel(char)
+    -- While a body's class is not shown (Class.CHANGE_PARKED) the handle names what it opens instead:
+    -- the body's own growth chart, plus the bonus points a level rolls on top (Growth.BONUS_POINTS).
+    local clause = Class.shown() and ("  -  " .. Party.declaredClassLabel(char))
+        or ("  -  Growth (+" .. tostring(Growth.BONUS_POINTS) .. " random)")
     local hy = y + 24
     self.growthRect = nil
     if clause then
@@ -2582,7 +2590,9 @@ function Party:drawFocus()
     end
 
     sy = self:drawBonds(char, x, sy + 12)
-    self:drawTechnique(char, x, sy)
+    -- No Technique section while technique is parked (Class.TECHNIQUE_PARKED): nothing banks it.
+    self.techniqueRect = nil
+    if not Class.TECHNIQUE_PARKED then self:drawTechnique(char, x, sy) end
 end
 
 -- BONDS (models/bond.lua) -- the one place a rank is printed, the way Fire Emblem keeps supports on the

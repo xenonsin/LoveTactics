@@ -40,7 +40,7 @@ local function roundTrip(party, meta)
     return decoded, source
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "a build carries the team, its gear, and the rules its author wrote",
         fn = function()
@@ -347,4 +347,4 @@ return {
             assert(flat[1].stats.health.max == theirs.stats.health.max, "nor be tougher")
         end,
     },
-}
+})

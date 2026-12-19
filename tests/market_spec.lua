@@ -95,7 +95,7 @@ local function ids(rows)
     return out
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "the rotation is the same all day, and different tomorrow",
         fn = function()
@@ -182,4 +182,4 @@ return {
             assert(Market.tier(p) == Class.CLASS_LEVEL_CAP, "the tier is a rung and stops where rungs do")
         end,
     },
-}
+})

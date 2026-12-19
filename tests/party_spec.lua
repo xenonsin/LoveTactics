@@ -33,7 +33,7 @@ for id, def in pairs(Item.defs) do
     if not def.price and not def.unlockLevel and not noPriceId then noPriceId = id end
 end
 
-return {
+return require("tests.support.unparked")({
     {
         name = "Vendor.sellValue is half the shelf price, floored",
         fn = function()
@@ -472,4 +472,4 @@ return {
             assert(#player.roster == before, "and the roster does not grow")
         end,
     },
-}
+})

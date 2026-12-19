@@ -201,6 +201,9 @@ function Vendor.lockReason(item, rung, unlocked, levels, id)
     local class = item.class
     local earned = class ~= nil and not Class.isRoot(class) and Class.defs[class] ~= nil
     local classLocked = earned and not (unlocked and unlocked[class])
+    -- Nobody unlocks a class while changing class is parked (Class.CHANGE_PARKED), so an earned class's
+    -- stock is not held behind one: the rung gate alone paces it.
+    if Class.CHANGE_PARKED then classLocked = false end
     -- NAMED `disciplineLevel` SINCE THE FOLD, and the rename was forced rather than chosen: the gate
     -- above now owns the name `unlockLevel`. The two ask different questions and always did -- the rung
     -- gate is measured against the HOUSE's class (Quest.shelfRung reads the vendor's), this against the

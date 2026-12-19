@@ -598,7 +598,11 @@ local function freshSave(seed)
     prologue.skip(player)
     local avatar
     for _, c in ipairs(player.roster) do if c.id == Class.AVATAR_ID then avatar = c end end
-    local ok, gift = Class.unlock(player, avatar, M.AVATAR_CLASS)
+    -- No first pick while changing class is parked (Class.CHANGE_PARKED): the avatar keeps her own chart.
+    local ok, gift = true, nil
+    if not Class.CHANGE_PARKED then
+        ok, gift = Class.unlock(player, avatar, M.AVATAR_CLASS)
+    end
     assert(ok, "the free first pick refused: " .. tostring(gift))
     if gift then
         for i, item in ipairs(player.stash or {}) do

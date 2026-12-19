@@ -60,7 +60,7 @@ local function anyDisciplineItem()
     return ids[1], ids[1] and Item.defs[ids[1]]
 end
 
-return {
+return require("tests.support.unparked")({
     -- -----------------------------------------------------------------------
     -- Materials: two families
     -- -----------------------------------------------------------------------
@@ -632,4 +632,4 @@ return {
             end
         end,
     },
-}
+})
