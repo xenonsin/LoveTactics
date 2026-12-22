@@ -51,16 +51,18 @@ Delve.LABEL = {
     shrine = "Shrine", rest = "Camp", boss = "Guardian", companion = "Stranger",
 }
 
--- A chest is not always a chest (approved: kind-chest). Shares out of 100, the parked rift's figures.
-Delve.TRAPPED_CHANCE = Descent.TRAPPED_CHEST_CHANCE
-Delve.MIMIC_CHANCE = require("models.mimic").CHANCE
--- A trapped lid bites every body in the company for this share of its maximum health.
+-- A chest is not always a chest. Shares out of 100. The author set them on 2026-12-22 (review round 3):
+-- 15% a mimic, and trapped chests PARKED -- TRAPPED_CHANCE 0 deals none, and the trapped branch below
+-- stays wired so a non-zero share brings them back (Descent.TRAPPED_CHEST_CHANCE was the old figure, 33).
+Delve.TRAPPED_CHANCE = 0
+Delve.MIMIC_CHANCE = 15
+-- A trapped lid bites every body in the company for this share of its maximum health (parked with it).
 Delve.TRAP_SHARE = 0.15
 
 -- How often an elite door on a circle floor turns out to be that circle's mini boss, the guardian of its
 -- first floor in the fifteen-floor rift (the author: "the mini boss could just be another random elite
--- fight"). Once a floor per run.
-Delve.MINIBOSS_CHANCE = 35
+-- fight"). Once a floor per run. 20 is the author's figure (review round 3; it shipped at 35).
+Delve.MINIBOSS_CHANCE = 20
 
 -- ---------------------------------------------------------------------------
 -- The floor axis
@@ -217,12 +219,16 @@ local function pickKind(rng, banned)
     return "fight"
 end
 
+-- The step (0-based) whose one door is the Stranger's, on the floor the companion is dealt to.
+Delve.COMPANION_STEP = 1
+
 -- The guardian's room is the step after the last room.
 function Delve.atGuardian(run) return (run.step or 0) >= Delve.ROOMS end
 
 -- DEAL THE DOORS for the next step, once, and pin them. Rules (approved: doors, fight-door, kind-camp):
 -- the first door is always a fight; no kind shows twice in one set; a Camp only while this floor's is
--- unspent; no elite before the second room of floor one; the guardian's step is one door.
+-- unspent; no elite before the second room of floor one; the guardian's step is one door, and so is
+-- the Stranger's.
 function Delve.doors(run)
     if run.atStair then return {} end
     if run.doors then return run.doors end
@@ -230,6 +236,16 @@ function Delve.doors(run)
     local prefix = ("f%dr%d"):format(run.floor, run.step + 1)
     if Delve.atGuardian(run) then
         doors[1] = { id = prefix .. "boss", kind = "boss" }
+        run.doors = doors
+        return doors
+    end
+    -- THE STRANGER'S DOOR: the run's companion stands alone behind the second step of the floor it is
+    -- dealt to -- floor one included, so Gyeom is met after the first room, not in it -- and nothing else
+    -- is offered beside it (the author, review round 3: "upon meeting a companion no other choices is
+    -- presented to you"). The companion's room is a fight, so "a fight behind one door" still holds.
+    local c = run.companion
+    if c and not c.met and c.floor == run.floor and run.step == Delve.COMPANION_STEP then
+        doors[1] = { id = prefix .. "d1", kind = "companion", quest = c.quest }
         run.doors = doors
         return doors
     end
@@ -244,15 +260,6 @@ function Delve.doors(run)
         local kind = pickKind(rng, banned)
         banned[kind] = true
         doors[i] = { id = prefix .. "d" .. i, kind = kind }
-    end
-    -- THE STRANGER'S DOOR: the run's companion stands behind the last door of the floor's second step
-    -- (the first on floor one, so the first company meets Gyeom before anything else).
-    local c = run.companion
-    local companionStep = (run.floor == 1) and 0 or 1
-    if c and not c.met and c.floor == run.floor and run.step == companionStep then
-        if #doors < 2 then doors[2] = {} end
-        local i = #doors
-        doors[i] = { id = prefix .. "d" .. i, kind = "companion", quest = c.quest }
     end
     -- Shuffle so the guaranteed fight is not always the left door.
     for i = #doors, 2, -1 do

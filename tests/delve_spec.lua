@@ -67,13 +67,20 @@ return {
     { name = "every set of doors holds a fight, two or three doors, no kind twice, and the guardian alone", fn = function()
         for seed = 1, 40 do
             local p, run = delve(seed)
+            local c = run.companion
             for floor = 1, Delve.FLOORS do
                 for step = 0, Delve.ROOMS do
                     run.floor, run.step, run.doors = floor, step, nil
                     local doors = Delve.doors(run)
                     if step == Delve.ROOMS then
                         assert(#doors == 1 and doors[1].kind == "boss", "the guardian's step is one door")
+                    elseif c and c.floor == floor and step == Delve.COMPANION_STEP then
+                        assert(#doors == 1 and doors[1].kind == "companion" and doors[1].quest == c.quest,
+                            "the Stranger stands alone, with nothing offered beside it")
                     else
+                        for _, n in ipairs(doors) do
+                            assert(n.kind ~= "companion", "the Stranger only on its own step")
+                        end
                         assert(#doors >= Delve.DOORS_MIN and #doors <= Delve.DOORS_MAX, "two or three doors")
                         local seen, fights = {}, 0
                         for _, n in ipairs(doors) do
@@ -87,6 +94,24 @@ return {
                 end
             end
         end
+    end },
+
+    { name = "Gyeom is met after the first room, and the chests deal mimics and no traps", fn = function()
+        local _, run = delve(5)
+        assert(run.companion and run.companion.floor == 1, "Gyeom is dealt onto floor one")
+        for _, n in ipairs(Delve.doors(run)) do
+            assert(n.kind ~= "companion", "not in the first room")
+        end
+        assert(Delve.COMPANION_STEP == 1, "the second room")
+        local mimics = 0
+        for seed = 1, 200 do
+            local _, r = delve(seed)
+            local kind = Delve.chestKind(r, { id = "chest" .. seed })
+            assert(kind ~= "trapped", "trapped chests are parked")
+            if kind == "mimic" then mimics = mimics + 1 end
+        end
+        assert(mimics > 10 and mimics < 55, "about 15% mimics, got " .. mimics .. "/200")
+        assert(Delve.MINIBOSS_CHANCE == 20, "the author's mini boss figure")
     end },
 
     { name = "the doors are dealt once and pinned, and the same seed deals the same doors", fn = function()

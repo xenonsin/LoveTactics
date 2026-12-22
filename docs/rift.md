@@ -23,9 +23,12 @@ instead was "the Tiny Rogues thing, so other encounters can be present and not j
 - Every set of doors includes a fight. There is never more than one door of a kind in a set, so about
   three of a floor's five rooms end up as fights.
 - The guardian is the **circle's general**. The circle's **mini boss is one more elite**: it can stand
-  behind an Elite door on its own floor, at most once per floor (`Delve.MINIBOSS_CHANCE`).
+  behind an Elite door on its own floor, 20% of the time and at most once per floor
+  (`Delve.MINIBOSS_CHANCE`).
 - **Wounds, statuses and the bag carry from room to room.** A body that falls stays down until a
   Camp or the stair (`Delve.downed`).
+- **There is no fleeing.** Any lost fight ends the run, a forfeit or a company with somebody still
+  standing included, and Smoke can't be thrown in the rift.
 - **The company can only climb out at a stair**, after the guardian is dead. A run therefore ends at a
   stair or in a wipe, and both count as a trip. An empty dip is impossible.
 - A wipe follows the rift's rule (`Descent.wipe`). The bag is lost, the fallen are injured, and fallen
@@ -37,12 +40,12 @@ instead was "the Tiny Rogues thing, so other encounters can be present and not j
 |---|---|
 | Fight | The circle's rank and file, on a board rolled for the room. |
 | Elite | A harder fight around a named elite, sometimes the mini boss. **It pays a relic.** |
-| Chest | Opened on the spot. Some are **trapped** and bite every body for 15% of its maximum health. Some are **mimics**, and the chest becomes an elite fight that pays the chest. |
+| Chest | Opened on the spot. 15% are **mimics**, and the chest becomes an elite fight that pays the chest. Trapped chests are parked (`Delve.TRAPPED_CHANCE = 0`). |
 | Merchant | Gear and two relics, for the gold found this run. |
 | Shrine | The **Altar** sells a relic you don't see first, for gold. The **Weeping Stone** sells a rare relic for 10% of every maximum health, given back when the run ends. |
 | Camp | A half heal, **Re-equip** from the bag, and **Potions**. The fallen stand back up. At most one per floor. |
 | ? | One of the ground's scenes, or a fight, a chest or a merchant. |
-| Stranger | The run's companion, whose quest's fight is fought in the room. Winning recruits them. |
+| Stranger | The run's companion, whose quest's fight is fought in the room. Winning recruits them. It is the **only** door on its step: the second room of the floor it's dealt to. |
 | Guardian | The circle's general, or the Crown's court. |
 
 ## The stair
@@ -85,7 +88,8 @@ depth-banded draw stays off.
 ## Story and companions
 
 - **Companions are dealt onto floors.** Gyeom appears on floor 1, the second companion on floor 2, and
-  the rest on a seeded floor at the parked rift's chance. Each one stands behind the "Stranger" door.
+  the rest on a seeded floor at the parked rift's chance. Each one stands alone behind the "Stranger"
+  door in the floor's second room, so Gyeom is met after the first room, not in it.
 - **Each general talks the way the bosses in Hades do** (`models/boss_lines.lua`,
   `data/boss_lines/`):
   - The first meeting plays the circle's authored scene.

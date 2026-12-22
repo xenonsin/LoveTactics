@@ -228,18 +228,10 @@ local function fight(node, as)
         end,
         onLoss = function()
             local Battle = require("states.battle")
-            if Battle.routed then
-                -- Still standing: the company backs out to the doors it came through, the fallen down and
-                -- injured, and what stood in the room is rolled again.
-                require("models.injury").inflict(player, Battle.fallen or {})
-                Delve.markDowned(r, Battle.fallen)
-                node.enc = nil
-                r.doors = r.lastDoors
-                r.room = nil
-                dv.pendingMessage = "The company falls back."
-                save()
-                return back()
-            end
+            -- NO FLEEING (the author, review round 3: "park fleeing"). Any lost fight ends the run, a
+            -- forfeit or a company with somebody still standing included; Smoke is already refused here
+            -- (no `smoke = true` opt). It shipped backing a standing company out to the doors it came
+            -- through -- Battle.routed is the flag that branch read, if fleeing is ever un-parked.
             if guardian then BossLines.note(player, BossLines.idFor(r), "killedYou") end
             Delve.wipe(player, r, Battle.fallen)
             toCity()
@@ -460,7 +452,6 @@ end
 
 local function takeDoor(i)
     local r = run()
-    r.lastDoors = r.doors
     local node = Delve.enter(r, i)
     if not node then return end
     dv.focus = 1
