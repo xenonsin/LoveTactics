@@ -23,7 +23,9 @@ Class.defs = Registry.load("data/classes", "data.classes")
 -- a stale declaration on a save is ignored by growth, and the class line on every sheet is dropped.
 -- Everything underneath (unlocks, seals, deeds, the Roll's editor) stays on disk and stays tested; set
 -- this false and the Classes tab, the forced first pick and declared growth come back as they were.
-Class.CHANGE_PARKED = true
+-- UN-PARKED 2026-12-22 (the author: "unpark classes", all the way): the Classes tab, the first pick and
+-- declared growth are back.
+Class.CHANGE_PARKED = false
 
 -- TECHNIQUE IS PARKED TOO (2026-12-18, the author): no action banks technique (Combat's bank), the
 -- forge bills gold where it billed technique (Forge.due), and no readout names it. What technique USED
@@ -33,7 +35,8 @@ Class.CHANGE_PARKED = true
 -- quest won), so a quest won opens a rung on every shelf. Enemies read the same rule off their spawned
 -- level, so mastery stays symmetric. Banked technique on a save is kept, untouched, for the day this
 -- flag comes down.
-Class.TECHNIQUE_PARKED = true
+-- UN-PARKED 2026-12-22 with classes: actions bank technique again and class levels are earned.
+Class.TECHNIQUE_PARKED = false
 
 -- Is a body's class something the player is shown? The inverse of the park, named for the question the
 -- interface asks, so a sheet reads `if Class.shown() then` rather than a double negative.

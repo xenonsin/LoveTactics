@@ -103,7 +103,9 @@ Relic.defs = require("models.registry").load("data/relics", "data.relics")
 -- PARKED AGAIN, 2026-12-17 (the quest board's return; the author denied "relics last one quest" with
 -- "park relics"). The quest map deals no relic stop and no elite or boss pays one; the parked rift's
 -- sources go quiet through this same flag.
-Relic.PARKED = true
+-- UN-PARKED 2026-12-22 (the condensed rift, models/delve.lua): an elite room pays one, a guardian's first
+-- fall offers three, and the Merchant and the Shrine deal them. They end with the run.
+Relic.PARKED = false
 
 -- ---------------------------------------------------------------------------
 -- The ladder

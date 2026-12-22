@@ -393,7 +393,9 @@ end
 -- PARKED (2026-12-18, the author): a level is one QUEST WON now, and the whole company takes it at once
 -- (Player.companyLevel, Player.levelCompany, called from QuestRun.complete). Experience is still awarded
 -- and saved -- nothing reads it into a level -- so lifting this flag restores the climb as it was.
-Experience.PARKED = true
+-- UN-PARKED 2026-12-22 (the author: XP returns with the condensed rift). The company level retired with
+-- the board; every body climbs on its own experience again.
+Experience.PARKED = false
 
 function Experience.resolve(char)
     if not char or Experience.PARKED then return nil end

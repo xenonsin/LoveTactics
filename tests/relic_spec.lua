@@ -571,12 +571,14 @@ return {
         -- (2026-12-17) PARKED AGAIN with the quest board's return ("park relics"): the flag and the two
         -- stops' blueprints say so together. The cases below that test the trip's machinery lift the
         -- flag for their own length (withRelics), which is what the banner promises a park allows.
-        name = "relics are parked: the Altar, the Stone and the Reliquary all stand down",
+        -- (2026-12-22) BACK with the condensed rift (models/delve.lua): the flag and the two stops'
+        -- blueprints say so together.
+        name = "relics are live: the Altar and the Stone stand again, the Reliquary stays down",
         fn = function()
-            assert(Relic.PARKED == true, "Relic.PARKED is declared and true")
+            assert(Relic.PARKED == false, "Relic.PARKED is declared and false")
             local Encounter = require("models.encounter")
-            assert(Encounter.get("encounter_shrine").parked, "the Altar is parked")
-            assert(Encounter.get("encounter_weeping_stone").parked, "the Weeping Stone is parked")
+            assert(not Encounter.get("encounter_shrine").parked, "the Altar is live")
+            assert(not Encounter.get("encounter_weeping_stone").parked, "the Weeping Stone is live")
             assert(Encounter.get("encounter_relic_cache").parked,
                 "the Reliquary stays parked: a first-time stair deals the pick of three now")
             local n = 0

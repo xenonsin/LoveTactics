@@ -127,6 +127,22 @@ The codebase is organized into layers loaded via `require()`. See
   minimal manager: `State.switch(state, ...)` sets the current state and calls its `enter`.
   Flow: `menu → hub → Quest Board → Gate → quest map → battle`.
 
+  **THE RIFT IS BACK, CONDENSED (2026-12-22)** -- see [docs/rift.md](docs/rift.md). The Rift's card is on the
+  plaza again and the Quest Board's is parked (its blueprint deleted; the hunts park with it). The Gate's stair
+  opens a **delve** (`models/delve.lua`, `states/delve.lua`): **8 floors** (seven circles and the Crown), each
+  **five rooms picked by doors** (2-3 doors naming the room behind them, one step visible, a fight behind
+  one of them every time) and then the circle's general. Rooms: fight, elite (pays a relic; the mini boss
+  is one of them), chest (trapped / mimic), merchant, shrine (Altar / Weeping Stone), camp (half heal,
+  re-equip, potions; once a floor), "?", and the run's companion as a "Stranger". The run resets every time;
+  **climbing out only at a stair**, so a run ends at a stair or a wipe and both count. A floor reads at tier
+  2N on the old 15-floor axis (`Delve.tierOf`), so danger, drop band and the 0-15 ladder are unchanged.
+  **Relics, Experience and classes are un-parked** (`Relic.PARKED`, `Experience.PARKED`,
+  `Class.CHANGE_PARKED`, `Class.TECHNIQUE_PARKED`, `Character.EQUIP_GATE_PARKED` all false), so the
+  paragraphs below on the board, the hunts and "a level is a quest won" describe PARKED systems. The
+  generals speak Hades-style off `data/boss_lines/` (`models/boss_lines.lua`): the circle's scene first,
+  then a line per meeting; the author writes them, and every slot is a `[Placeholder: ...]` until then.
+  `tests/delve_spec.lua`.
+
   **THE QUEST BOARD REPLACES THE RIFT (2026-12-17)** -- see [docs/quests.md](docs/quests.md). Each
   posting is a House's, and its map is a 7-row node map in the style of Slay the Spire
   (`models/quest_map.lua`, `states/quest_map.lua`) that always ends at a boss. One story posting per
@@ -134,6 +150,19 @@ The codebase is organized into layers loaded via `require()`. See
   (`Spoils.DROPS_ONLY`). The trip counts only when the boss falls. Relics, the Hoist and the Mule are
   parked. The prologue's flight leg is a linear map. Everything below about the rift, the floors and
   the overworld describes the PARKED mode, which the debug column's "Rift (parked)" still reaches.
+
+  **A POSTING IS A HUNT, WALKED ON THE OVERWORLD (2026-12-21)** -- see [docs/hunts.md](docs/hunts.md)
+  and `models/hunt.lua`. Set Out (`states/gate.lua`) builds a rift floor at the posting's tier
+  (`Hunt.floor` over `Descent.floorQuest`, the old floor size) whose one end is the **quarry**; the node
+  map is parked for postings (`Hunt.ON`; the prologue's flight leg still walks it). The quarry is a
+  LOCK: the posting names its locks (`Hunt.locks`, an authored `locks` list or read off the blueprint)
+  and every fight against it writes what it showed onto `player.huntLog` (`Hunt.recordFight`, off the
+  `castSeen` / `weakSeen` stamps in `models/combat.lua`). A loss, or walking out at the `ascent` stop,
+  keeps what was found (`QuestRun.lose`); a win always drops one of the quarry's own pieces
+  (`Hunt.guaranteeKey`) and levels the company only the first time (`Hunt.levels`). One or two camps
+  (the Rest stop, with Re-equip and Potions rows) replace the parked HUD buttons. A quarry with
+  `flees = { below = share }` breaks off once and is followed, its damage carried on the run
+  (`run.quarryShare`). `tests/hunt_spec.lua`.
 
   **CLASSES ARE PARKED AND A LEVEL IS A QUEST WON (2026-12-18).** A body cannot change class and the
   player never sees one (`Class.CHANGE_PARKED`: no Classes tab, no first pick at the arrival, no class

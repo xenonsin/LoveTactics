@@ -1027,7 +1027,7 @@ local function win()
     -- An objective that ended the fight with bodies still standing -- the mark down, the line crossed,
     -- the runner clear -- sends the rest running rather than leaving them stood on a won board.
     local obj = battle.combat.objective
-    if obj and (obj.type ~= "killAll" or battle.combat.escaped) then Combat.rout(battle.combat) end
+    if obj and (obj.type ~= "killAll" or battle.combat.escaped or battle.combat.fled) then Combat.rout(battle.combat) end
     releaseParty()
     Sound.play("battle.win")
     Sound.music("music.victory") -- the tactical bed gives way to the exhale under the spoils panel
@@ -5913,6 +5913,11 @@ function battle.enter(self, opts)
     -- Act 0 holds the company under its exit level (states/prologue.lua's prologue.xpCap): nothing a
     -- fight banks carries a body past `xpCeiling`, and the fight that opens the way out pays `xpOnWin`
     -- on the win, so the level lands on the killing blow. Nil for every fight after the prologue.
+    -- A HUNT'S QUARRY (models/hunt.lua): the damage a fled quarry carries in, and whether it may flee.
+    -- Inline and local-free, for the ceiling the notes above keep warning about.
+    if opts.objective and opts.objective.hunt then
+        require("models.hunt").prepareCombat(battle.combat, opts.objective.hunt)
+    end
     battle.combat.xpCeiling = opts.xpCeiling
     battle.xpOnWin = opts.xpOnWin
     -- ...and banks nothing toward a class: `classCredit = false` (the prologue's fights) stops both

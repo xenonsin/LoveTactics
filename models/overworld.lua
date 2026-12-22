@@ -2251,7 +2251,9 @@ function Overworld.fromLayout(params)
     if self.objective then
         local c = self.cells[self.objective.y][self.objective.x]
         c.encounter = { kind = "objective", name = objSpec.name or "Objective",
-            questId = objSpec.questId, meet = objSpec.meet or nil }
+            questId = objSpec.questId, meet = objSpec.meet or nil,
+            -- A hunt's quarry (models/hunt.lua), so the readout can say what this end is.
+            hunt = objSpec.hunt and true or nil }
         self.objective.questId = objSpec.questId
     end
     self.objectives = self.objective and { self.objective } or {}

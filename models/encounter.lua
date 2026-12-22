@@ -245,6 +245,7 @@ Encounter.GLOSS = {
     elite         = "A tougher body than the rank and file. Worth more, and it hits back.",
     pack          = "The pack your company dropped when it fell. Walk here to carry it out.",
     objective     = "The floor's own end. Put it down and the stair opens.",
+    quarry        = "The quarry. Bring it down and the hunt is won.",
     quest         = "Work a house posted. Take it and the shelf it belongs to opens wider.",
     ward          = "A lieutenant set in front of the stair. The gate holds until she falls.",
     leadin        = "A way into the general's fight from the side. What happens here changes the fight on the stair.",
@@ -290,6 +291,8 @@ Encounter.GLOSS = {
 -- is here" under a mark that already says something is here is a row spent saying nothing, and a
 -- missing sentence should be visibly missing rather than papered over (tests/encounter_gloss_spec.lua).
 function Encounter.gloss(enc)
+    -- A HUNT'S QUARRY is an objective with its own line: there is no stair under it (models/hunt.lua).
+    if type(enc) == "table" and enc.hunt and enc.kind == "objective" then return Encounter.GLOSS.quarry end
     local kind = Encounter.markerKind(enc)
     return kind and Encounter.GLOSS[kind] or nil
 end

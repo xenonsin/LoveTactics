@@ -97,11 +97,30 @@ local function setOut()
     if picked and gate.player.descentRun then gate.player.descentRun.party = picked end
     gate.player.runsStarted = (gate.player.runsStarted or 0) + 1
     Player.active = gate.player
+    -- A POSTING IS A HUNT (models/hunt.lua, docs/hunts.md): walked on the overworld at the posting's tier,
+    -- with the quarry at the far end. The node map is parked for postings (Hunt.ON).
+    local Hunt = require("models.hunt")
+    if Hunt.ON then
+        return State.switch(require("states.game"), Hunt.floor(run, gate.player), nil, gate.player)
+    end
     State.switch(require("states.quest_map"), { player = gate.player, run = run })
 end
 
 local function descend()
     gate.panel = nil
+    -- THE CONDENSED RIFT (models/delve.lua, docs/rift.md): the stair opens a run of rooms and doors, not
+    -- an overworld floor. The picks the picker wrote onto the scratch run ride into the delve's own.
+    local Delve = require("models.delve")
+    if Delve.ON then
+        if not Descent.gateCoached(gate.player) then Descent.markGateCoached(gate.player) end
+        local picked = gate.run and gate.run.party
+        gate.player.descentRun = nil
+        Player.unpack(gate.player) -- the bag goes down empty (Delve.begin empties it too)
+        Delve.begin(gate.player, (gate.player.runsStarted or 0) * 7919 + os.time() % 99991, picked)
+        Player.active = gate.player
+        Player.save()
+        return State.switch(require("states.delve"), { player = gate.player })
+    end
     -- The first visit's coach bubble is spent HERE, by the deed, not by the screen having been looked
     -- at -- the same rule the city's door coaching keeps (states/hub.lua). Saved with the descent so a
     -- player who quits on floor one does not come back up to be taught the button again.
@@ -155,7 +174,7 @@ function gate:build()
         -- goes back down to the floor it is standing on.
         local deep = gate.fresh and 1 or Descent.depth(gate.run)
         items[#items + 1] = {
-            label = "Down to floor " .. deep,
+            label = require("models.delve").ON and "Into the Rift" or ("Down to floor " .. deep),
             action = function() descend() end,
             -- THE ONE ROW THE FIRST VISIT COACHES. Marked here rather than found by index (see gate.draw).
             coach = true,

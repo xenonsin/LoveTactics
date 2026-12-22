@@ -1,0 +1,566 @@
+-- THE RIFT, CONDENSED (2026-12-22, docs/rift.md): eight floors, each a short chain of ROOMS picked by
+-- DOORS, Tiny Rogues style. After each room the company sees two or three doors, each naming the kind of
+-- room behind it, and only ever one step ahead. Five rooms, then the floor's guardian; after the guardian
+-- the stair, where the company descends or climbs out. Every run starts at floor 1.
+--
+-- WHAT IT IS BUILT FROM. The rooms are the quest map's node kinds (models/quest_run.lua): the fight and
+-- elite rolls, the chest's loot, the merchant's shelf, the "?" scene. Only the screen that drew a whole
+-- route is parked. Each floor is read through a QuestRun-shaped VIEW (Delve.view) at the old 15-floor
+-- axis -- floor N stands at tier 2N, the general's floor of circle N, and the Crown at the bottom -- so the
+-- danger curve, the drop band and the 0-15 item ladder are the parked rift's, squeezed onto eight floors
+-- with no number re-cut (approved: ladder-15, danger-curve).
+--
+-- IT RIDES ON THE RIFT'S RUN CONTAINER (`player.descentRun`, opened by Descent.new), as a quest did, so
+-- the bag, the gold view, the wipe and the save all work unchanged; the delve's own state is the plain
+-- table `descentRun.delve`, which Descent.snapshot carries.
+--
+-- THE AUTHOR'S RULES, from the review (rift_r1, rift_r2):
+--   * a set of doors always holds a fight, and about three of a floor's five rooms end up fights
+--   * at most one Camp a floor; the mini boss is one more elite in its own floor's pool
+--   * wounds, statuses and the bag carry room to room; a body that falls stays down until a Camp or the
+--     stair (Delve.downed)
+--   * the company can only climb out at the stair, so every run ends at a stair or in a wipe, and both
+--     count as a trip (Gate.homecoming)
+--   * relics: an elite pays one, a guardian's first fall offers a pick of three, the Merchant and the
+--     Shrine deal them, and they end with the run
+--
+-- Pure model -- no love.graphics -- so tests/delve_spec.lua walks a run headless. states/delve.lua is
+-- the screen.
+
+local Combat = require("models.combat")
+local Descent = require("models.descent")
+local QuestRun = require("models.quest_run")
+
+local Delve = {}
+
+-- The live mode. The Gate's stair opens a delve while this is true; false puts the overworld floors back.
+Delve.ON = true
+
+Delve.FLOORS = 8   -- seven circles and the Crown (the author's note on "fifteen floors": "8 floors")
+Delve.ROOMS = 5    -- rooms before the guardian's (approved: rooms-per-floor)
+
+-- How many doors a step offers, and how likely each kind is behind a door that is not the guaranteed
+-- fight. Fights lead so that, with the guaranteed door, about three rooms in five are fights.
+Delve.DOORS_MIN, Delve.DOORS_MAX = 2, 3
+Delve.KIND_WEIGHTS = {
+    { "fight", 34 }, { "elite", 14 }, { "event", 14 }, { "treasure", 12 },
+    { "merchant", 9 }, { "shrine", 8 }, { "rest", 9 },
+}
+Delve.LABEL = {
+    fight = "Fight", elite = "Elite", event = "?", treasure = "Chest", merchant = "Merchant",
+    shrine = "Shrine", rest = "Camp", boss = "Guardian", companion = "Stranger",
+}
+
+-- A chest is not always a chest (approved: kind-chest). Shares out of 100, the parked rift's figures.
+Delve.TRAPPED_CHANCE = Descent.TRAPPED_CHEST_CHANCE
+Delve.MIMIC_CHANCE = require("models.mimic").CHANCE
+-- A trapped lid bites every body in the company for this share of its maximum health.
+Delve.TRAP_SHARE = 0.15
+
+-- How often an elite door on a circle floor turns out to be that circle's mini boss, the guardian of its
+-- first floor in the fifteen-floor rift (the author: "the mini boss could just be another random elite
+-- fight"). Once a floor per run.
+Delve.MINIBOSS_CHANCE = 35
+
+-- ---------------------------------------------------------------------------
+-- The floor axis
+-- ---------------------------------------------------------------------------
+
+-- The old fifteen-floor tier a delve floor reads at: circle N's general's floor, and the Crown's.
+function Delve.tierOf(floor)
+    floor = math.max(1, math.min(Delve.FLOORS, floor or 1))
+    if floor >= Delve.FLOORS then return Descent.FLOORS end
+    return math.min(Descent.CIRCLE_FLOORS, floor * Descent.FLOORS_PER_CIRCLE)
+end
+
+function Delve.isCrown(floor) return (floor or 1) >= Delve.FLOORS end
+
+-- ...and back: the delve floor a tier on the old axis falls on (0 for none). The depth record is kept
+-- on the old axis (Descent.reached), so the city's plate reads it through this.
+function Delve.floorOfTier(tier)
+    tier = tier or 0
+    if tier <= 0 then return 0 end
+    if tier >= Descent.FLOORS then return Delve.FLOORS end
+    return math.min(Delve.FLOORS - 1, math.ceil(tier / Descent.FLOORS_PER_CIRCLE))
+end
+
+local function hash(s)
+    local h = 5381
+    for i = 1, #s do h = (h * 33 + s:byte(i)) % 2147483647 end
+    return h
+end
+
+local function rngFor(run, salt)
+    return Combat.newRandom(((run.seed or 1) % 1000003) * 7919 + hash(salt))
+end
+
+-- THE FLOOR AS A QUEST RUN: the table every QuestRun content function reads (tier, seed, posting).
+-- Built fresh each call; it holds nothing the delve does not.
+function Delve.view(run, opts)
+    local tier = Delve.tierOf(run.floor)
+    local posting = { id = "delve_" .. (run.floor or 1), tier = tier,
+        quest = opts and opts.quest or nil }
+    local sin = Descent.sinAt({ floor = tier, seed = run.seed, shuffled = false }, tier)
+    posting.name = sin and (sin.name or sin.id) or "The Hollow Crown"
+    return { posting = posting, tier = tier, seed = (run.seed or 1) + (run.floor or 1) * 104729 }
+end
+
+function Delve.sin(run) return QuestRun.sin(Delve.view(run)) end
+
+-- ---------------------------------------------------------------------------
+-- Opening a run
+-- ---------------------------------------------------------------------------
+
+function Delve.newState(seed)
+    return {
+        floor = 1,
+        step = 0,          -- rooms cleared on this floor; the guardian's room is step ROOMS + 1
+        seed = seed or 1,
+        doors = nil,       -- the doors on offer now (nodes), dealt on first ask
+        room = nil,        -- the room the company stands in, while something in it is still open
+        atStair = false,   -- the guardian is down and the stair is up
+        campUsed = {},     -- floor (as a string) -> true
+        miniMet = {},      -- floor (as a string) -> true: the mini boss has stood behind a door
+        downed = {},       -- char id -> true: fell this floor and is out until a Camp or the stair
+        levelUps = {},     -- names levelled this floor, for the stair's readout
+        companion = nil,   -- { quest, floor } -- the stranger this run deals, if any
+    }
+end
+
+-- The companions' quests in the order the story deals them (data/story_spine.lua's order).
+Delve.COMPANION_QUESTS = {
+    "quest_arcanum_slot_01", "quest_undercroft_slot_01", "quest_alchemist_slot_01",
+    "quest_colosseum_slot_01", "quest_hunters_lodge_slot_01",
+}
+
+local function hasOnRoster(player, charId)
+    for _, c in ipairs((player and player.roster) or {}) do
+        if c.id == charId then return true end
+    end
+    return false
+end
+
+-- WHO THIS RUN DEALS (approved: companions-floors). The first companion not yet recruited: Gyeom on
+-- floor 1, the second on floor 2, and the rest on a seeded floor of the circles below, at the parked
+-- rift's chance.
+function Delve.dealCompanion(player, state)
+    local Quest = require("models.quest")
+    local recruited = 0
+    for _, qid in ipairs(Delve.COMPANION_QUESTS) do
+        local q = Quest.defs[qid]
+        if q and q.rewardCharacter and hasOnRoster(player, q.rewardCharacter) then recruited = recruited + 1 end
+    end
+    for _, qid in ipairs(Delve.COMPANION_QUESTS) do
+        local q = Quest.defs[qid]
+        if q and q.rewardCharacter and not hasOnRoster(player, q.rewardCharacter) then
+            local floor
+            if qid == Delve.COMPANION_QUESTS[1] then floor = 1
+            elseif recruited <= 1 then floor = 2
+            else
+                local rng = rngFor(state, "companion")
+                if rng(100) > Descent.COMPANION_CHANCE then return nil end
+                floor = 1 + rng(Delve.FLOORS - 2) -- 2..7
+            end
+            return { quest = qid, floor = floor }
+        end
+    end
+    return nil
+end
+
+-- Open a delve: the rift's run container, the bag emptied onto the shelf, the company photographed as it
+-- walks in (the wipe's diff), and the delve's own state on it. Returns the run container.
+function Delve.begin(player, seed, party)
+    local Player = require("models.player")
+    local Save = require("models.save")
+    seed = seed or 1
+    local d = Descent.new(player, seed)
+    d.floor = Delve.tierOf(1)
+    d.delve = Delve.newState(seed)
+    d.delve.companion = Delve.dealCompanion(player, d.delve)
+    if party then d.party = party end
+    Player.unpack(player)
+    player.activeRun = nil
+    player.questRun = nil
+    player.descentRun = nil
+    d.entry = Save.snapshot(player)
+    player.descentRun = d
+    player.runsStarted = (player.runsStarted or 0) + 1
+    Descent.reached(player, Delve.tierOf(1))
+    return d
+end
+
+-- The delve under way on `player`, or nil.
+function Delve.current(player)
+    local d = player and player.descentRun
+    return d and d.delve or nil, d
+end
+
+-- ---------------------------------------------------------------------------
+-- Doors
+-- ---------------------------------------------------------------------------
+
+local function key(n) return tostring(n or 1) end
+
+local function pickKind(rng, banned)
+    local total = 0
+    for _, kw in ipairs(Delve.KIND_WEIGHTS) do
+        if not banned[kw[1]] then total = total + kw[2] end
+    end
+    if total <= 0 then return "fight" end
+    local roll = rng(total)
+    for _, kw in ipairs(Delve.KIND_WEIGHTS) do
+        if not banned[kw[1]] then
+            roll = roll - kw[2]
+            if roll <= 0 then return kw[1] end
+        end
+    end
+    return "fight"
+end
+
+-- The guardian's room is the step after the last room.
+function Delve.atGuardian(run) return (run.step or 0) >= Delve.ROOMS end
+
+-- DEAL THE DOORS for the next step, once, and pin them. Rules (approved: doors, fight-door, kind-camp):
+-- the first door is always a fight; no kind shows twice in one set; a Camp only while this floor's is
+-- unspent; no elite before the second room of floor one; the guardian's step is one door.
+function Delve.doors(run)
+    if run.atStair then return {} end
+    if run.doors then return run.doors end
+    local doors = {}
+    local prefix = ("f%dr%d"):format(run.floor, run.step + 1)
+    if Delve.atGuardian(run) then
+        doors[1] = { id = prefix .. "boss", kind = "boss" }
+        run.doors = doors
+        return doors
+    end
+    local rng = rngFor(run, prefix)
+    local n = Delve.DOORS_MIN + rng(Delve.DOORS_MAX - Delve.DOORS_MIN + 1) - 1
+    local banned = { fight = true }
+    if run.campUsed[key(run.floor)] then banned.rest = true end
+    -- The first room of a run: nobody is hurt yet, so neither an elite nor a camp is on offer.
+    if run.floor == 1 and run.step == 0 then banned.elite, banned.rest = true, true end
+    doors[1] = { id = prefix .. "d1", kind = "fight" }
+    for i = 2, n do
+        local kind = pickKind(rng, banned)
+        banned[kind] = true
+        doors[i] = { id = prefix .. "d" .. i, kind = kind }
+    end
+    -- THE STRANGER'S DOOR: the run's companion stands behind the last door of the floor's second step
+    -- (the first on floor one, so the first company meets Gyeom before anything else).
+    local c = run.companion
+    local companionStep = (run.floor == 1) and 0 or 1
+    if c and not c.met and c.floor == run.floor and run.step == companionStep then
+        if #doors < 2 then doors[2] = {} end
+        local i = #doors
+        doors[i] = { id = prefix .. "d" .. i, kind = "companion", quest = c.quest }
+    end
+    -- Shuffle so the guaranteed fight is not always the left door.
+    for i = #doors, 2, -1 do
+        local j = rng(i)
+        doors[i], doors[j] = doors[j], doors[i]
+    end
+    run.doors = doors
+    return doors
+end
+
+-- Go through door `i`. Returns the room's node, or nil. The doors are spent; the room becomes `run.room`.
+function Delve.enter(run, i)
+    local doors = Delve.doors(run)
+    local node = doors[i]
+    if not node then return nil end
+    run.doors = nil
+    run.room = node
+    if node.kind == "rest" then run.campUsed[key(run.floor)] = true end
+    if node.kind == "companion" and run.companion then run.companion.met = true end
+    return node
+end
+
+-- The room is done: the step counts and the next doors are dealt on the next ask. A room left open
+-- (a chest not emptied, a merchant walked away from) stays `run.room` until the next door is taken.
+function Delve.clearRoom(run)
+    run.step = (run.step or 0) + 1
+    run.doors = nil
+end
+
+-- ---------------------------------------------------------------------------
+-- What stands behind a door
+-- ---------------------------------------------------------------------------
+
+-- The chest's nature, rolled once and pinned: "plain", "trapped" or "mimic".
+function Delve.chestKind(run, node)
+    if node.chest then return node.chest end
+    local rng = rngFor(run, node.id .. "chest")
+    local roll = rng(100)
+    if roll <= Delve.MIMIC_CHANCE then node.chest = "mimic"
+    elseif roll <= Delve.MIMIC_CHANCE + Delve.TRAPPED_CHANCE then node.chest = "trapped"
+    else node.chest = "plain" end
+    return node.chest
+end
+
+-- Which shrine: the Altar (a relic you do not see first, for gold) or the Weeping Stone (a rare relic
+-- for a cut to every maximum health, until the run ends).
+function Delve.shrineKind(run, node)
+    if node.shrine then return node.shrine end
+    node.shrine = (rngFor(run, node.id .. "shrine")(2) == 1) and "altar" or "stone"
+    return node.shrine
+end
+
+function Delve.altarPrice(run) return 20 + Delve.tierOf(run.floor) * 8 end
+
+-- The mini boss: the guardian of the circle's first floor in the fifteen-floor rift, sized to stand
+-- against the floor the way an elite does.
+local function miniBoss(run)
+    if Delve.isCrown(run.floor) then return nil end
+    local sin = Delve.sin(run)
+    if not sin then return nil end
+    local tier = Delve.tierOf(run.floor)
+    local target = Descent.stairTarget(tier - 1)
+    local n = 1
+    while n < Descent.GUARD_MAX and Descent.guardWorthOf(sin, false, tier, n) < target do n = n + 1 end
+    local comp = Descent.guardList(sin, false, tier, n)
+    if not comp or #comp == 0 then return nil end
+    return { id = "delve_miniboss_" .. sin.id, kind = "elite",
+        name = Descent.guardianName(sin, false) or sin.name, composition = comp, miniboss = true }
+end
+
+-- What stands behind a fight or elite door, rolled once and pinned (the preview, the fight and a resume
+-- agree). An elite door on a circle floor may be the mini boss, once per floor.
+function Delve.encounterFor(run, node)
+    if node.enc then return node.enc end
+    if node.kind == "elite" and not run.miniMet[key(run.floor)] then
+        if rngFor(run, node.id .. "mini")(100) <= Delve.MINIBOSS_CHANCE then
+            local mb = miniBoss(run)
+            if mb then
+                run.miniMet[key(run.floor)] = true
+                node.enc = mb
+                return mb
+            end
+        end
+    end
+    return QuestRun.encounterFor(Delve.view(run), node)
+end
+
+-- What a door says before it is opened: its kind, and for a fight who stands there and how many.
+function Delve.describe(run, node)
+    local label = Delve.LABEL[node.kind] or node.kind
+    if node.kind == "fight" or node.kind == "elite" then
+        local enc = Delve.encounterFor(run, node)
+        if enc then
+            return label, ("%s, %d foe%s"):format(enc.name or "A fight", #(enc.composition or {}),
+                #(enc.composition or {}) == 1 and "" or "s")
+        end
+    elseif node.kind == "boss" then
+        return label, Delve.guardian(run).name
+    elseif node.kind == "companion" then
+        local q = require("models.quest").defs[node.quest or ""]
+        return label, q and q.name or "Someone needs help"
+    elseif node.kind == "event" then
+        return label, "Anything"
+    end
+    return label, nil
+end
+
+-- The floor's guardian: the circle's general, or the Crown's court at the bottom.
+function Delve.guardian(run)
+    return QuestRun.boss(Delve.view(run))
+end
+
+-- ---------------------------------------------------------------------------
+-- The company
+-- ---------------------------------------------------------------------------
+
+-- WHO FIGHTS: the four who walked down, less anybody down since the last Camp or stair.
+function Delve.party(run, player)
+    local d = player and player.descentRun
+    local all = Descent.party(d, player)
+    local out = {}
+    for _, char in ipairs(all) do
+        if not (run.downed and char.id and run.downed[char.id]) then out[#out + 1] = char end
+    end
+    return out
+end
+
+-- The fallen of a won fight stay down (approved: carry-rooms).
+function Delve.markDowned(run, fallen)
+    run.downed = run.downed or {}
+    for _, char in ipairs(fallen or {}) do
+        if char.id then run.downed[char.id] = true end
+    end
+end
+
+-- A Camp or the stair stands them back up.
+function Delve.standUp(run) run.downed = {} end
+
+-- THE OPENING EVERY ROOM FIGHT IS HANDED (the parked rift's resolveOpening, without a board): the run's
+-- relics as traits, a flat-stat bag and their battleStart boons, and every injured body's statuses.
+function Delve.opening(player, d)
+    local Relic = require("models.relic")
+    local Injury = require("models.injury")
+    return function(deployed, front)
+        local state = Relic.stateOf(d)
+        local frontRow = function() return front or deployed end
+        local ctx = Relic.dispatch("battleStart", {
+            player = player, party = player and player.roster, state = state,
+            depth = d and d.floor, notify = function() end, frontRow = frontRow,
+        })
+        local boons = Relic.openingBoons(ctx)
+        for _, char in ipairs((player and player.roster) or {}) do
+            for _, effect in ipairs(Injury.combatEffects(player, char.id, char)) do
+                boons[#boons + 1] = { char = char, id = effect.id, opts = effect.opts }
+            end
+        end
+        return {
+            openingBoons = boons,
+            relicTraits = Relic.combatTraitsByChar(state, player, player and player.roster, front or deployed),
+            relicBonus = {
+                bonus = Relic.statBonus(state),
+                maxBonus = Relic.maxBonus(state),
+                resist = Relic.resistBonus(state),
+                parts = Relic.bonusParts(state),
+                rules = Relic.resolvedRules(state),
+            },
+        }
+    end
+end
+
+-- The opts states/battle.lua takes for the fight behind `node`. Enemies stand at the floor's danger on
+-- the old curve (approved: danger-curve), not at the company's level, which retired with the board.
+function Delve.battleOpts(run, node, player, cb)
+    local view
+    local shim = node
+    if node.kind == "companion" then
+        view = Delve.view(run, { quest = node.quest })
+        shim = { kind = "boss", id = node.id }
+    else
+        view = Delve.view(run)
+        if node.kind == "fight" or node.kind == "elite" or (node.kind == "event") then
+            local enc = (node.kind == "event") and QuestRun.encounterFor(view, node) or Delve.encounterFor(run, node)
+            if not enc then return nil end
+            node.enc = enc
+        end
+    end
+    local opts = QuestRun.battleOpts(view, shim, player, cb)
+    if not opts then return nil end
+    local ctx = QuestRun.ctx(view)
+    opts.enemyLevel = ctx.quest.dangerLevel
+    opts.spawnFloor = nil
+    opts.party = Delve.party(run, player)
+    opts.resolveOpening = Delve.opening(player, player and player.descentRun)
+    opts.lossLabel = "Wake in the City"
+    if node.enc and node.enc.carried then opts.encounter.carried = node.enc.carried end
+    if node.enc and node.enc.trophy then opts.encounter.trophy = node.enc.trophy end
+    return opts
+end
+
+-- ---------------------------------------------------------------------------
+-- Payouts
+-- ---------------------------------------------------------------------------
+
+-- A won fight: the spoils into the bag, the fallen down until a Camp, the win counted (so the trip
+-- counts), and the bench's level-ups noted for the stair.
+function Delve.won(player, run, spoils, fallen)
+    local d = player and player.descentRun
+    local Experience = require("models.experience")
+    -- Resolved BEFORE the grant, which resolves the roster too and would leave nothing to report.
+    for _, s in ipairs(Experience.resolveParty(player and player.roster)) do
+        local name = s.char and s.char.name
+        if name then run.levelUps[#run.levelUps + 1] = ("%s reached level %d"):format(name, s.toLevel or 0) end
+    end
+    QuestRun.grant(player, Delve.view(run), spoils)
+    require("models.gate").markWon(d)
+    Delve.markDowned(run, fallen)
+    -- THE BETWEEN-FIGHT HALF: the relics and the gear that act on a cleared fight (the Deep Larder feeds,
+    -- a Tithe takes its cut), fired as the overworld fired them, relics first. `notes` collects what
+    -- they said, for the screen to show.
+    local notes = {}
+    local ctx = { player = player, party = player and player.roster, depth = d and d.floor, spoils = spoils,
+        notify = function(text) notes[#notes + 1] = text end }
+    local Relic = require("models.relic")
+    if d then
+        ctx.state = Relic.stateOf(d)
+        Relic.dispatch("encounterCleared", ctx)
+    end
+    ctx.state = nil
+    require("models.item_hook").dispatch("encounterCleared", ctx)
+    run.notes = notes
+end
+
+-- The relic an elite room pays (approved: relic-elite). Dealt onto the run's relic state as an offer the
+-- screen opens; nil when relics are parked.
+function Delve.eliteRelic(player, run, node)
+    local Relic = require("models.relic")
+    local state = Relic.stateOf(player.descentRun)
+    -- Keyed by the room rather than the floor: every elite room pays, not one a floor.
+    local sin = Delve.sin(run)
+    return Relic.eliteDrop(state, node.id, { depth = Delve.tierOf(run.floor), sin = sin and sin.id })
+end
+
+-- The guardian is down: the stair is up, the guardian's first fall this run offers three relics
+-- (approved: relic-guardian), and the company stands back up. Returns true on the Crown (the run is won).
+function Delve.guardianDown(player, run)
+    local Relic = require("models.relic")
+    run.atStair = true
+    run.doors = nil
+    run.room = nil
+    Delve.standUp(run)
+    local sin = Delve.sin(run)
+    Relic.offerStair(Relic.stateOf(player.descentRun), player, Delve.tierOf(run.floor),
+        { depth = Delve.tierOf(run.floor), sin = sin and sin.id })
+    local BossLines = require("models.boss_lines")
+    BossLines.note(player, BossLines.idFor(run), "beaten")
+    return Delve.isCrown(run.floor)
+end
+
+-- DOWN THE STAIR: the next floor, fresh doors. Returns the new floor.
+function Delve.descend(player, run)
+    run.floor = math.min(Delve.FLOORS, (run.floor or 1) + 1)
+    run.step = 0
+    run.atStair = false
+    run.doors = nil
+    run.room = nil
+    run.levelUps = {}
+    Delve.standUp(run)
+    local d = player and player.descentRun
+    if d then d.floor = Delve.tierOf(run.floor) end
+    Descent.reached(player, Delve.tierOf(run.floor))
+    return run.floor
+end
+
+local function close(player)
+    player.descentRun = nil
+    player.questRun = nil
+    player.activeRun = nil
+end
+
+-- CLIMBING OUT, from the stair only (the author: "player cannot climb out without defeating the
+-- guardian"). The bag comes home, the relics end, and the trip counts. `crown` marks a finished run.
+function Delve.climbOut(player, run, crown)
+    local Player = require("models.player")
+    local Relic = require("models.relic")
+    local d = player.descentRun
+    Relic.endTrip(d, player)
+    Player.recordFound(player)
+    Player.unpack(player)
+    require("models.gate").homecoming(player, d, false)
+    if crown and Player.finishCampaign then Player.finishCampaign(player) end
+    close(player)
+end
+
+-- A WIPE: the rift's rule (Descent.wipe), the relics end, and the trip counts. Returns the wipe's report.
+function Delve.wipe(player, run, fallen)
+    local Player = require("models.player")
+    local Injury = require("models.injury")
+    local Relic = require("models.relic")
+    local d = player.descentRun
+    Injury.inflict(player, fallen or {})
+    Relic.endTrip(d, player)
+    local out = Descent.wipe(player, d)
+    require("models.gate").homecoming(player, d, true)
+    player.pendingDead, player.pendingGoldLost = out.dead, out.gold
+    player.pendingRout = run and run.floor or 1
+    Player.unpack(player)
+    close(player)
+    return out
+end
+
+return Delve

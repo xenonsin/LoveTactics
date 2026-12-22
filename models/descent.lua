@@ -5707,6 +5707,10 @@ function Descent.snapshot(run)
         -- there is a panel to re-open (states/game.lua), so an empty list would re-open an empty one.
         landing = landing,
         drops = drops,
+        -- THE CONDENSED RIFT (models/delve.lua): its floor, step, doors and room, and the run's relics.
+        -- Plain data both; nil on an overworld floor and on any save from before them.
+        delve = run.delve,
+        relicState = run.relicState,
         -- The counter the pile ids come off. Carried, or a resumed run would start numbering at one
         -- again and mint a second "drop1" beside the pile still lying on floor three.
         dropSeq = run.dropSeq or nil,
@@ -5725,6 +5729,12 @@ function Descent.snapshot(run)
         -- THE FIGHTS THIS RUN HAS MET, per floor (Descent.noteMet), or a quit-and-Continue would forget
         -- them and the next run would deal them again. Nil while it has met none. Additive.
         met = next(run.met or {}) and run.met or nil,
+        -- A HUNT IN PROGRESS (models/hunt.lua): the posting and seed its quest run was opened with, and
+        -- the quarry's carried damage after a flight. Enough for states/game.lua to rebuild the hunting
+        -- ground on a resume. Nil on a rift run. Additive.
+        hunt = type(run.hunt) == "table" and { posting = run.hunt.posting, seed = run.hunt.seed } or nil,
+        quarryShare = tonumber(run.quarryShare) or nil,
+        quarryFled = run.quarryFled or nil,
     }
 end
 
@@ -5789,6 +5799,8 @@ function Descent.restore(snap)
         end)(),
         standing = standing, -- absent in a save written before circles had houses; an empty table reads the same
         landing = landing,   -- nil unless the run was saved standing on a landing; see snapshot
+        delve = type(snap.delve) == "table" and snap.delve or nil,
+        relicState = type(snap.relicState) == "table" and snap.relicState or nil,
         drops = drops,       -- ...and the packs, still lying where the company dropped them
         dropSeq = snap.dropSeq or nil, -- ...and the counter their ids come off; see snapshot
         -- ...and who walked down. Copied rather than aliased, like every other list here: the restored
@@ -5815,6 +5827,10 @@ function Descent.restore(snap)
             return out
         end)(),
         met = Descent.restoreMet(snap.met), -- ...and what it has met; see snapshot
+        hunt = (type(snap.hunt) == "table" and type(snap.hunt.posting) == "table")
+            and { posting = snap.hunt.posting, seed = tonumber(snap.hunt.seed) or 0 } or nil,
+        quarryShare = tonumber(snap.quarryShare) or nil,
+        quarryFled = snap.quarryFled == true or nil,
         entry = nil, -- re-attached by Save.restoreRun from the run-level copy; see above
     }
 end

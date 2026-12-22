@@ -4,6 +4,13 @@
 floors are parked, not deleted -- the debug column's "Rift (parked)" still walks them, and their specs
 still run.*
 
+**2026-12-22: the board is parked.** The Rift is back as the campaign, condensed to eight floors of
+rooms picked by doors: see [rift.md](rift.md). Everything below describes the parked board.
+
+**2026-12-21: postings are hunts.** The map below is parked for postings and kept for the prologue's
+flight leg; a posting is now walked on the overworld with its quarry at the far end. See
+[hunts.md](hunts.md).
+
 ## The board
 
 The **Quest Board** (`data/buildings/quest_board.lua`, `states/quest_board.lua`,

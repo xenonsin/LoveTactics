@@ -234,8 +234,14 @@ end
 -- THE RIFT MULE'S BUTTON (2026-11-24, models/send_up.lua): last in the row, on every descent floor once
 -- the company has found the mule on floor five. On the `game` table rather than as a file local, because
 -- this chunk sits near Lua 5.1's two-hundred-local ceiling.
+-- IS THIS BOARD A HUNT (models/hunt.lua)? A field on the quest descriptor, read through one function.
+function game.isHunt()
+    return game.quest ~= nil and game.quest.hunt == true
+end
+
 function game.muleVisible()
     if not (game.descent and game.player) or game.tutorial or game.scripted then return false end
+    if game.isHunt() then return false end
     return require("models.send_up").muleUnlocked(game.player)
 end
 
@@ -343,7 +349,8 @@ local function backContains(x, y)
 end
 
 -- Open the consumables screen over the overworld (same modal slot as the encounter panel).
-local function openConsumables()
+-- `after`, when given, runs once the panel closes: a hunt's camp reopens itself (game:openEncounter).
+local function openConsumables(after)
     -- WHAT THE COMPANY CARRIED DOWN, AND NOTHING ELSE.
     --
     -- Underground this panel reached the whole roster's grids and the town's entire stash, which meant
@@ -361,7 +368,10 @@ local function openConsumables()
         player = game.player,
         party = game.descent and Descent.party(game.descent, game.player) or nil,
         stash = game.descent and false or nil,
-        onClose = function() game.activePanel = nil end,
+        onClose = function()
+            game.activePanel = nil
+            if after then after() end
+        end,
     })
 end
 
@@ -506,7 +516,7 @@ local function fireItems(event, extra)
 end
 
 -- Open the Party screen over the overworld (same modal slot as the encounter panel).
-local function openLoadout()
+local function openLoadout(after) -- `after`: see openConsumables
     -- During the flight tutorial, opening the loadout is the step that unlocks the equip lesson: the
     -- coach moves from pointing at the button to pointing at the stash.
     if game.coach == "loadout" then game.coach = "equip" end
@@ -543,6 +553,7 @@ local function openLoadout()
         onClose = function()
             game.activePanel = nil
             if game.coach == "equip" then game.coach = nil end -- lesson done (closed without equipping)
+            if after then after() end
         end,
     })
 end
@@ -691,6 +702,8 @@ end
 function game:stairGate()
     local run = game.descent
     if not run then return nil end
+    -- A hunt's quarry is barred by nothing: no circle's gate stands in front of it.
+    if game.isHunt() then return nil end
     local depth = Descent.depth(run)
     local sin = Descent.isGeneralFloor(depth) and Descent.sinAt(run, depth) or nil
     if not sin then return nil end
@@ -1543,7 +1556,14 @@ function game.enter(self, quest, _legacyPrestige, player, onComplete, resume)
     -- player yield the same floor -- and the board itself is NOT rebuilt: it comes off the snapshot
     -- below, fog and cleared stops and all. What this restores is only the reading of it.
     if resume and resume.descent and player then
-        quest = Descent.floorQuest(resume.descent, player) or quest
+        -- ...AND A HUNT IS REBUILT AS A HUNT (models/hunt.lua): its posting and seed ride on the run.
+        if resume.descent.hunt then
+            player.questRun = player.questRun or require("models.quest_run").new(
+                resume.descent.hunt.posting, resume.descent.hunt.seed)
+            quest = require("models.hunt").floor(player.questRun, player, resume.descent) or quest
+        else
+            quest = Descent.floorQuest(resume.descent, player) or quest
+        end
     end
 
     game.quest = quest
@@ -1649,6 +1669,9 @@ function game.enter(self, quest, _legacyPrestige, player, onComplete, resume)
     -- ...less the fights the last run met on this floor, where the pool has others (Descent.skipLastRun).
     game.floorPool = game.descent
         and Descent.skipLastRun(Descent.floorPool(ctx), game.player, game.depth) or nil
+    -- A HUNT'S CAMPS ARE COUNTED (models/hunt.lua): one or two, seated by the guarantee alone, so the
+    -- pool deals none on top -- and none of the rift's send-up stops.
+    if game.floorPool and game.isHunt() then game.floorPool = require("models.hunt").poolFor(game.floorPool) end
 
     -- ACT 0's FLOOR ONE DEALS ITS FIGHTS THE SAME WAY, OUT OF A SCRIPT (states/prologue.lua's FLIGHT_QUEST
     -- `prowl`). The tutorial floor has no run and no pool -- its fights are lessons, in an order -- but a
@@ -2061,6 +2084,9 @@ function game.enter(self, quest, _legacyPrestige, player, onComplete, resume)
     -- The Potions button's own gate, held shut for the flight leg until the first fight is won (see
     -- useVisible and the combat onWin below). True from the start everywhere else.
     game.useUnlocked = (mp.tutorial ~= "flight") or resume ~= nil
+    -- A HUNT PARKS THE BUTTON ROW (docs/hunts.md): equipping and drinking happen at a CAMP now (the Rest
+    -- stop's Re-equip and Potions rows, below), and the way out is a place (the `ascent` stop).
+    if game.isHunt() then game.itemsVisible = false end
     game.coach = nil
     game.bark_ = nil -- a bark never outlives the leg it was said on
     game.coachChar = nil
@@ -2347,6 +2373,7 @@ function game:cellMuster(cell)
         memo = { enc = cell.encounter, worth = Muster.encounterCell(cell, {
             depth = game.depth,
             enemyLevel = game.quest and game.quest.dangerLevel,
+            spawnFloor = game.quest and game.quest.spawnFloor, -- a hunt: the enemy follows the company
             quest = game.quest,
             floorLevel = game.quest and game.quest.floorLevel,
         }) or false }
@@ -3102,6 +3129,7 @@ function game:openEncounter(cell, opts)
             -- descent hardens on DEPTH rather than on the calendar (Descent.dangerLevel); absent it,
             -- states/battle.lua falls back to the day, which is the campaign's answer and unchanged.
             enemyLevel = game.quest and game.quest.dangerLevel,
+            spawnFloor = game.quest and game.quest.spawnFloor, -- a hunt: the enemy follows the company
             -- WHO WALKED DOWN THE STAIR, which underground is four and not the roster (Descent.party).
             -- The expedition is picked at the Gate and fixed for the run, so the deployment phase has
             -- nothing left to choose: it places the four it is given, and only their ARRANGEMENT is
@@ -3256,6 +3284,9 @@ function game:openEncounter(cell, opts)
                         require("models.sound").music("music.overworld")
                         game.endFight() -- the fight is over; the map has input again (it never stopped being the state)
                         game:refreshMuster() -- the fight was paid for in health and potions; re-rate
+
+                        -- THE QUARRY, ON A HUNT (models/hunt.lua): brought down, or fled.
+                        if game.isHunt() then return game:huntObjectiveEnded(cell, spoils) end
 
                         -- THE WARD BROKEN. A warded circle bars its stair with a BODY (models/descent.lua's
                         -- GATES), standing at its own dead end -- and all that beating her does is unbar
@@ -3660,6 +3691,8 @@ function game:openEncounter(cell, opts)
                     -- Before the return, and the ordering is the same one the wipe branch keeps: the
                     -- ledger moves while the battle's list of who fell is still the last one written.
                     game:inflictInjuries()
+                    -- A HUNT LEARNS FROM A ROUT TOO: what the quarry showed is written down.
+                    if game.isHunt() and kind == "objective" then game:huntRecord("loss") end
                     -- ...and whoever was DOWN stands up at a quarter of what the injury left them
                     -- (Combat.standRouted), rather than walking into the next fight at nothing.
                     Combat.standRouted(require("states.battle").fallen)
@@ -3712,6 +3745,9 @@ function game:openEncounter(cell, opts)
                 -- What it does NOT take: the kit they marched down with, the gold they walked in with,
                 -- and the levels.
                 if game.descent then
+                    -- A LOST HUNT KEEPS WHAT IT FOUND (models/hunt.lua, QuestRun.lose): none of the rift's
+                    -- wipe below -- no bag emptied, no hire lost, no trip counted.
+                    if game.isHunt() then return game:huntLost(kind) end
                     local floor = Descent.depth(game.descent)
                     -- The tally's two marks. Inert while it is parked (Descent.COUNT_PARKED); left
                     -- standing because a park you cannot lift from one flag is a deletion.
@@ -3799,6 +3835,7 @@ function game:openEncounter(cell, opts)
                 -- Threaded here as well as onto the played path, for the reason `generalsStanding`
                 -- above is: the walk-off must settle the fight that was standing on the tile.
                 enemyLevel = game.quest and game.quest.dangerLevel,
+                spawnFloor = game.quest and game.quest.spawnFloor, -- a hunt: the enemy follows the company
                 party = game.player and game.player.roster or {},
             })
             local combat = built.combat
@@ -4754,6 +4791,17 @@ function game:openEncounter(cell, opts)
             onHeal = anyMissing and camp(function()
                 game:restHeal()
             end) or nil,
+            -- A HUNT'S CAMP (docs/hunts.md) is the one place in the field to change the build: Re-equip
+            -- opens the loadout over the bag, Potions the draughts, and closing either comes back to the
+            -- camp. Neither spends it: only a rest does (`camp` above clears the cell), once.
+            onEquip = game.isHunt() and function()
+                game.activePanel = nil
+                openLoadout(function() game:openEncounter(cell) end)
+            end or nil,
+            onPotions = game.isHunt() and function()
+                game.activePanel = nil
+                openConsumables(function() game:openEncounter(cell) end)
+            end or nil,
             -- NO `onSharpen` (2026-09-17). The verb's entire payload was a stacking grant of
             -- `relic_honed_edge`, and models/relic.lua is parked -- so the row is not passed and
             -- ui/panels/rest_choice.lua leaves it out rather than drawing a camp option that pays
@@ -4795,6 +4843,8 @@ function game:openEncounter(cell, opts)
     if kind == "ascent" then
         local run = game.descent
         if not run then cell.cleared = true; return end
+        -- A HUNT'S WAY OUT (docs/hunts.md): leaving keeps what a loss keeps and pays nothing a win pays.
+        if game.isHunt() then return game:openHuntExit() end
         local carried = game:haulPhrase()
         local depth = Descent.depth(run)
 
@@ -6163,6 +6213,172 @@ function game.gamepadpressed(joystick, button)
     else
         game.map:gamepadpressed(joystick, button)
     end
+end
+
+-- ---------------------------------------------------------------------------
+-- THE HUNT (models/hunt.lua, docs/hunts.md)
+-- ---------------------------------------------------------------------------
+--
+-- A posting walked on this board: a rift floor whose one end is the QUARRY. Four seams differ from the
+-- rift's, and each is one of these methods: the quarry's fight ending (brought down, or fled), a lost
+-- fight, the way out, and the record of what a fight against the quarry showed. Written as fields on
+-- `game` rather than file locals, for the 200-local ceiling the rest of this file keeps warning about.
+
+-- The objective's `hunt` table: `{ quarry = id, run = descentRun }`.
+function game:huntSpec()
+    local mp = game.quest and game.quest.map
+    return mp and mp.objective and mp.objective.hunt or nil
+end
+
+-- What the last fight against the quarry showed, written into the save's hunt log.
+function game:huntRecord(outcome)
+    local spec = game:huntSpec()
+    if not (spec and spec.quarry and game.player) then return end
+    require("models.hunt").recordFight(game.player, spec.quarry, require("states.battle").combat, outcome)
+end
+
+-- THE QUARRY BREAKS OFF: it stands on another place on the floor -- the one farthest from BOTH where it
+-- was met and the way in (a quarry that ran to the door would be a quarry caught on the way out) --
+-- with the fight's damage on it (`run.quarryShare`, read by Hunt.prepareCombat). The marker is
+-- revealed, so the company can see where to follow.
+function game:huntMoveQuarry(cell)
+    local grid = game.grid
+    if not (grid and cell) then return end
+    local dist = grid:bfsDistances(cell)
+    local fromDoor = grid:bfsDistances(grid:startCell())
+    local best, bestD
+    for y = 1, grid.rows do
+        for x = 1, grid.cols do
+            local c = grid.cells[y][x]
+            local k = grid:cellKey(x, y)
+            local d = dist[k] and fromDoor[k] and math.min(dist[k], fromDoor[k]) or nil
+            if c ~= cell and not c.encounter and not c.gate and grid:typeWalkable(c.tile)
+                and d and (not bestD or d > bestD) then
+                best, bestD = c, d
+            end
+        end
+    end
+    if not best then return end
+    best.encounter, best.cleared = cell.encounter, nil
+    cell.encounter, cell.cleared = nil, nil
+    if grid.objective then grid.objective.x, grid.objective.y = best.x, best.y end
+    if grid.objectives and grid.objectives[1] then
+        grid.objectives[1].x, grid.objectives[1].y = best.x, best.y
+    end
+    grid:reveal(best.x, best.y, 1)
+end
+
+-- Out of the hunt and into the city, with the posting's outro first when it has one.
+function game.huntHome(outro)
+    Player.active = game.player
+    local toCity = function() State.switch(require("states.hub")) end
+    local Conversation = require("models.conversation")
+    if outro and Conversation.defs and Conversation.defs[outro] then return Conversation.play(outro, toCity) end
+    return toCity()
+end
+
+-- THE QUARRY'S FIGHT IS OVER AND THE COMPANY WON IT: either the quarry is down, or it fled.
+function game:huntObjectiveEnded(cell, spoils)
+    local Hunt = require("models.hunt")
+    local combat = require("states.battle").combat
+    local spec = game:huntSpec() or {}
+    local run = game.descent
+    if combat and combat.fled then
+        game:huntRecord("fled")
+        game.complete = false
+        if run then
+            run.quarryFled = true
+            run.quarryShare = combat.hunt and combat.hunt.fledShare or nil
+        end
+        game:huntMoveQuarry(cell)
+        game:pushToast(((combat.fled.char and combat.fled.char.name) or "The quarry") ..
+            " breaks off and flees. Follow it.")
+        saveRun()
+        Player.save()
+        return
+    end
+    -- THE QUARRY IS DOWN. Whether it levels is asked before the win is written: only the first does.
+    local levels = Hunt.levels(game.player, spec.quarry)
+    game:huntRecord("win")
+    -- A WIN DROPS AT LEAST ONE KEY (Hunt.guaranteeKey): one of the quarry's own pieces, if none fell.
+    local entry = Hunt.log(game.player, spec.quarry)
+    local key = Hunt.guaranteeKey(spec.quarry, spoils and spoils.loot, run and run.seed, entry and entry.attempts)
+    if key then
+        Player.grantItem(game.player, key, Spoils.foundLevel(game.quest.floorLevel))
+        Player.markNew(game.player, Player.NEW_STASH, key)
+    end
+    local questRun = game.player.questRun or { posting = {} }
+    clearRun()
+    if run then Descent.closeRunFights(game.player, run) end
+    local paid = require("models.quest_run").complete(game.player, questRun, { noLevel = not levels }) or {}
+    game.descent = nil
+    local def = paid.character and require("models.character").defs[paid.character]
+    local received = {}
+    if key and Item.defs[key] then received[#received + 1] = Item.instantiate(key) end
+    if paid.item and Item.defs[paid.item] then received[#received + 1] = Item.instantiate(paid.item) end
+    game.player.pendingSummary = {
+        title = (questRun.posting and questRun.posting.name) or "The Hunt",
+        gold = paid.gold,
+        received = #received > 0 and received or nil,
+        recruited = def and { name = def.name } or nil,
+        advancement = paid.advancement or {},
+    }
+    Player.save()
+    return game.huntHome(questRun.posting and questRun.posting.outro)
+end
+
+-- A LOST HUNT (the wipe, on a hunt): the fallen are injured, the quarry's fight (if it was that one) is
+-- written down, and WHAT WAS FOUND STAYS FOUND (QuestRun.lose). No trip, no pay, no level.
+function game:huntLost(kind)
+    Player.recordFound(game.player)
+    game:inflictInjuries()
+    if kind == "objective" then game:huntRecord("loss") end
+    game.endFight()
+    if game.descent then Descent.closeRunFights(game.player, game.descent) end
+    clearRun()
+    local posting = game.player.questRun and game.player.questRun.posting
+    require("models.quest_run").lose(game.player, game.player.questRun)
+    game.descent = nil
+    game.player.pendingRout = nil
+    -- A LINE UNDER THE CITY'S TITLE, not the advancement card: nothing levelled and nothing was paid, so
+    -- there is nothing to dismiss (states/hub.lua's notice band).
+    game.player.pendingNotice = "The hunt failed" ..
+        ((posting and posting.name) and (" (" .. posting.name .. ")") or "") ..
+        ". The company kept everything it found."
+    Player.save()
+    return game.huntHome(nil)
+end
+
+-- THE WAY OUT, on a hunt: leave (keeping what was found, paying nothing) or stay.
+function game:openHuntExit()
+    game.activePanel = Choice.new({
+        title = "The Way Out",
+        prompt = "Leave the hunt? The company keeps everything it found. The posting pays nothing.",
+        options = {
+            {
+                label = "Leave the hunt",
+                desc = "Walk back into the city. The quarry stays where it is.",
+                accent = { 0.72, 0.78, 0.86 },
+                cb = function()
+                    game.activePanel = nil
+                    if game.descent then Descent.closeRunFights(game.player, game.descent) end
+                    clearRun()
+                    require("models.quest_run").lose(game.player, game.player.questRun)
+                    game.descent = nil
+                    game.player.pendingNotice = "The company left the hunt and kept everything it found."
+                    Player.save()
+                    return game.huntHome(nil)
+                end,
+            },
+            {
+                label = "Keep hunting",
+                desc = "The quarry is still out there.",
+                accent = { 0.83, 0.73, 0.45 },
+                cb = function() game.activePanel = nil end,
+            },
+        },
+        onClose = function() game.activePanel = nil end,
+    })
 end
 
 return game

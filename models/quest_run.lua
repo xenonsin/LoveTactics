@@ -432,7 +432,10 @@ end
 
 -- THE BOSS IS DOWN: the bag comes home, the posting pays (models/quest_board.lua -- a story posting
 -- climbs the ladder), and the trip counts. Returns what was paid.
-function QuestRun.complete(player, run)
+--
+-- `opts.noLevel`: a hunt's quarry already brought down once is hunted again for its drops and never
+-- levels the company twice (models/hunt.lua's Hunt.levels).
+function QuestRun.complete(player, run, opts)
     local Player = require("models.player")
     run.bossDown = true
     local d = player.descentRun
@@ -443,7 +446,7 @@ function QuestRun.complete(player, run)
     close(player)
     -- THE VICTORY LEVELS THE COMPANY (Player.winQuest): the quest count climbs and every body takes the
     -- level -- before the posting pays, so a companion it hands over joins at the new level.
-    local ups = Player.winQuest(player)
+    local ups = (opts and opts.noLevel) and {} or Player.winQuest(player)
     local paid = require("models.quest_board").pay(player, run.posting or {})
     paid.advancement = ups
     return paid
@@ -451,6 +454,16 @@ end
 
 -- ABANDONED between nodes: the bag comes home, nothing is paid, and the trip does not count.
 function QuestRun.abandon(player, run)
+    local Player = require("models.player")
+    Player.recordFound(player)
+    Player.unpack(player)
+    close(player)
+end
+
+-- A LOST HUNT, or one walked out of (models/hunt.lua, docs/hunts.md): WHAT WAS FOUND STAYS FOUND. The
+-- bag comes home onto the shelf, nothing is paid, nothing levels, and the trip does not count. The
+-- fallen are injured by the caller, from the battle's own list, as on every fight.
+function QuestRun.lose(player, run)
     local Player = require("models.player")
     Player.recordFound(player)
     Player.unpack(player)

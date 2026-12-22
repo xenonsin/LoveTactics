@@ -97,11 +97,41 @@ local function hoveredNode(x, y)
     return nil
 end
 
+-- WHAT THE COMPANY CAN STILL OPEN WHERE IT STANDS: a chest closed without being emptied, or a
+-- merchant walked away from. Shutting the panel must not lose what the node held, so the node under
+-- the company stays pressable (mouse, keys and pad) until there is nothing left in it.
+local function standing()
+    local run = qm.run
+    local node = run and run.at and run.map.nodes[run.at]
+    if not node then return nil end
+    local kind = node.kind == "event" and node.as or node.kind
+    if kind == "treasure" and node.loot and #node.loot > 0 then return node, kind end
+    if kind == "merchant" and node.stock then
+        for _, s in ipairs(node.stock) do
+            if not s.bought then return node, kind end
+        end
+    end
+    return nil
+end
+
+-- The nodes keys and the pad cycle through: the next steps, then the one still open underfoot.
+local function targets()
+    local list = {}
+    for i, c in ipairs(choices()) do list[i] = c end
+    local here = standing()
+    if here then list[#list + 1] = here end
+    return list
+end
+
 local function isChoice(node)
     for _, c in ipairs(choices()) do
         if c == node then return true end
     end
     return false
+end
+
+local function isTarget(node)
+    return node ~= nil and (isChoice(node) or node == standing())
 end
 
 -- The node a readout is about: the hovered one under a mouse, the focused one otherwise.
@@ -110,7 +140,7 @@ local function readNode()
         local mx, my = Scale.toGame(love.mouse.getPosition())
         return hoveredNode(mx, my)
     end
-    return choices()[qm.focus]
+    return targets()[qm.focus]
 end
 
 -- ---------------------------------------------------------------------------
@@ -214,10 +244,9 @@ local function openChest(node)
             node.loot = {}
             qm.panel = nil
         end,
-        -- A chest left shut stays shut: the company has moved on, and there is no walking back.
+        -- Closing is not leaving: the chest stays on the node underfoot, which reopens it (standing()).
         onCancel = function()
             qm.panel = nil
-            say("The chest is left shut.")
         end,
     })
 end
@@ -270,7 +299,13 @@ local function playUnknown(node, from)
 end
 
 local function take(node)
-    if not node or not isChoice(node) then return end
+    if not node then return end
+    local here, hereKind = standing()
+    if node == here then
+        if hereKind == "treasure" then return openChest(node) end
+        return openMerchant(node)
+    end
+    if not isChoice(node) then return end
     qm.confirmAbandon = false
     local from = qm.run.at
     QuestRun.step(qm.run, node.id)
@@ -377,7 +412,7 @@ end
 local function drawNodes()
     local run = qm.run
     local lit = {}
-    for i, c in ipairs(choices()) do lit[c] = i end
+    for i, c in ipairs(targets()) do lit[c] = i end
     local done = {}
     for _, id in ipairs(run.taken) do done[id] = true end
     local mx, my = Scale.toGame(love.mouse.getPosition())
@@ -392,12 +427,12 @@ local function drawNodes()
         local alpha = (lit[node] or done[node.id] or node.id == run.at) and 1 or 0.55
         Theme.set(fill, alpha)
         love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, Theme.R, Theme.R)
-        if node.id == run.at then
-            Theme.set(Theme.accentAmber)
-            love.graphics.setLineWidth(3)
-        elseif focused then
+        if focused then
             Theme.set(Theme.cursor)
             love.graphics.setLineWidth(3)
+        elseif node.id == run.at then
+            Theme.set(Theme.accentAmber, hot and 1 or 0.85)
+            love.graphics.setLineWidth(hot and 4 or 3)
         elseif hot or lit[node] then
             Theme.set(Theme.accentAmber, hot and 1 or 0.8)
             love.graphics.setLineWidth(2)
@@ -495,11 +530,11 @@ function qm.mousepressed(x, y, button)
     if inside(ABANDON, x, y) then return pressAbandon() end
     qm.confirmAbandon = false
     local node = hoveredNode(x, y)
-    if node and isChoice(node) then take(node) end
+    if isTarget(node) then take(node) end
 end
 
 local function moveFocus(d)
-    local n = #choices()
+    local n = #targets()
     if n == 0 then return end
     qm.focus = ((qm.focus - 1 + d) % n) + 1
 end
@@ -509,7 +544,7 @@ function qm.keypressed(key)
     if not qm.run then return end
     if key == "left" or key == "a" or key == "up" or key == "w" then moveFocus(-1)
     elseif key == "right" or key == "d" or key == "down" or key == "s" then moveFocus(1)
-    elseif key == "return" or key == "space" or key == "kpenter" then take(choices()[qm.focus])
+    elseif key == "return" or key == "space" or key == "kpenter" then take(targets()[qm.focus])
     elseif key == "escape" then pressAbandon() end
 end
 
@@ -518,7 +553,7 @@ function qm.gamepadpressed(joystick, button)
     if not qm.run then return end
     if button == "dpleft" or button == "dpup" then moveFocus(-1)
     elseif button == "dpright" or button == "dpdown" then moveFocus(1)
-    elseif button == "a" then take(choices()[qm.focus])
+    elseif button == "a" then take(targets()[qm.focus])
     elseif button == "b" then pressAbandon() end
 end
 
@@ -528,7 +563,7 @@ function qm.cursorKind(_, x, y)
     if not qm.run then return "arrow" end
     if inside(ABANDON, x, y) and not (qm.hooks and qm.hooks.noAbandon) then return "hand" end
     local node = hoveredNode(x, y)
-    if node and isChoice(node) then return "hand" end
+    if isTarget(node) then return "hand" end
     return "arrow"
 end
 

@@ -417,7 +417,8 @@ end
 -- climb its own class, so the gate would lock every other shelf's gear above rung 0 forever. While
 -- EQUIP_GATE_PARKED is true this is canCarry alone -- anyone wears anything again. The requirement is
 -- still computed (Character.levelRequirement) for whoever wants to read it.
-Character.EQUIP_GATE_PARKED = true
+-- UN-PARKED 2026-12-22 with classes: a piece above rung 0 needs its wearer at that class level again.
+Character.EQUIP_GATE_PARKED = false
 
 function Character.canEquip(char, item)
     local ok, why = Character.canCarry(char, item)

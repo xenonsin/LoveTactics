@@ -748,6 +748,10 @@ function Save.snapshot(player)
         questTier = (player.questTier or 0) > 0 and player.questTier or nil,
         -- Quests won (Player.companyLevel: the company's level is one more than this).
         questsWon = (player.questsWon or 0) > 0 and player.questsWon or nil,
+        -- What each hunted quarry has shown (models/hunt.lua): plain data, written as it stands.
+        huntLog = next(player.huntLog or {}) and player.huntLog or nil,
+        -- How each general has been met (models/boss_lines.lua): plain data, written as it stands.
+        bossLines = next(player.bossLines or {}) and player.bossLines or nil,
         ngPlus = ngPlus,
         campaignsFinished = campaignsFinished,
         day = day,
@@ -1496,6 +1500,8 @@ function Save.restore(snap)
         riftMule = snap.riftMule == true or nil, -- absent: not found yet
         questTier = tonumber(snap.questTier), -- absent: no story tier beaten yet
         questsWon = tonumber(snap.questsWon), -- absent: no quest won yet (company level 1)
+        huntLog = type(snap.huntLog) == "table" and snap.huntLog or nil, -- absent: nothing hunted yet
+        bossLines = type(snap.bossLines) == "table" and snap.bossLines or nil, -- absent: no general met yet
         -- (`packUpgrades`, the bag steps bought before 2026-11-24, is ignored: the bag has no ceiling.)
         hireBoard = snap.hireBoard and {
             trip = tonumber(snap.hireBoard.trip) or 0,

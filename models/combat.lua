@@ -10349,6 +10349,17 @@ function Combat.dealDamage(combat, user, target, item, opts)
     local deedCtx = Combat.deedContext(combat, user, target, magical)
     local killsBefore = Combat.tallyCount(user, "kill")
     local dealt = Combat.dealFlatDamage(combat, target, base, tags, nil, user, opts)
+    -- A BLOW THAT FOUND A WEAKNESS is remembered on the body it landed on: a tag its own resist is
+    -- negative against, or one a status makes it vulnerable to. A hunt records it off the quarry
+    -- (models/hunt.lua's recordFight); nothing in the fight reads it.
+    if dealt > 0 and target then
+        for _, t in ipairs(tags) do
+            if ((target.resist and target.resist[t]) or 0) < 0 or Status.vulnerability(target, { t }) > 0 then
+                target.weakSeen = target.weakSeen or {}
+                target.weakSeen[t] = true
+            end
+        end
+    end
     if deedCtx then
         if dealt > 0 and deedCtx.controlled then Combat.tally(user, "hitControlled", 1) end
         if Combat.tallyCount(user, "kill") > killsBefore then
@@ -15623,6 +15634,12 @@ function resolveCast(combat, unit, item, ab, tx, ty, alreadyConsumed, windup, he
     for _, t in ipairs(castTags) do
         if Combat.ELEMENT_TAGS[t] then unit.lastCastElement = t end
     end
+    -- ...and WHAT IT WAS SEEN TO USE, which a hunt reads off the quarry when the fight ends
+    -- (models/hunt.lua's recordFight). One field per caster, as above.
+    if item and item.id then
+        unit.castSeen = unit.castSeen or {}
+        unit.castSeen[item.id] = true
+    end
     local footprint = ab.aoe and Combat.aoeCells(combat, ab, tx, ty, unit) or { { x = tx, y = ty } }
     -- Every cast asks, not only a water one: douse matches the cast's tags against each zone's own
     -- `dousedByTags`, so a fire cast burns off a web or a briar (both declare fire) and a slash does
@@ -16586,6 +16603,14 @@ end
 --   * A runner on its way-out tile GETS AWAY: it leaves the board, the fight ends (Combat.outcomeFor),
 --     and what it was carrying goes with it (the spoils skip a body marked `escaped`).
 function Combat.settleObjective(combat)
+    -- A HUNTED QUARRY THAT BREAKS OFF (models/hunt.lua): at its authored share of health it leaves the
+    -- board and the fight ends (Combat.outcomeFor reads `combat.fled`). Asked before the objective guard:
+    -- a hunt's quarry fight is whatever its stair was.
+    if combat and combat.hunt and require("models.hunt").checkFlee(combat) then
+        Combat.logEvent(combat, "action",
+            string.format("%s breaks off and flees.", (combat.fled.char and combat.fled.char.name) or "It"),
+            combat.fled)
+    end
     local obj = combat and combat.objective
     if not obj then return end
     if obj.captive and not combat.captiveFreed then
@@ -16830,6 +16855,9 @@ function Combat.outcomeFor(combat, side)
     -- A RUNNER THAT GOT CLEAR ends it (Combat.settleObjective). Not a loss -- nobody fell -- but the body
     -- that left takes its drop with it, and the rest of them rout.
     if combat.escaped then return "win" end
+    -- ...AND SO DOES A HUNTED QUARRY THAT FLED (models/hunt.lua). Ended rather than won: the hunt's own
+    -- seam (states/game.lua) reads `combat.fled` and moves the quarry rather than paying the posting.
+    if combat.fled then return "win" end
 
     -- OR CLEAR THEM: a reach or a hold that also ends when the field is empty and nothing more is owed. A
     -- gate guardian can be slipped past or put down, and both are the fight.

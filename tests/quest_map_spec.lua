@@ -249,9 +249,8 @@ return {
         end,
     },
     {
-        name = "relics are parked, and every tier deals a merchant shelf",
+        name = "every tier deals a merchant shelf",
         fn = function()
-            assert(Relic.PARKED, "relics are parked")
             for tier = 1, 15 do
                 local run = QuestRun.new(QuestRun.testPosting(tier), tier)
                 local node = { id = "x", kind = "merchant", links = {} }

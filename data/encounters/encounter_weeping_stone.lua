@@ -25,7 +25,6 @@
 return {
     name = "The Weeping Stone",
     kind = "weeping_stone",
-    parked = true, -- PARKED AGAIN 2026-12-17 with the relics (Relic.PARKED)
     weight = 2,
     depth = 1,
 }

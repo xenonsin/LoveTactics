@@ -139,28 +139,53 @@ function board.draw()
             { "Posted by", houseName(post.house) },
             { "Tier", tostring(post.tier) },
             { "Ground", (QuestRun.biome(run) or "?"):gsub("^%l", string.upper) },
-            { "The boss", QuestRun.boss(run).name or "?" },
+            { "The quarry", QuestRun.boss(run).name or "?" },
             { "Pays", (post.rewardGold or 0) .. " gold" },
         }
         if post.rewardItem then rows[#rows + 1] = { "And", itemName(post.rewardItem) or post.rewardItem } end
         if post.rewardCharacter then rows[#rows + 1] = { "Joins you", charName(post.rewardCharacter) } end
+        local top = y
         for _, row in ipairs(rows) do
             Theme.set(Theme.muted)
             love.graphics.print(row[1], x, y)
             Theme.set(Theme.ink)
-            love.graphics.print(row[2], x + 160, y)
+            love.graphics.print(Theme.ellipsize(row[2], fonts.body, 170), x + 140, y)
             y = y + 30
         end
+        -- THE QUARRY'S LOCKS, AND WHAT EARLIER HUNTS SAW (models/hunt.lua): the right-hand column. The
+        -- locks are named up front; the details are what attempts reveal, and the log keeps them.
+        local Hunt = require("models.hunt")
+        local quarry, boss = Hunt.quarryOf(run)
+        local cx, cw, cy = x + 330, w - 330, top
+        local function block(head, lines)
+            love.graphics.setFont(fonts.small)
+            Theme.set(Theme.muted)
+            love.graphics.print(head, cx, cy)
+            cy = cy + 22
+            Theme.set(Theme.ink)
+            for _, line in ipairs(lines) do
+                local _, wrapped = fonts.small:getWrap(line, cw)
+                love.graphics.printf(line, cx, cy, cw, "left")
+                cy = cy + #wrapped * fonts.small:getHeight() + 4
+            end
+            cy = cy + 10
+        end
+        block("Its locks", Hunt.locks(quarry, boss))
+        local known = Hunt.knowledgeLines(board.player, quarry)
+        block("Seen on the hunt", #known > 0 and known or { "Not hunted yet." })
+        love.graphics.setFont(fonts.body)
         y = y + 12
         Theme.set(post.story and Theme.accentAmber or Theme.muted)
         local note = post.story
             and ("The story. Beating it opens tier " .. math.min(QuestBoard.TOP, post.tier + 1) .. " for every house.")
             or "Ordinary work: it pays, and opens nothing."
-        love.graphics.printf(note, x, y, w, "left")
+        -- The left column only: the right one holds the quarry's locks (above).
+        local _, noteLines = fonts.body:getWrap(note, 310)
+        love.graphics.printf(note, x, y, 310, "left")
         if post.description then
-            y = y + 34
+            y = y + #noteLines * fonts.body:getHeight() + 10
             Theme.set(Theme.ink)
-            love.graphics.printf(post.description, x, y, w, "left")
+            love.graphics.printf(post.description, x, y, 310, "left")
         end
     end
 

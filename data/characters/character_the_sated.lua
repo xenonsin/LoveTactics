@@ -40,6 +40,11 @@ return {
     race = "beast",
     tier = 3,
     boss = true, -- the fight is it: off the execute and Charm tables (tests/charm_balance_spec.lua)
+    -- A HUNTED QUARRY THAT FLEES (models/hunt.lua, docs/hunts.md): at half its health it breaks off and
+    -- stands on another place on the hunting ground, wounded, and the company follows it. Once a hunt.
+    -- An animal that has eaten its fill runs when it is hurt; it was picked as the first quarry to carry
+    -- the trait because it is the tier-1 hunt.
+    flees = { below = 0.5 },
     sprite = "assets/chars/the_sated.png",
     footprint = { w = 2, h = 2 },
     stats = {

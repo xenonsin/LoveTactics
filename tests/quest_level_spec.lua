@@ -28,12 +28,19 @@ local function sum(t)
     return n
 end
 
-return {
-    { name = "the park flags are set: class change, experience levelling and the equip gate", fn = function()
-        assert(Class.CHANGE_PARKED == true and not Class.shown(), "changing class is parked and classes are hidden")
-        assert(Experience.PARKED == true, "experience no longer levels a body")
-        assert(Character.EQUIP_GATE_PARKED == true, "the class-level equip gate is parked")
+-- UN-PARKED 2026-12-22 (the condensed rift, docs/rift.md): classes, technique, experience and the equip
+-- gate are live again. The cases below are the PARKED game, held under its flags for their own length
+-- (tests/support/parked.lua), so it stays one flag from coming back and does not rot.
+local live = {
+    { name = "classes, technique, experience and the equip gate are live again", fn = function()
+        assert(Class.CHANGE_PARKED == false and Class.shown(), "changing class is back and classes are shown")
+        assert(Class.TECHNIQUE_PARKED == false, "technique is banked again")
+        assert(Experience.PARKED == false, "experience levels a body again")
+        assert(Character.EQUIP_GATE_PARKED == false, "the class-level equip gate is back")
     end },
+}
+
+local cases = require("tests.support.parked")({
 
     { name = "the company's level is one more than the quests it has won", fn = function()
         local p = company({ "character_avatar" })
@@ -198,4 +205,7 @@ return {
         assert(tech == 0 and gold == 10 + 5 * Forge.GOLD_PER_TECHNIQUE, "a technique track is paid in gold")
         assert(not Forge.untrained(Player.new(), "ninja"), "no class needs unlocking to forge its gear")
     end },
-}
+})
+
+table.insert(cases, 1, live[1])
+return cases

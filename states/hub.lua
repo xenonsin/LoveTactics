@@ -388,7 +388,7 @@ local function newPanel(moduleName, vendorId, title, onClose)
         -- entry and a rect captured at open would be a stale one after a resize.
         riftRect = function()
             for _, b in ipairs(map and map.buildings or {}) do
-                if b.id == "quest_board" then return { x = b.x, y = b.y, w = b.w, h = b.h } end
+                if b.id == "the_gate" then return { x = b.x, y = b.y, w = b.w, h = b.h } end
             end
             return nil
         end,
@@ -629,6 +629,12 @@ function hub.enter()
     -- of getting here without one used to be a campaign that saved into a file the player could never
     -- load again. A visible slot is the cheapest honest answer.
     hub.player = Player.active or Player.newSlot()
+    -- A CONDENSED RIFT STILL UNDER WAY (models/delve.lua) is not over by reaching the city: Continue lands
+    -- here, and the run is only ever left at a stair or by a wipe. Back to its doors.
+    if require("models.delve").current(hub.player) then
+        Player.active = hub.player
+        return State.switch(require("states.delve"), { player = hub.player })
+    end
     -- REACHING THE CITY IS ITSELF A PIECE OF PROGRESS, and this is the only place it can be recorded:
     -- the town is the one screen every route into free play goes through -- the played prologue, the
     -- skip, and a save loaded from anywhere else. What it opens is the Armory's Roll tab, which is held
@@ -690,6 +696,11 @@ function hub.enter()
         notice = require("models.descent").routNotice(hub.player.pendingRout, hub.player.pendingGoldLost,
             hub.player.pendingDead)
         hub.player.pendingRout, hub.player.pendingDead, hub.player.pendingGoldLost = nil, nil, nil
+    end
+    -- ...or a line some other ending left (a lost or abandoned hunt, models/hunt.lua): the same band.
+    if hub.player.pendingNotice then
+        notice = hub.player.pendingNotice
+        hub.player.pendingNotice = nil
     end
     -- The town is the safe home a battle hands back to, so clear any screen effect the last fight left
     -- standing -- the defeat grey most of all -- rather than let it bleed into the city (ui/screen_fx).
@@ -909,16 +920,16 @@ function hub.draw()
     -- (2026-10-24), so it is a record to beat; it read "Mapped to floor N" while the rift was a place.
     --
     -- SILENT UNTIL THERE IS ONE. A company on its first trip has been nowhere yet.
-    -- (2026-12-17) The board's card says how far up the story ladder the company has climbed
-    -- (models/quest_board.lua) -- the record the rift's depth plate used to keep.
-    local storyTier = hub.player and hub.player.questTier or 0
-    if storyTier > 0 then
+    -- (2026-12-22) The Rift's card again, and its plate counts the condensed rift's eight floors
+    -- (models/delve.lua); the record is kept on the old fifteen-floor axis and read back here.
+    local deepest = require("models.delve").floorOfTier(Descent.deepest(hub.player))
+    if deepest > 0 then
         local gate = Building.GRID.city.gate
         -- The meter's own phrase font and slot, so the plate reads at the size it always did
         -- (ui/count_meter.lua drew its band phrase at Theme.body(13) on this line).
         love.graphics.setFont(Theme.body(13))
         Theme.set(Theme.muted)
-        love.graphics.printf("Story: tier " .. storyTier .. " of 15",
+        love.graphics.printf("Deepest: floor " .. deepest .. " of " .. require("models.delve").FLOORS,
             gate.x, 384, gate.w, "center")
         love.graphics.setColor(1, 1, 1)
     end

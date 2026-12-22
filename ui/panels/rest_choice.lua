@@ -63,6 +63,7 @@ local ARROW = "→"
 local ACCENTS = {
     heal = { 0.42, 0.80, 0.62 }, sharpen = { 0.86, 0.66, 0.30 }, bind = { 0.88, 0.83, 0.72 },
     well = { 0.52, 0.86, 0.76 }, -- the heal's own family, a step lighter: the same verb, paid for
+    equip = { 0.72, 0.78, 0.86 }, potions = { 0.78, 0.62, 0.86 }, -- a hunt's camp: free, they spend nothing
 }
 
 local function inRect(r, x, y) return x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h end
@@ -107,6 +108,18 @@ function RestChoice.new(opts)
             desc = "Set one injury on everybody carrying one. The held-back part of their bar comes back.",
             cb = opts.onBind }
     end
+    -- A HUNT'S CAMP (docs/hunts.md): Re-equip and Potions, appended under the verbs for the Bind row's
+    -- reason. They are FREE: they open a panel and come back here, and spend neither the camp nor the
+    -- fire (`free`, read below).
+    local spending = #self.options
+    if opts.onEquip then
+        self.options[#self.options + 1] = { label = "Re-equip", accent = ACCENTS.equip, free = true,
+            desc = "Move pieces between the company's grids and the bag.", cb = opts.onEquip }
+    end
+    if opts.onPotions then
+        self.options[#self.options + 1] = { label = "Potions", accent = ACCENTS.potions, free = true,
+            desc = "Drink or hand out what the company is carrying.", cb = opts.onPotions }
+    end
     self.focus = 1
 
     self.titleFont = Theme.display(28)
@@ -118,13 +131,14 @@ function RestChoice.new(opts)
     -- fire, and the next step out of camp throws a fight (Descent.lightFire). Not a percent -- it always
     -- happens -- so the line is a forecast, in the future tense, rather than odds. Drawn only when there
     -- is a verb to pay it with.
-    self.fire = (opts.fire and #self.options > 0) or nil
+    self.fire = (opts.fire and spending > 0) or nil
+    self.spending = spending
 
     -- THE BAND EXISTS ONLY WHEN THE LINE DOES, and the rows and the box height both move with it. A
     -- panel that reserves a gap for a sentence it is not going to print reads as a layout with
     -- something missing out of it; the host owns the rect, so it grows rather than overlaps. The same
     -- holds for the empty camp's one line, and for the Rest row, which grows by its forecast.
-    local fireBand = (self.fire or #self.options == 0) and 22 or 0
+    local fireBand = (self.fire or spending == 0) and 22 or 0
 
     local total = 0
     for _, o in ipairs(self.options) do
@@ -182,7 +196,7 @@ function RestChoice:draw()
         Theme.set(Theme.accentWeapon)
         love.graphics.printf("The fire will draw the floor. Something will find you on your next step.",
             bx, self.fireY, self.boxW, "center")
-    elseif #self.options == 0 then
+    elseif (self.spending or #self.options) == 0 then
         Theme.set(Theme.muted)
         love.graphics.printf("The company is whole. There is nothing to rest off.",
             bx, self.fireY, self.boxW, "center")

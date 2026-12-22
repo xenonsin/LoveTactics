@@ -286,9 +286,9 @@ return {
             -- The Armory and the Rift declare no offers and keep their own gates. A building with an
             -- empty offer list answering "shut" would have deleted both doors on the first morning.
             assert(Offer.any(Player.new(), Building.defs.armory), "the Armory has no rooms and is open")
-            assert(Offer.any(Player.new(), Building.defs.quest_board), "the Rift has no rooms and is open")
+            assert(Offer.any(Player.new(), Building.defs.the_gate), "the Rift has no rooms and is open")
             assert(not Counter.has(Building.defs.armory), "the Armory keeps no desk")
-            assert(not Counter.has(Building.defs.quest_board), "the Rift keeps no desk")
+            assert(not Counter.has(Building.defs.the_gate), "the Rift keeps no desk")
         end,
     },
     {

@@ -438,7 +438,7 @@ local function buildDebugMenu()
         end },
         -- THE RIFT, PARKED (2026-12-17): the quest board took its card, and the fifteen floors stay
         -- reachable here on the most recent save, exactly as they were (states/gate.lua).
-        { label = "Rift (parked)", action = function()
+        { label = "Rift (recent save)", action = function()
             local recent = Save.slots()[1]
             if not (recent and Save.loadable(Save.peek(recent.file))) then return end
             Player.start(false, recent.file)
