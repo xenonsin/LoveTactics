@@ -13,7 +13,7 @@ return {
     tags = { "holy", "restorative" },
     class = "priest",
     price = 170,
-    unlockLevel = 2,
+    unlockLevel = 0, -- pinned: Act 0 hands it over (Grade.SLOT_PINS)
     activeAbility = {
         target = "ally", -- includes the caster (a unit is its own ally)
         range = 2,

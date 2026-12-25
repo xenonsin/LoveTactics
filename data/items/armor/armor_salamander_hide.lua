@@ -26,7 +26,7 @@ return {
     type = "armor",
     tags = { "hide", "fire" },
     class = "alchemist",
-    unlockLevel = 1,
+    unlockLevel = 0, -- pinned: Act 0 hands it over (Grade.SLOT_PINS)
     bonus = { defense = Curve.ramp(3, 13), movement = -1 },
     resist = { fire = 6 },
 }

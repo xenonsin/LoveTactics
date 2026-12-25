@@ -90,12 +90,12 @@ return require("tests.support.unparked")({
         assert(ok2, "the unlock lands in town")
         assert(Player.materialCount(p, SEAL) == 0, "it spent the seal")
         assert(Class.isUnlocked(a, "fighter") and a.unlocked.fighter, "the ledger holds it")
-        assert(gift == "ability_charge" and stashHas(p, "ability_charge"), "the avatar's fighter gift is Charge")
+        assert(gift == Class.ROOT_GIFTS.fighter and stashHas(p, gift), "the avatar collects the same fighter gift as anyone")
         assert(not Class.canUnlock(a, "fighter"), "a held class cannot be unlocked twice")
     end },
 
     { name = "every root's gift is an ability off its own shelf", fn = function()
-        for _, gifts in ipairs({ Class.ROOT_GIFTS, Class.AVATAR_GIFTS }) do
+        for _, gifts in ipairs({ Class.ROOT_GIFTS }) do
             for root, id in pairs(gifts) do
                 assert(Class.roots()[root], root .. " is not a root")
                 local def = Item.defs[id]
@@ -106,13 +106,13 @@ return require("tests.support.unparked")({
         end
     end },
 
-    { name = "the avatar's fighter and hunter gifts differ from every other body's", fn = function()
+    { name = "every body collects the same gift for a class, the avatar included (2026-12-22)", fn = function()
         local a, other = avatar(), { id = "character_kaya" }
-        assert(Class.giftFor(a, "fighter") == "ability_charge", "the avatar opens fighter on Charge")
-        assert(Class.giftFor(a, "hunter") == "ability_called_shot", "and hunter on Called Shot")
-        assert(Class.giftFor(other, "fighter") == "ability_clear_out", "anyone else opens fighter on Clear Out")
-        assert(Class.giftFor(other, "hunter") == "ability_mark_target", "and hunter on Mark Target")
-        assert(Class.giftFor(a, "mage") == Class.ROOT_GIFTS.mage, "a root the avatar list skips falls back")
+        assert(Class.AVATAR_GIFTS == nil, "the avatar's own gift table is gone")
+        for root in pairs(Class.ROOT_GIFTS) do
+            assert(Class.giftFor(a, root) == Class.giftFor(other, root), root .. ": the avatar's gift differs")
+        end
+        assert(Class.giftFor(a, "rogue") == "ability_cheap_shot", "the rogue opens on Cheap Shot")
     end },
 
     { name = "a subclass asks its parent's level and its deed; a crossing asks a subclass of each parent", fn = function()

@@ -25,7 +25,7 @@ return {
     hands = 2, -- two-handed, like every bow -- and a longbow more literally than most
     class = "hunter",
     price = 80,
-    unlockLevel = 2,
+    unlockLevel = 0, -- the family base: worn at class level 0 (tools/grade_report.lua anchors)
     activeAbility = {
         target = "enemy",
         range = 5,     -- two tiles further than data/items/weapon/weapon_iron_bow.lua's 3

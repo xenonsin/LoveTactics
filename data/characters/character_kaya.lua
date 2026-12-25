@@ -50,9 +50,11 @@ return {
         skill = 9, luck = 5,
     },
     -- The 3x3 loadout grid (row-major); false = an empty cell. The Wolfsong Horn is the build-around in
-    -- the center; a longbow to keep the distance a kiter needs, and a potion for the long night in the wood.
+    -- the center; a longbow to keep the distance a kiter needs, a Snare to stop
+    -- what closes it anyway (Pinning Shot until 2026-12-24: a companion wears her kit at the level she
+    -- joins at, and that was Hunter 11), and a potion for the long night in the wood.
     startingItems = {
-        "weapon_iron_longbow", "ability_pinning_shot",  "consumable_healing_potion",
+        "weapon_iron_longbow", "ability_snare",         "consumable_healing_potion",
         false,                 "utility_wolfsong_horn", false,
         false,                 false,                   false,
     },

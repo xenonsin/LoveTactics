@@ -12,7 +12,7 @@ return {
     tags = { "holy", "restorative" },
     class = "priest",
     price = 210,
-    unlockLevel = 3,
+    unlockLevel = 0, -- pinned: the priest's first spell, Xin's kit and the unlock gift (Grade.SLOT_PINS)
     activeAbility = {
         target = "ally", -- includes the caster (a unit is its own ally)
         range = 3,

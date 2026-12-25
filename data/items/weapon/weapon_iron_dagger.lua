@@ -20,7 +20,7 @@ return {
     tags = { "dagger", "pierce", "physical", "melee" },
     class = "rogue",
     price = 80,
-    unlockLevel = 2,
+    unlockLevel = 0, -- the family base: worn at class level 0 (tools/grade_report.lua anchors)
     activeAbility = {
         target = "enemy",
         range = 1,

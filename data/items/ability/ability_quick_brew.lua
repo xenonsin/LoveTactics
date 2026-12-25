@@ -17,7 +17,7 @@ return {
     tags = { "restorative" },
     class = "alchemist",
     price = 125,
-    unlockLevel = 1,
+    unlockLevel = 0, -- pinned: the alchemist's unlock gift (Grade.SLOT_PINS)
     activeAbility = {
         target = "self",
         range = 0,

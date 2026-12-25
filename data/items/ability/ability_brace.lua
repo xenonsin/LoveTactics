@@ -23,7 +23,7 @@ return {
     tags = { "protective" },
     class = "knight",
     price = 125,
-    unlockLevel = 1,
+    unlockLevel = 0, -- pinned: the knight's unlock gift (Grade.SLOT_PINS)
     activeAbility = {
         target = "ally", -- includes the caster
         range = 1,

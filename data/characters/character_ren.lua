@@ -49,9 +49,11 @@ return {
         skill = 6, luck = 3,
     },
     -- The 3x3 loadout grid (row-major); false = an empty cell. The Aqua Vitae is the build-around in the
-    -- center; Heal beside it is what charges it (every heal is a GIVEN), and the panacea is one more gift.
+    -- center; Heal beside it is what charges it (every heal is a GIVEN), and the panacea is one more gift. The
+    -- Solvent Rod (level 0) strips what the enemy cast on itself; it replaced the Vitriol Wand on
+    -- 2026-12-24 because she joins at Alchemist 0 and the wand needs 13 -- she grows into it.
     startingItems = {
-        "ability_heal",      "weapon_vitriol_wand", "consumable_panacea",
+        "ability_heal",      "weapon_solvent_rod",  "consumable_panacea",
         false,               "utility_aqua_vitae",  false,
         false,               false,                 false,
     },
@@ -59,7 +61,7 @@ return {
     -- THE TWO ITEMS THAT ARE THIS UNIT, named for the same reason every hall hero names them: a base
     -- class is met at their house's own posting on a floor now (models/errand.lua) and joins at that
     -- house's counter (models/vendor_visit.lua), and this is the pair its card is written from.
-    signatureWeapon  = "weapon_vitriol_wand",
+    signatureWeapon  = "weapon_solvent_rod",
     signatureAbility = "utility_aqua_vitae",
     -- Basic tactics (models/ai.lua), the alchemist root's own (character_alchemist.lua): from the kept
     -- distance, spend the throw on the foe already closest to falling. Lifting is NOT lost by moving off

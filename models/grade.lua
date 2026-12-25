@@ -206,6 +206,7 @@ Grade.STATUS_GRADE = {
     status_empowered = 0.5,      -- one stored blow
     status_graven = 0.7,         -- cheaper inside your own circle
     status_second_utterance = 1.0, -- one channel resolves at once: a wind-up refunded
+    status_steady_breath = 0.4,  -- one wind-up, 2 ticks shorter
     status_open_account = 1.2,   -- wounds settled out of the purse instead of the body
     status_intercession = 1.5,   -- their blows heal you
 
@@ -2258,8 +2259,8 @@ Grade.SLOT_PINS = {
     ability_charm = { at = 3, why = "Lust's first floor: the Beastmaster deed is charm 10 beasts" },
     consumable_reviving_salts = { at = 2, why = "first rung is Act 0 and the gifts (Class.opensFirst); was 0: a standing item: the Necromancer deed is revive allies 15 times" },
     ability_summon_fire_elemental = { at = 6, why = "a mage's first summon, one rung before the Summoner gate" },
-    ability_brace = { at = 1, why = "the knight's root-unlock gift" },
-    ability_quick_brew = { at = 1, why = "the alchemist's root-unlock gift" },
+    ability_brace = { at = 0, why = "the knight's root-unlock gift: worn at the level 0 a fresh class stands at (2026-12-22)" },
+    ability_quick_brew = { at = 0, why = "the alchemist's root-unlock gift: worn at the level 0 a fresh class stands at (2026-12-22)" },
 
     -- THE RAMP'S BACK END, PAID BACK (2026-10-22). The pins above added three wares to the front quarter
     -- of the ladder and took Charm out of the back, and the city's shelves read 1.11 against the 1.15
@@ -2519,17 +2520,39 @@ Grade.SLOT_PINS = {
     utility_second_wind = { at = 2, why = "first rung is Act 0 and the gifts (Class.opensFirst); was 0: the Bastion's quest 1: what the ward line left it short of" },
     consumable_wine = { at = 1, why = "the Cathedral's quest 2: what the ward line left it short of" },
     utility_duelists_reflex = { at = 2, why = "first rung is Act 0 and the gifts (Class.opensFirst); was 0: the Colosseum's quest 1, which opened nothing at all" },
-    ability_penetrating_strike = { at = 2, why = "first rung is Act 0 and the gifts (Class.opensFirst); was 0: the Colosseum's quest 1: retuned to the rung, not just moved to it" },
+    ability_penetrating_strike = { at = 0, why = "Quick Jab is the fighter's unlock gift (2026-12-24, the author), and a gift is worn at class level 0; it was 2 behind the 2026-11-13 first-rung rule, and the Colosseum's quest 1 before that" },
     utility_endurance = { at = 2, why = "first rung is Act 0 and the gifts (Class.opensFirst); was 0: the Lodge's quest 1, which opened nothing at all" },
     utility_executioners_eye = { at = 2, why = "first rung is Act 0 and the gifts (Class.opensFirst); was 0: the Lodge's quest 1" },
     weapon_hornbow_of_the_hunt = { at = 1, why = "the Lodge's quest 2, vacated by the eye above it" },
-    utility_feather_boots = { at = 2, why = "first rung is Act 0 and the gifts (Class.opensFirst); was 0: the Undercroft's quest 1: the thinnest shelf in the game" },
+    utility_feather_boots = { at = 0, why = "in Clem's kit from the day she joins at level 0 (2026-12-24); was 2 behind the first-rung rule, and the Undercroft's quest 1 before that" },
     consumable_smoke_bomb = { at = 1, why = "the Undercroft's quest 2" },
     -- THE GROVE'S FIRST SPELL (2026-09-23). The grader reads a summon and prices it near the top of
     -- the druid shelf, but a sapling is not the prize -- it is the grain Greenstep and Through the
     -- Grain step between (models/grove.lua). Graded alone it landed at 15, ten rungs above the step
     -- that needs it, which strands the whole growing half of the shelf behind its own entry point.
     ability_seedfall = { max = 4, why = "the grove's first spell: Greenstep and Through the Grain need its saplings" },
+
+    -- ACT 0 IS WORN AT CLASS LEVEL 0 (2026-12-22, the author). With the class-level equip gate back,
+    -- every body in the prologue stands at level 0 in every class, so what Act 0 hands over -- and what
+    -- a companion walks in wearing -- has to sit on rung 0 or it is a piece the player is taught with
+    -- and then cannot put back on. One rule, no waiver: these six were low already (1 to 3) and are
+    -- the plain version of their idea, so they are PINNED. Clear Out and the Crozier are pinned too:
+    -- rung-0 copies of them (Sweep, the Acolyte's Staff) were tried and refused on 2026-12-24 -- a low
+    -- piece must DO something different, not be the deep one smaller -- so the real pieces moved down.
+    -- tests/act_zero_wearable_spec.lua holds the whole set.
+    armor_leather_armor = { at = 0, why = "the base armor, worn by the avatar and Rowan from the first fight" },
+    armor_salamander_hide = { at = 0, why = "Act 0's typed-mitigation lesson, handed over before the Champion" },
+    utility_wolfsbane_oil = { at = 0, why = "Act 0's adjacency-aura lesson, the shrine's gift" },
+    ability_mark_target = { at = 0, why = "Act 0's adjacency-gate lesson, and the hunter's unlock gift" },
+    ability_renewal = { at = 0, why = "Act 0's lesson in a status you want, the last chest's" },
+    ability_heal = { at = 0, why = "the priest's first spell: Xin's kit and the priest's unlock gift" },
+    ability_cheap_shot = { at = 0, why = "the rogue's unlock gift: grit that Blinds, which sets up Exploit Weakness rather than copying it" },
+    ability_snare = { at = 0, why = "Act 0's trap lesson, the first rescue fight's spoils (the author's pick over Shout)" },
+    ability_clear_out = { at = 0, why = "Act 0's ring lesson, Rowan's gift in the village fight (graded 11; the author pinned it over a weaker copy)" },
+    armor_stalkers_mantle = { at = 0, why = "Clem's signature: her opening blow from cover, worn from the day she joins (graded 1)" },
+    ability_steady_breath = { at = 0, why = "Saber's signature: her next wind-up lands sooner, worn from the day she joins" },
+    weapon_solvent_rod = { at = 0, why = "Ren's signature weapon: a bolt that strips a blessing, worn from the day she joins" },
+    weapon_crozier = { at = 0, why = "Xin's signature weapon, worn from the day she joins (graded 13; the author pinned it over a weaker copy)" },
 }
 
 Grade.PRICE_BASE = 80   -- what the opening rung costs

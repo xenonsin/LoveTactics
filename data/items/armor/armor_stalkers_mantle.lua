@@ -15,7 +15,7 @@ return {
     type = "armor",
     tags = { "leather" },
     class = "assassin",
-    unlockLevel = 1,
+    unlockLevel = 0, -- pinned: Clem's signature, worn from the day she joins (Grade.SLOT_PINS)
     unstocked = true,
     traits = { "trait_stalkers_mantle" },
     bonus = { defense = Curve.ramp(2, 12), movement = -1 },

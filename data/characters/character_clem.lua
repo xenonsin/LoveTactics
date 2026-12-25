@@ -15,9 +15,9 @@
 -- away. Her Borrowed Time (data/items/weapon/weapon_borrowed_time.lua) turns a kill into the whole party's
 -- speed and keeps none. She is the party's tempo, not its shield -- you could win without her, only slower.
 --
--- The loop IS the character: poison to soften (envenomed kris) -> mercy-stroke to kill (Borrowed Time) ->
--- the whole party hastes -> act again. Shadow Step / Strike are her reach and her engage; the smoke bomb
--- is her way out of the middle of the board she strikes into.
+-- The loop IS the character: bleed and grit to soften (the dagger, Cheap Shot) -> mercy-stroke to kill
+-- (Borrowed Time) -> the whole party hastes -> act again. The Stalker's Mantle is her engage (a critical
+-- from cover); the smoke bomb is her way out of the middle of the board she strikes into.
 --
 -- `boss = true` gives the recruit fight its integrity (immune to execute + Charm); best her and she is
 -- yours (Player.recruit), exactly as the Cathedral keeps Xin and the Colosseum keeps Saber. Inert once
@@ -59,19 +59,22 @@ return {
         skill = 6, luck = 8,
     },
     -- The 3x3 loadout grid (row-major); false = an empty cell. Borrowed Time is the build-around in the
-    -- center; the envenomed kris softens a foe into the band the mercy-stroke lands in, and the shadow kit
-    -- + smoke are how she gets in and back out.
+    -- center; the dagger's Bleed and Cheap Shot's Blind soften a foe into the band the mercy-stroke lands
+    -- in, the Stalker's Mantle makes her opening blow from cover a critical, and the smoke is how she gets
+    -- back out. Rebuilt 2026-12-24: she joins at level 0 and the Envenomed Kris (Alchemist 14), Shadow
+    -- Strike (Assassin 9) and Shadow Step (Rogue 12) were pieces she could not wear; they stay where they
+    -- are graded, for her to grow into.
     startingItems = {
-        "weapon_envenomed_kris", "ability_shadow_strike", "consumable_smoke_bomb",
-        "ability_shadow_step",   "weapon_borrowed_time",  "utility_feather_boots",
+        "weapon_iron_dagger",    "armor_stalkers_mantle", "consumable_smoke_bomb",
+        "ability_cheap_shot",    "weapon_borrowed_time",  "utility_feather_boots",
         false,                   false,                   false,
     },
-    defaultAction = "weapon_envenomed_kris",
+    defaultAction = "weapon_iron_dagger",
     -- THE TWO ITEMS THAT ARE THIS UNIT, named for the same reason every hall hero names them: a base
     -- class is met at their house's own posting on a floor now (models/errand.lua) and joins at that
     -- house's counter (models/vendor_visit.lua), and this is the pair its card is written from.
     signatureWeapon  = "weapon_borrowed_time",
-    signatureAbility = "ability_shadow_strike",
+    signatureAbility = "armor_stalkers_mantle",
     -- Basic tactics (models/ai.lua), the rogue root's own (character_rogue.lua): spend the strike on the
     -- foe already closest to falling. Naming no weapon is deliberate -- she carries two, and the scorer
     -- picks between the kris and Borrowed Time rather than a rule pinning the lesser one.

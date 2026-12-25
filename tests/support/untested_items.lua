@@ -164,7 +164,6 @@ return {
     "weapon_censer_of_the_red_hour",
     "weapon_censer_of_the_unravelling",
     "weapon_conductor",
-    "weapon_crozier",
     "weapon_cutpurse_knife",
     "weapon_debt_bell",
     "weapon_disarming_pike",

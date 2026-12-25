@@ -209,14 +209,22 @@ return require("tests.support.unparked")({
                 if Class.isRoot(id) then unlocked[id] = true; levels[id] = 0 end
             end
 
-            -- THE RE-ARM RACK IS RUNG 2 since 2026-11-13 (Class.FIRST_RUNG_EVICTED_TO): rung 0 of a fresh
-            -- class is Act 0's kit and its unlock gifts (Class.opensFirst), so the weapon is asked there.
+            -- THE RE-ARM RACK IS RUNG 0 AGAIN since 2026-12-24: the plain weapon of every family is worn at
+            -- class level 0 (it waited on rung 2 from 2026-11-13). The family bases are the re-arm floor
+            -- itself, so like the standing draughts they are not counted against the cap: what the cap
+            -- refuses is everything ELSE piling onto rung 0. The Lodge works two families (bow, longbow).
+            -- The weapon itself is still asked by rung 2: the alchemist's weapons are its own poisons and
+            -- none is a family base, so its opener waits on Class.FIRST_RUNG_EVICTED_TO.
             local REARM = Class.FIRST_RUNG_EVICTED_TO
+            local bases = {}
+            for _, id in pairs(require("models.balance").FAMILY_BASE) do bases[id] = true end
             local fat, unarmed = {}, {}
             for _, vendor in ipairs(HOUSES) do
                 local gear, weapon = 0, false
                 for _, row in ipairs(Vendor.stock(vendor, 0, nil, unlocked, levels)) do
-                    if not row.locked and row.type ~= "consumable" then gear = gear + 1 end
+                    if not row.locked and row.type ~= "consumable" and not bases[row.id] then
+                        gear = gear + 1
+                    end
                 end
                 for _, row in ipairs(Vendor.stock(vendor, REARM, nil, unlocked, levels)) do
                     if not row.locked and row.type == "weapon" then weapon = true end

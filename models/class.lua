@@ -565,31 +565,29 @@ end
 
 -- WHAT A ROOT HANDS OVER WHEN A BODY UNLOCKS IT: one ability off that root's OWN shelf (an author rule
 -- -- never another class's), dropped into the stash. A missing blueprint is skipped rather than
--- granted, so a gift whose file has not landed yet is silent instead of a crash. The avatar reads
--- AVATAR_GIFTS first (Class.giftFor): the player's own hand opens on the strike, everyone else on the
--- setup.
+-- granted, so a gift whose file has not landed yet is silent instead of a crash.
+--
+-- ONE GIFT PER CLASS, FOR EVERY BODY (2026-12-22, the author). The avatar used to read its own table
+-- first (Charge for fighter, Called Shot for hunter -- "the player's own hand opens on the strike"); both
+-- were graded at 6 and 7, so a body that had just unlocked the class at level 0 was handed a piece the
+-- class-level equip gate refused. A gift is worn at level 0 now, like everything else a body is handed
+-- (tests/act_zero_wearable_spec.lua): Cheap Shot was split off Exploit Weakness for the rogue, and
+-- Brace, Quick Brew and Quick Jab are pinned at 0. The fighter's gift was Clear Out (Fighter 11) until
+-- 2026-12-24; Quick Jab replaced it because a gift must differ from what Act 0 hands over, and Act 0's
+-- Sweep was too close to Clear Out to sit beside it as the unlock's reward.
 Class.ROOT_GIFTS = {
-    fighter = "ability_clear_out",
+    fighter = "ability_penetrating_strike", -- Quick Jab
     knight = "ability_brace",
     priest = "ability_heal",
-    rogue = "ability_exploit",
+    rogue = "ability_cheap_shot",
     mage = "ability_fire_bolt",
     hunter = "ability_mark_target",
     alchemist = "ability_quick_brew",
 }
 
--- The avatar's own gifts, where they differ from every other body's. A root missing here falls back to
--- ROOT_GIFTS.
-Class.AVATAR_GIFTS = {
-    fighter = "ability_charge",
-    hunter = "ability_called_shot",
-}
-
--- The gift `char` collects for unlocking root `id`, or nil.
+-- The gift `char` collects for unlocking root `id`, or nil. `char` is unused since every body collects
+-- the same gift; it stays in the signature for the callers (the unlock and the class editor's preview).
 function Class.giftFor(char, id)
-    if char and char.id == "character_avatar" and Class.AVATAR_GIFTS[id] then
-        return Class.AVATAR_GIFTS[id]
-    end
     return Class.ROOT_GIFTS[id]
 end
 
@@ -598,36 +596,19 @@ end
 -- A fresh class stands at level 0, and rung 0 of its house used to be a re-arm rack -- six or seven
 -- plain wares, a base weapon of every family the house works in -- so the first visit after the
 -- ceremony read as a wall of choices the unlock had nothing to do with. Rung 0 of a ROOT is now two
--- things only: what the company already owns when Act 0 ends (below), and the unlock gifts
--- (ROOT_GIFTS, AVATAR_GIFTS). Everything else the ladder once seated on rung 0 sits on rung 2.
+-- things only: what the company already owns when Act 0 ends, and the unlock gifts (ROOT_GIFTS,
+-- the unlock gift (ROOT_GIFTS). Everything else the ladder once seated on rung 0 sits on rung 2.
 --
--- EVERYTHING THE COMPANY OWNS WHEN ACT 0 ENDS -- the chests, the scenes' gifts, the fights' loot, what
--- Rowan hands over mid-fight, and what the avatar and Rowan walk in carrying. Authored rather than read
--- off states/prologue.lua (a model has no business requiring a screen), and tests/first_rung_spec.lua
--- holds it to what prologue.skip actually hands over, so a beat that gives a new thing reddens there.
-Class.ACT0_KIT = {
-    ability_clear_out = true, ability_heal = true, ability_mark_target = true,
-    ability_minor_shock = true, ability_renewal = true, ability_shout = true,
-    armor_chainmail = true, armor_leather_armor = true, armor_salamander_hide = true,
-    armor_sworn_aegis = true, consumable_healing_potion = true, consumable_mana_potion = true,
-    utility_reliquary_kept_trust = true, utility_torch = true, utility_wolfsbane_oil = true,
-    weapon_crozier = true, weapon_iron_bow = true, weapon_iron_mace = true, weapon_iron_sword = true,
-}
-
--- Does item `id` (blueprint `def`) open on rung 0 of its root's shelf? Only a root's own ware: an earned
--- class's stock has its own gate (Vendor.lockReason), and a discipline is never "first unlocked" with
--- the empty rack this rule exists for.
+-- ACT 0's HALF NEEDS NO LIST ANY MORE (2026-12-22). It was Class.ACT0_KIT, which opened Act 0's pieces
+-- on rung 0 while their `unlockLevel` said 1 to 15. With the class-level equip gate back that was a
+-- shop selling a piece the buyer could not wear, so every Act 0 piece now really IS level 0 (pinned in
+-- Grade.SLOT_PINS, or split as Sweep and the Acolyte's Staff were) and opens on rung 0 by the plain
+-- rule. tests/act_zero_wearable_spec.lua holds the whole of Act 0 to it.
 --
--- A GIFT OR AN ACT 0 PIECE THAT RANKS HIGHER STILL OPENS AT 0, and its `unlockLevel` is left where the
--- grader put it. That field is also the item's POWER level (models/balance.lua reads it as the slot its
--- magnitude is judged at), so seating Called Shot -- a rank-7 strike -- on rung 0 in the data would have
--- the balance pass cut it to a rung-0 number. The gift is in the body's hands at that power already;
--- selling a second copy on the same morning is the same act, so only the GATE moves (Vendor.lockReason).
-function Class.opensFirst(id, def)
-    local class = def and def.class
-    if not (id and class and Class.isRoot(class)) then return false end
-    return Class.ACT0_KIT[id] == true or Class.ROOT_GIFTS[class] == id or Class.AVATAR_GIFTS[class] == id
-end
+-- THE GIFTS NEED NO EXCEPTION EITHER (2026-12-24). Class.opensFirst opened a gift on rung 0 wherever its
+-- rank sat, so a gift could be bought (and was handed over) at a level the equip gate refused. Every gift
+-- is pinned at 0 now, so the shop, the gift and the gate all read one field. And the twelve family base
+-- weapons sit at 0 too (tools/grade_report.lua's anchors), so every root's rung 0 can arm a newcomer.
 
 -- The rung everything else a root seated on 0 now waits for.
 Class.FIRST_RUNG_EVICTED_TO = 2

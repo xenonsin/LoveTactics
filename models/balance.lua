@@ -311,9 +311,9 @@ Balance.SLOT_TOLERANCE = { share = 0.15, floor = 1 }
 -- Distinct from the ALLY-TARGETED exclusion below, which is not a waiver at all: those items are not
 -- being let off a damage rule, they have no damage to rule on.
 Balance.MAGNITUDE_WAIVERS = {
-    weapon_iron_longbow = "the longbow family's ANCHOR (Balance.FAMILY_BASE): its unforged number IS the"
-        .. " ladder's slot 0, so it cannot also be judged against slot 2, which is where it sits since a"
-        .. " fresh class's rung 0 became Act 0's kit and its unlock gifts (Class.opensFirst, 2026-11-13).",
+    ability_clear_out = "Act 0's ring lesson, pinned to rung 0 on 2026-12-24 so the level-0 body it is handed"
+        .. " to can wear it: one cast must fell both imps (tests/tutorial_spec.lua's numbers case), and its"
+        .. " corners and weapon-borrowed ring are what it was graded 11 for -- a script, not a dial.",
     ability_thousand_hands = "its blows are the bearer's own fists (fx.strikeWith, like Flurry's): one per 2 chi,"
         .. " each carrying every fist charm, so its authored damage is never read and a ladder target has"
         .. " nothing to attach to.",

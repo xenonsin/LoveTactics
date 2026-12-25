@@ -31,10 +31,12 @@ return {
     type = "ability",
     tags = { "slash", "physical" },
     class = "fighter",
-    price = 565,
-    -- Rank 1, not 3: the player is handed this mid-prologue (see above), so a shelf that withheld it
-    -- until the third quest would be gating an ability they already own and have already been taught.
-    unlockLevel = 11,
+    price = 80, -- a rung-0 price since its 2026-12-24 pin (it was 565 at rung 11)
+    -- PINNED AT 0 (Grade.SLOT_PINS, 2026-12-24, the author): the player is handed this mid-prologue
+    -- (see above) at class level 0, and the class-level equip gate must let them put it back on. It
+    -- was graded 11; a weaker rung-0 copy (Sweep) was tried and refused, because a low piece must do
+    -- something different rather than be this one smaller.
+    unlockLevel = 0,
     activeAbility = {
         -- Aimed at the caster's own tile: the ring is centred on the body that spins, so there is
         -- nothing to pick but yourself (states/battle.lua's computeRange gives a self-target exactly

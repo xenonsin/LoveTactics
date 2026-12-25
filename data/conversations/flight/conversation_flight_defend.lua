@@ -9,7 +9,7 @@
 -- WHAT IT HAS TO CARRY, in two or three lines over a board the player can see:
 --   * that these are PEOPLE, and the fight is won by keeping them standing -- the first fight in the game
 --     whose objective is somebody else's life;
---   * nothing about the Shout. It is the SPOILS of this fight (it lands after the win), so naming it here
+--   * nothing about the Snare (the Shout until 2026-12-22). It is the SPOILS of this fight (it lands after the win), so naming it here
 --     would be advice the player cannot take.
 -- The avatar is silent through Act 0; Rowan speaks. Every line is the author's to write.
 return {

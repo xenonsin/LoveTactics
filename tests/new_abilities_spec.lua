@@ -28,11 +28,12 @@ end
 
 return {
     {
-        name = "ability_brace sits on the knight's first rung at 125g",
+        -- Pinned to rung 0 (2026-12-22): Act 0 hands it over, and Act 0 is worn at class level 0.
+        name = "ability_brace sits on the knight's rung 0 at 125g",
         fn = function()
             local def = Item.defs["ability_brace"]
-            assert(def and def.class == "knight" and def.unlockLevel == 1 and def.price == 125,
-                "Brace is a rung-1 knight ware at 125g")
+            assert(def and def.class == "knight" and def.unlockLevel == 0 and def.price == 125,
+                "Brace is a rung-0 knight ware at 125g")
             local ab = def.activeAbility
             assert(ab.target == "ally" and ab.range == 1 and ab.speed == 2 and ab.support,
                 "an ally (self included) one tile off, at speed 2, as a support cast")
@@ -80,11 +81,12 @@ return {
         end,
     },
     {
-        name = "ability_quick_brew sits on the alchemist's first rung, once a battle",
+        -- Pinned to rung 0 (2026-12-22): Act 0 hands it over, and Act 0 is worn at class level 0.
+        name = "ability_quick_brew sits on the alchemist's rung 0, once a battle",
         fn = function()
             local def = Item.defs["ability_quick_brew"]
-            assert(def and def.class == "alchemist" and def.unlockLevel == 1 and def.price == 125,
-                "Quick Brew is a rung-1 alchemist ware at 125g")
+            assert(def and def.class == "alchemist" and def.unlockLevel == 0 and def.price == 125,
+                "Quick Brew is a rung-0 alchemist ware at 125g")
             local ab = def.activeAbility
             assert(ab.speed == 3 and ab.cost.stat == "mana" and ab.cost.amount == 10, "speed 3, 10 mana")
             assert((ab.cooldown or 0) >= 999, "a cooldown no fight outlasts: once per battle")

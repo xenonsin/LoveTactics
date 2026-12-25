@@ -85,17 +85,14 @@ return {
             { at = 10, from = "flank", composition = function() return { "character_demon_imp_tutorial" } end },
             -- The self-destruct demons the Champion later throws at you, taught here first: they charge
             -- straight at the survivors and BURST when they die (data/characters/character_demon_bomblet_tutorial.lua).
-            -- Intercept them -- pop them at range, shove them off, or CALL them onto yourself -- or lose to
-            -- a blast. One or two, beside the Shout (Taunt) this stop grants, so the lesson reads without
-            -- swamping the board -- which is what the wave said and not what it fielded: three at once,
-            -- converging from every open side, is more interceptions than two bodies have turns for.
+            -- Intercept them -- pop them at range, or shove them off -- or lose to a blast. Two, so the
+            -- lesson reads without swamping the board: three at once, converging from every open side, is
+            -- more interceptions than two bodies have turns for.
             --
-            -- That Shout is load-bearing here, and this sentence outlived it once already: the stop's
-            -- gift drifted to a buckler when the flight ladder was re-cut from class-per-stop to
-            -- mechanic-per-stop, leaving a wave sized against a taunt the player no longer had. It is
-            -- back (states/prologue.lua's FLIGHT_QUEST, stop 3). Bomblets walk for the nearest enemy,
-            -- which is an anchored survivor; a taunt is the only thing on the route that changes whose
-            -- name is on that walk. Re-cut this wave and the gift together or not at all.
+            -- NOT SIZED AGAINST THIS STOP'S GIFT, whatever an earlier version of this note said. The gift
+            -- (the Shout until 2026-12-22, the Snare since) is the fight's SPOILS and lands after the win
+            -- (states/prologue.lua, conversation_flight_defend's header), so this wave is answered with
+            -- what the company walked in carrying: the bow, Sweep, Minor Shock and Rowan's mace.
             { at = 14, from = "surround", composition = function(ctx)
                 local list = { "character_demon_bomblet_tutorial", "character_demon_bomblet_tutorial" }
                 if (ctx.depth or 1) >= 2 then list[#list + 1] = "character_demon_bomblet_tutorial" end

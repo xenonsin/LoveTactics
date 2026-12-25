@@ -236,28 +236,20 @@ local FLIGHT_QUEST = {
             -- on the encounter blueprint because a blueprint's `opening` would play wherever that
             -- encounter is fielded.
             prowl = {
-                -- FIRST: FORCED TARGETING -- the Shout, won on the one stop whose objective is other
-                -- people's lives. Every rule the route has taught so far is about what the PLAYER may
-                -- do; this is the first item that reaches across the board and decides what the ENEMY
-                -- does. Taunt (data/status/status_taunt.lua) makes every foe in the diamond come for
-                -- the shouter with their default weapon and nothing else.
+                -- FIRST: A TRAP -- the Snare (data/items/ability/ability_snare.lua), won on the one stop
+                -- whose objective is other people's lives. Every action the route has taught so far
+                -- lands on the turn it is cast; this one is laid on ground nobody stands on yet and pays
+                -- when somebody walks onto it (Root, data/traps/snare_trap.lua).
                 --
-                -- The stop is built around it and has been since before the ladder was re-cut: this
-                -- fight anchors the survivors AHEAD of the party's line, so the demons walk for them
-                -- rather than for you, and the bomblet wave at tick 14 charges them and bursts
-                -- (character_demon_bomblet_tutorial). Two bodies cannot physically intercept everything that
-                -- fans in from every open side -- the wave's own comment sizes itself against this
-                -- gift by name. Pulling the charge onto the wall is the answer, and the proof lands
-                -- eight ticks after the item does. Same reason the censer was chosen at stop 2: the
-                -- lesson and the thing that pays it off are one step apart.
+                -- It is this fight's SPOILS, so it lands after the win (conversation_flight_defend's
+                -- header says the same) and is for what comes after: the second rescue fight, and the
+                -- Champion's lane, where a body rooted short of her line is a body that never closes.
                 --
-                -- It also survives the trail. The Champion's Roar and Cleave are lane casts, and a
-                -- Shout that drags the bodies beside her out of the lane is the same verb again.
-                --
-                -- Deeper on the shelf than the rest (bulwark, 660g): a gift waives price, not
-                -- standing, and the censer and Mark Target are already crossings the player could not
-                -- buy here either.
-                { id = "encounter_survivors_defend", loot = { "ability_shout" }, after = 12, by = "a",
+                -- It replaced the Shout (2026-12-22, the author's pick on the review): with the
+                -- class-level equip gate back, a Bulwark 15 piece handed to a level-0 company was a piece
+                -- nobody could put back on, and every Act 0 piece is level 0 now
+                -- (tests/act_zero_wearable_spec.lua).
+                { id = "encounter_survivors_defend", loot = { "ability_snare" }, after = 12, by = "a",
                   waitFor = 1, opening = "conversation_flight_defend" },
                 -- SECOND: TYPED MITIGATION -- a Salamander Hide off the demons blocking the way out.
                 -- The party has worn leather and chainmail since the first fight and nothing has ever

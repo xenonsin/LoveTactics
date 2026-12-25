@@ -61,10 +61,11 @@ return {
     -- The First Motion is the build-around, `bound` in the centre exactly as Rowan's Aegis is
     -- (data/items/weapon/weapon_first_motion.lua). It is the counterplay to Ira stated as arithmetic:
     -- Ira scales as her own health falls, Saber scales with her target's. A player who fields Saber
-    -- has been holding the answer to the general since the debut bout.
+    -- has been holding the answer to the general since the debut bout. Steady Breath beside it shortens the
+    -- hold (it replaced the Bolas on 2026-12-24: she joins at level 0 and the Bolas needs Poacher 14).
     startingItems = {
-        false,           "consumable_healing_potion", false,
-        "ability_bolas", "weapon_first_motion",       false,
+        false,                   "consumable_healing_potion", false,
+        "ability_steady_breath", "weapon_first_motion",       false,
         false,           false,                       false,
     },
     defaultAction = "weapon_first_motion",
@@ -72,7 +73,7 @@ return {
     -- class is met at their house's own posting on a floor now (models/errand.lua) and joins at that
     -- house's counter (models/vendor_visit.lua), and this is the pair its card is written from.
     signatureWeapon  = "weapon_first_motion",
-    signatureAbility = "ability_bolas",
+    signatureAbility = "ability_steady_breath",
     ai = {
         -- Basic tactics (models/ai.lua), top-to-bottom, first match wins. Every swing is the same
         -- greatsword; what separates the rules is WHO she goes for and HOW LONG SHE HOLDS IT, which is
@@ -97,8 +98,13 @@ return {
         -- missed, so first-match-wins does the "is this foe already pinned or bogged?" test for free,
         -- with no negation to author. This is also her fast action -- speed 4 against the greatsword's
         -- committed swing -- so a turn she cannot profitably swing on is never an empty one.
-        { priority = "normal", act = "cast", item = "ability_bolas",
-          when = { subject = "any_foe", test = "within", value = 3 } },
+        --
+        -- THE RECRUIT DRAWS A BREATH INSTEAD (2026-12-24): she joins at level 0 and the Bolas needs
+        -- Poacher 14, so her own grid carries Steady Breath -- a breath before the snap, so the next
+        -- swing lands sooner. Only when she is not already holding one, or she would breathe forever.
+        -- The bout twin (character_saber_bout.lua) still carries the Bolas, and swaps this rule back.
+        { priority = "normal", act = "cast", item = "ability_steady_breath",
+          when = { subject = "self", test = "lacks_status", value = "status_steady_breath" } },
         -- 4. Otherwise SNAP the greatsword. Her damage climbs with the target's remaining health, so
         -- the scorer already points her at the freshest foe on its own; the shallow hold is what stops
         -- her telegraphing a blow the target can simply stroll out of -- and it lays the sand, which is

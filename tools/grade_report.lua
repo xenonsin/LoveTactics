@@ -164,19 +164,15 @@ end
 -- sentence about this, written after the same mistake in the other direction. The anchors are pinned
 -- for that reason before any argument about what they are worth.
 --
--- PINNED, BUT NO LONGER ALL TO 0 (2026-11-13). Rung 0 of a root is what Act 0 handed over and what the
--- unlock gives (Class.opensFirst), so an anchor that is neither -- the iron axe, the wand, the longbow --
--- waits on Class.FIRST_RUNG_EVICTED_TO with the rest of the old opening rack. The value is the slot.
+-- ALL TO 0 AGAIN (2026-12-24, the author). From 2026-11-13 an anchor that was neither an Act 0 piece nor
+-- an unlock gift -- the iron axe, the wand, the longbow -- waited on Class.FIRST_RUNG_EVICTED_TO, so a
+-- companion who joined carrying one could not wear it. The plain weapon of every family is worn at
+-- class level 0. The value is the slot.
 local function anchorItems()
     local Balance = require("models.balance")
     local pinned = {}
-    local function seat(id)
-        local def = Item.defs[id]
-        local first = not (def and Class.isRoot(def.class)) or Class.opensFirst(id, def)
-        pinned[id] = first and 0 or Class.FIRST_RUNG_EVICTED_TO
-    end
-    for _, id in pairs(Balance.FAMILY_BASE) do seat(id) end
-    seat(Balance.ABILITY_BASE)
+    for _, id in pairs(Balance.FAMILY_BASE) do pinned[id] = 0 end
+    pinned[Balance.ABILITY_BASE] = 0
     return pinned
 end
 

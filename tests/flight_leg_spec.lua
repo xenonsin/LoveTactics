@@ -226,10 +226,10 @@ return {
 
             -- `rewardGold` pins the base payout so the roll's jitter cannot blur the comparison; the
             -- authored `loot` is an override, so the base drop is exactly the stop's gift -- the
-            -- Shout, whose Taunt is the forced-targeting mechanic this stop of the ladder teaches
-            -- (states/prologue.lua's FLIGHT_QUEST).
+            -- Snare, the trap lesson that replaced the Shout here on 2026-12-22 (states/prologue.lua's
+            -- FLIGHT_QUEST).
             local cell = { kind = "combat", id = "encounter_survivors_defend",
-                           loot = { "ability_shout" }, rewardGold = 100 }
+                           loot = { "ability_snare" }, rewardGold = 100 }
             local function pay(saved, of)
                 return EncounterBattle.spoils({ encounter = cell, prestige = 1, enemyUnits = {},
                     rescue = saved and { saved = saved, of = of } or nil })
@@ -247,7 +247,7 @@ return {
                 for _, got in ipairs(spoils.loot) do if got == id then return true end end
                 return false
             end
-            assert(has(none, "ability_shout") and has(both, "ability_shout"),
+            assert(has(none, "ability_snare") and has(both, "ability_snare"),
                 "the stop's teaching gift is never at stake")
             assert(#none.loot == 1, "nobody counted, nothing added, got " .. #none.loot)
             assert(#one.loot == 1 + per, "one head's share, got " .. #one.loot)
@@ -650,8 +650,8 @@ return {
 
             -- Stop 1: the range band, plus the stacks that ride with it.
             assert(stops[1].loot[1] == "weapon_iron_bow", "stop 1 opens on the bow")
-            -- The walk's two fights: forced targeting, then typed mitigation. Stop 4: a status you want.
-            assert(prowl[1].loot[1] == "ability_shout", "the first fight pays the taunt")
+            -- The walk's two fights: a trap, then typed mitigation. Stop 4: a status you want.
+            assert(prowl[1].loot[1] == "ability_snare", "the first fight pays the trap")
             assert(prowl[2].loot[1] == "armor_salamander_hide", "the second pays the typed coat")
             assert(stops[4].loot[1] == "ability_renewal", "stop 4 carries the only heal in Act 0")
             -- ...and NOTHING ELSE (utility_second_wind was cut; see states/prologue.lua). Pinned as a

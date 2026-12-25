@@ -74,8 +74,8 @@ return {
     -- Starting loadout as the 3x3 grid the player sees (row-major); false = an empty cell. The
     -- build-around is the Sworn Aegis relic in the center (data/items/armor/armor_sworn_aegis.lua):
     -- a bound item -- never moved, stowed, sold, or stolen, only forged -- that carries the Knight's
-    -- Oathward guard. Frontline steel around it: chainmail for all-round defense (only -1 movement so
-    -- it keeps pace), a potion to self-heal under fire, and the party's torch (its overworld vision
+    -- Oathward guard. Around it: leather for defense (only -1 movement so it keeps pace -- it was
+    -- chainmail until 2026-12-22, which needs Knight 4, and she joins at Knight 0), a potion to self-heal under fire, and the party's torch (its overworld vision
     -- -- see Player.visionRadius).
     --
     -- The MACE rather than a sword, and it is characterisation rather than loadout trivia. A mace
@@ -89,7 +89,7 @@ return {
     -- weapon families exist to make (docs/weapons.md), and it costs her nothing in the village fight,
     -- where the imps spit from two tiles away and there is no blow to answer.
     startingItems = {
-        "weapon_iron_mace",  "armor_chainmail",   "consumable_healing_potion",
+        "weapon_iron_mace",  "armor_leather_armor", "consumable_healing_potion",
         "utility_torch",     "armor_sworn_aegis", false,
         false,        false,             false,
     },

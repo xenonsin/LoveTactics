@@ -17,7 +17,7 @@ return {
     type = "utility",
     tags = { "trinket" },
     class = "hunter",
-    unlockLevel = 2,
+    unlockLevel = 0, -- pinned: Act 0 hands it over (Grade.SLOT_PINS)
     aura = {
         appliesTo = { "weapon" },
         grantTags = { "beastbane" },

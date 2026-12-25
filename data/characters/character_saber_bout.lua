@@ -50,6 +50,19 @@ bout.stats.defense = 8
 -- reserved centre slot (models/character.lua). The relic carries the three-stage script
 -- (data/items/utility/utility_gatekeepers_measure.lua); it is bound, so a rogue cannot lift her whole
 -- fight off her in one grab.
+-- ...and her tactics with them: the recruit's rule 3 draws a Steady Breath (she joins at level 0 and the
+-- Bolas needs Poacher 14), but the gatekeeper on the sand still throws the Bolas, so that one rule is
+-- swapped back here. A copy, so the recruit's own list is never written to.
+bout.ai = {}
+for i, rule in ipairs(base.ai) do
+    if rule.item == "ability_steady_breath" then
+        bout.ai[i] = { priority = "normal", act = "cast", item = "ability_bolas",
+                       when = { subject = "any_foe", test = "within", value = 3 } }
+    else
+        bout.ai[i] = rule
+    end
+end
+
 bout.startingItems = {
     false,           "consumable_healing_potion",   false,
     "ability_bolas", "weapon_first_motion",         false,

@@ -242,13 +242,14 @@ return {
 
     -- HER KIT ---------------------------------------------------------------------------------------
     {
-        name = "she carries the bolas she is authored to open with, and it roots",
+        name = "the bout twin carries the bolas it is authored to open with, and it roots",
         fn = function()
             -- Rule 3 of her block throws it, and rules 1-2 are written against what it leaves behind.
             -- A rule naming an item the character does not carry collapses to "this rule cannot act"
             -- (models/ai.lua), which would fail silently and leave her swinging into empty ground.
             local map = Fixture.new(8, 8)
-            local her = Fixture.unit("character_saber", 4, 4)
+            -- (The bout twin: the recruit carries Steady Breath in its place since 2026-12-24.)
+            local her = Fixture.unit("character_saber_bout", 4, 4)
             local foe = Fixture.unit("character_bandit", 4, 6, { stats = { health = 400 } })
             local combat = Fixture.combat(map, her, foe)
             local s, f = combat.units[1], combat.units[2]
@@ -266,16 +267,19 @@ return {
             -- The whole failure mode of an authored rule block: a renamed or moved item leaves a rule
             -- that can never fire, and nothing complains -- the boss just quietly stops doing the
             -- thing it was written to do.
-            local def = Character.defs["character_saber"]
-            assert(def and def.ai, "Saber carries authored tactics")
-            local held = {}
-            for _, entry in ipairs(def.startingItems or {}) do
-                if type(entry) == "string" then held[entry] = true end
-            end
-            for i, rule in ipairs(def.ai) do
-                if rule.item then
-                    assert(held[rule.item],
-                        "rule " .. i .. " names " .. rule.item .. ", which she does not carry")
+            -- Both bodies: the recruit and the bout twin carry different grids since 2026-12-24.
+            for _, id in ipairs({ "character_saber", "character_saber_bout" }) do
+                local def = Character.defs[id]
+                assert(def and def.ai, id .. " carries authored tactics")
+                local held = {}
+                for _, entry in ipairs(def.startingItems or {}) do
+                    if type(entry) == "string" then held[entry] = true end
+                end
+                for i, rule in ipairs(def.ai) do
+                    if rule.item then
+                        assert(held[rule.item],
+                            id .. "'s rule " .. i .. " names " .. rule.item .. ", which it does not carry")
+                    end
                 end
             end
         end,
@@ -311,8 +315,16 @@ return {
             assert(twin.boss, "the twin is the objective -- immune to execute and Charm")
             assert(twin.stats.health > recruit.stats.health,
                 "the twin carries the deeper pool the phases need room to read in")
-            -- The kit and tactics are SHARED, so they cannot drift: same table, by reference.
-            assert(twin.ai == recruit.ai, "the twin fights with the companion's own tactics, not a copy")
+            -- The tactics are SHARED rule by rule, so they cannot drift -- except the one rule the two
+            -- grids differ on since 2026-12-24: the recruit draws a Steady Breath, the twin throws the Bolas.
+            assert(#twin.ai == #recruit.ai, "the twin fights with the companion's own rule block")
+            for i, rule in ipairs(recruit.ai) do
+                if rule.item == "ability_steady_breath" then
+                    assert(twin.ai[i].item == "ability_bolas", "the twin throws the Bolas where she breathes")
+                else
+                    assert(twin.ai[i] == rule, "rule " .. i .. " is the recruit's own, by reference")
+                end
+            end
 
             local function holds(def, id)
                 for _, e in ipairs(def.startingItems or {}) do if e == id then return true end end

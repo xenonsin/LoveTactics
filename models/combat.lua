@@ -14514,6 +14514,12 @@ function Combat.useItem(combat, unit, item, tx, ty, windup, dest, spend)
         -- tell: the player has half the time to walk clear, and the blow at the end is no softer.
         -- Floored at one tick -- a wind-up still has to hang for a beat.
         local timeTicks = math.max(1, math.floor(ticks * Status.costMultiplier(unit) + 0.5))
+        -- STEADY BREATH (data/items/ability/ability_steady_breath.lua, Saber's): the next tell hangs 2
+        -- ticks shorter, after Haste's share, and the breath is spent. Same floor of one tick.
+        if Status.has(unit, "status_steady_breath") then
+            Status.remove(combat, unit, "status_steady_breath")
+            timeTicks = math.max(1, timeTicks - 2)
+        end
         -- THE RIFT'S ADVENTURERS, SLICE D: a Well Stocked bearer's first use of each consumable is free.
         if ab.consumesItem and not Combat.spareDraught(combat, unit, item) then
             item.quantity = math.max(0, (item.quantity or 1) - 1)

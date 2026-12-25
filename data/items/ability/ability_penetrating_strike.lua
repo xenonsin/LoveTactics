@@ -20,7 +20,7 @@ return {
     tags = { "pierce", "physical" },
     class = "fighter",
     price = 80,
-    unlockLevel = 2,
+    unlockLevel = 0, -- pinned: the fighter's unlock gift (Grade.SLOT_PINS)
     charge = { key = "tempo", from = { "quickAction" }, max = 6, resetOn = "moved" },
     activeAbility = {
         target = "enemy",
