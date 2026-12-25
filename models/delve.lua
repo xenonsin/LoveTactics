@@ -30,6 +30,7 @@
 local Combat = require("models.combat")
 local Descent = require("models.descent")
 local QuestRun = require("models.quest_run")
+local RiftQuest = require("models.rift_quest")
 
 local Delve = {}
 
@@ -99,6 +100,14 @@ end
 -- THE FLOOR AS A QUEST RUN: the table every QuestRun content function reads (tier, seed, posting).
 -- Built fresh each call; it holds nothing the delve does not.
 function Delve.view(run, opts)
+    local sc = run.script
+    if sc then
+        -- ACT 0's floor reads as the quest map's prologue posting did: tier 1, its own biome and name, and
+        -- the Champion as an authored objective (QuestRun.objective reads `posting.objective`).
+        local tier = sc.tier or 1
+        return { posting = { id = "prologue_doors", tier = tier, name = sc.name, biome = sc.biome,
+            objective = sc.objective, prologue = true }, tier = tier, seed = run.seed or 1 }
+    end
     local tier = Delve.tierOf(run.floor)
     local posting = { id = "delve_" .. (run.floor or 1), tier = tier,
         quest = opts and opts.quest or nil }
@@ -179,6 +188,8 @@ function Delve.begin(player, seed, party)
     d.floor = Delve.tierOf(1)
     d.delve = Delve.newState(seed)
     d.delve.companion = Delve.dealCompanion(player, d.delve)
+    -- The postings taken at the Gate's board ride on the run (models/rift_quest.lua).
+    RiftQuest.carry(player, d.delve)
     if party then d.party = party end
     Player.unpack(player)
     player.activeRun = nil
@@ -203,16 +214,21 @@ end
 
 local function key(n) return tostring(n or 1) end
 
-local function pickKind(rng, banned)
+-- `eliteWeight` multiplies the Elite door's weight (a rift quest's burden: "elites come up twice as often").
+local function pickKind(rng, banned, eliteWeight)
+    local function w(kw)
+        if kw[1] == "elite" then return math.floor(kw[2] * (eliteWeight or 1) + 0.5) end
+        return kw[2]
+    end
     local total = 0
     for _, kw in ipairs(Delve.KIND_WEIGHTS) do
-        if not banned[kw[1]] then total = total + kw[2] end
+        if not banned[kw[1]] then total = total + w(kw) end
     end
     if total <= 0 then return "fight" end
     local roll = rng(total)
     for _, kw in ipairs(Delve.KIND_WEIGHTS) do
         if not banned[kw[1]] then
-            roll = roll - kw[2]
+            roll = roll - w(kw)
             if roll <= 0 then return kw[1] end
         end
     end
@@ -222,8 +238,15 @@ end
 -- The step (0-based) whose one door is the Stranger's, on the floor the companion is dealt to.
 Delve.COMPANION_STEP = 1
 
+-- How many rooms stand before this floor's guardian: a rift floor's five, or an authored floor's own count.
+function Delve.roomsOf(run)
+    local sc = run and run.script
+    if sc then return 1 + #(sc.queue or {}) + #(sc.after or {}) end
+    return Delve.ROOMS
+end
+
 -- The guardian's room is the step after the last room.
-function Delve.atGuardian(run) return (run.step or 0) >= Delve.ROOMS end
+function Delve.atGuardian(run) return (run.step or 0) >= Delve.roomsOf(run) end
 
 -- DEAL THE DOORS for the next step, once, and pin them. Rules (approved: doors, fight-door, kind-camp):
 -- the first door is always a fight; no kind shows twice in one set; a Camp only while this floor's is
@@ -239,6 +262,10 @@ function Delve.doors(run)
         run.doors = doors
         return doors
     end
+    if run.script then
+        run.doors = Delve.authoredDoors(run)
+        return run.doors
+    end
     -- THE STRANGER'S DOOR: the run's companion stands alone behind the second step of the floor it is
     -- dealt to -- floor one included, so Gyeom is met after the first room, not in it -- and nothing else
     -- is offered beside it (the author, review round 3: "upon meeting a companion no other choices is
@@ -250,21 +277,42 @@ function Delve.doors(run)
         return doors
     end
     local rng = rngFor(run, prefix)
+    local mods = RiftQuest.mods(run)
     local n = Delve.DOORS_MIN + rng(Delve.DOORS_MAX - Delve.DOORS_MIN + 1) - 1
     local banned = { fight = true }
-    if run.campUsed[key(run.floor)] then banned.rest = true end
+    if run.campUsed[key(run.floor)] or mods.noCamp then banned.rest = true end
     -- The first room of a run: nobody is hurt yet, so neither an elite nor a camp is on offer.
     if run.floor == 1 and run.step == 0 then banned.elite, banned.rest = true, true end
     doors[1] = { id = prefix .. "d1", kind = "fight" }
     for i = 2, n do
-        local kind = pickKind(rng, banned)
+        local kind = pickKind(rng, banned, mods.eliteWeight)
         banned[kind] = true
         doors[i] = { id = prefix .. "d" .. i, kind = kind }
+    end
+    -- A RIFT QUEST'S BOON: a Merchant door on every floor. It stands in the first set dealt on the floor
+    -- that has none, taking the last non-fight door's place (or a door of its own on a two-door set).
+    run.merchantDealt = run.merchantDealt or {}
+    if mods.merchantDoor and not run.merchantDealt[key(run.floor)] then
+        local has = false
+        for _, d in ipairs(doors) do if d.kind == "merchant" then has = true end end
+        if not has then
+            if #doors < Delve.DOORS_MAX then doors[#doors + 1] = { id = prefix .. "d" .. (#doors + 1), kind = "merchant" }
+            else doors[#doors].kind = "merchant" end
+        end
+    end
+    for _, d in ipairs(doors) do
+        if d.kind == "merchant" then run.merchantDealt[key(run.floor)] = true end
     end
     -- Shuffle so the guaranteed fight is not always the left door.
     for i = #doors, 2, -1 do
         local j = rng(i)
         doors[i], doors[j] = doors[j], doors[i]
+    end
+    -- THE ERRAND DOORS (models/rift_quest.lua; approved e-door): a carried "marked fight" on this floor
+    -- stands beside the dealt doors at every step until it is taken, and fills one of the floor's rooms.
+    -- Last in the row, after the shuffle, so it keeps its place step to step.
+    for _, q in ipairs(RiftQuest.errandsOn(run)) do
+        doors[#doors + 1] = RiftQuest.errandNode(run, q)
     end
     run.doors = doors
     return doors
@@ -277,8 +325,24 @@ function Delve.enter(run, i)
     if not node then return nil end
     run.doors = nil
     run.room = node
-    if node.kind == "rest" then run.campUsed[key(run.floor)] = true end
+    -- AN AUTHORED FLOOR KEEPS THE DOOR NOT TAKEN: it waits in the next room (Delve.authoredDoors).
+    if run.script then
+        local other
+        for j, n in ipairs(doors) do
+            if n.fromQueue then run.nextNew = math.max(run.nextNew, n.fromQueue + 1) end
+            if n.fromAfter then run.afterAt = math.max(run.afterAt, n.fromAfter + 1) end
+            if j ~= i then other = n end
+        end
+        if other then other.waited = true end
+        run.waiting = other
+    end
+    if node.kind == "rest" then
+        run.campUsed[key(run.floor)] = true
+        -- A rift quest's boon: Camps heal fully (the screen reads `node.full`, as Act 0's camp does).
+        if RiftQuest.mods(run).campFull then node.full = true end
+    end
     if node.kind == "companion" and run.companion then run.companion.met = true end
+    if not run.script then RiftQuest.noteDealt(run, doors, i) end
     return node
 end
 
@@ -287,6 +351,79 @@ end
 function Delve.clearRoom(run)
     run.step = (run.step or 0) + 1
     run.doors = nil
+end
+
+-- ---------------------------------------------------------------------------
+-- An authored floor (Act 0)
+-- ---------------------------------------------------------------------------
+
+-- ACT 0'S FLOOR ONE (docs/rift.md, "Act 0"; the author's review, prologue_doors_r2, 2026-12-22). The same
+-- door screen, with the doors written rather than dealt, and one rule a rift floor does not have: A DOOR
+-- YOU SKIP WAITS. It comes back in the next room beside the next new door, so every route opens every
+-- room and gets every item -- the author's "make sure the player can't miss items" -- and what the doors
+-- decide is the ORDER. The script:
+--
+--   { name, tier, biome, objective,     -- the floor as the prologue posting was (Delve.view)
+--     first = spec,                     -- room 1, alone
+--     queue = { spec, ... },            -- the new doors, two in room 2 and one a room after
+--     after = { spec, ... } }           -- lone rooms once the queue and the waiting door are spent
+--
+-- A spec is { id, kind = "treasure" | "fight" | "event" | "rest", loot, encounter, opening, conversation,
+-- full }. It is held on the run and never saved: a quit mid-floor replays the leg from its top, as the
+-- line it replaced did.
+function Delve.authored(script, seed)
+    local s = Delve.newState(seed or 1)
+    s.script = script
+    s.nextNew = 1      -- the next spec in script.queue to put behind a door
+    s.afterAt = 1      -- the next spec in script.after
+    s.waiting = nil    -- the node behind the door not taken last room
+    return s
+end
+
+-- A spec made into a node the rest of the screen reads like a dealt one: a chest's exact loot, a "?"
+-- already settled on its scene, a fight pinned (QuestRun.pinFight) with its piece and its opening.
+function Delve.authoredNode(spec)
+    local node = { id = spec.id, kind = spec.kind, full = spec.full }
+    if spec.kind == "treasure" then
+        node.loot = {}
+        for i, id in ipairs(spec.loot or {}) do node.loot[i] = id end
+        node.chest = "plain"
+    elseif spec.kind == "event" then
+        node.as = "scene"
+        node.event = { conversation = spec.conversation }
+    elseif spec.kind == "fight" then
+        QuestRun.pinFight(node, spec.encounter, { loot = spec.loot, opening = spec.opening })
+    end
+    return node
+end
+
+-- The doors of the room ahead, dealt in order: room 1 alone, then the waiting door (if any) and new doors
+-- from the queue up to two, then the lone `after` rooms.
+function Delve.authoredDoors(run)
+    local sc = run.script
+    local doors = {}
+    if (run.step or 0) == 0 then
+        doors[1] = Delve.authoredNode(sc.first)
+        return doors
+    end
+    -- DEALING MOVES NOTHING: the run's place in the script advances only when a door is TAKEN
+    -- (Delve.enter). A deal that is thrown away -- clearRoom drops the pinned doors, and anything may ask
+    -- for them while a fight is still on -- would otherwise skip a queued room, and its item, for good.
+    if run.waiting then doors[1] = run.waiting end
+    local queue = sc.queue or {}
+    local at = run.nextNew
+    while #doors < 2 and at <= #queue do
+        local node = Delve.authoredNode(queue[at])
+        node.fromQueue = at
+        doors[#doors + 1] = node
+        at = at + 1
+    end
+    if #doors == 0 and (sc.after or {})[run.afterAt] then
+        local node = Delve.authoredNode(sc.after[run.afterAt])
+        node.fromAfter = run.afterAt
+        doors[1] = node
+    end
+    return doors
 end
 
 -- ---------------------------------------------------------------------------
@@ -312,7 +449,16 @@ function Delve.shrineKind(run, node)
     return node.shrine
 end
 
-function Delve.altarPrice(run) return 20 + Delve.tierOf(run.floor) * 8 end
+function Delve.altarPrice(run)
+    return math.floor((20 + Delve.tierOf(run.floor) * 8) * RiftQuest.mods(run).shrineCost + 0.5)
+end
+
+-- The Weeping Stone's cut, as a share of every maximum health: a rift quest's shrine boon halves it too.
+-- Pass it to Relic.stoneToll(roster, share).
+function Delve.stoneShare(run)
+    local Relic = require("models.relic")
+    return Relic.STONE_SHARE * RiftQuest.mods(run).shrineCost
+end
 
 -- The mini boss: the guardian of the circle's first floor in the fifteen-floor rift, sized to stand
 -- against the floor the way an elite does.
@@ -344,7 +490,28 @@ function Delve.encounterFor(run, node)
             end
         end
     end
-    return QuestRun.encounterFor(Delve.view(run), node)
+    local enc = QuestRun.encounterFor(Delve.view(run), node)
+    if enc and not enc.questDressed then
+        enc.questDressed = true
+        -- THE ERRAND'S SHAPE: the marked fight wins on its rolled objective when the roster can carry it
+        -- (models/dressing.lua), and on kill-all otherwise.
+        local shape = node.objective
+        if node.riftQuest and shape and shape ~= "killall" then
+            local Dressing = require("models.dressing")
+            if Dressing.compatible(shape, enc.composition) then enc.dressing = { objective = shape } end
+        end
+        -- A RIFT QUEST'S BURDEN: an ordinary fight fields more bodies -- copies of the bodies already
+        -- standing there, so the fight keeps its own cast.
+        local extra = RiftQuest.mods(run).extraBody
+        if extra > 0 and node.kind == "fight" and enc.composition and #enc.composition > 0 then
+            local comp = {}
+            for i, id in ipairs(enc.composition) do comp[i] = id end
+            local rng = rngFor(run, node.id .. "crowd")
+            for _ = 1, extra do comp[#comp + 1] = enc.composition[rng(#enc.composition)] end
+            enc.composition = comp
+        end
+    end
+    return enc
 end
 
 -- What a door says before it is opened: its kind, and for a fight who stands there and how many.
@@ -433,6 +600,9 @@ end
 -- The opts states/battle.lua takes for the fight behind `node`. Enemies stand at the floor's danger on
 -- the old curve (approved: danger-curve), not at the company's level, which retired with the board.
 function Delve.battleOpts(run, node, player, cb)
+    -- Act 0's fights stand as the quest map's prologue stood them (QuestRun.battleOpts whole); the
+    -- prologue then dresses them (states/prologue.lua's runDoors).
+    if run.script then return QuestRun.battleOpts(Delve.view(run), node, player, cb) end
     local view
     local shim = node
     if node.kind == "companion" then
@@ -456,6 +626,23 @@ function Delve.battleOpts(run, node, player, cb)
     opts.lossLabel = "Wake in the City"
     if node.enc and node.enc.carried then opts.encounter.carried = node.enc.carried end
     if node.enc and node.enc.trophy then opts.encounter.trophy = node.enc.trophy end
+    if node.enc and node.enc.dressing and opts.encounter then opts.encounter.dressing = node.enc.dressing end
+    -- THE RUN'S QUESTS ON THIS FIGHT (models/rift_quest.lua): the enemy's health and blows (a guardian's
+    -- health burden stacks on top), and the drop and gold boons on what it pays. On a copy of the
+    -- encounter, so the pinned one in the save is never written to.
+    local mods = RiftQuest.mods(run)
+    if opts.encounter and #RiftQuest.active(run) > 0 then
+        local enc = {}
+        for k, v in pairs(opts.encounter) do enc[k] = v end
+        local health = mods.enemyHealth
+        if node.kind == "boss" then health = health + (mods.guardianHealth - 1) end
+        if health ~= 1 or mods.enemyDamage ~= 1 then enc.enemyMods = { health = health, damage = mods.enemyDamage } end
+        if mods.dropChance ~= 1 then enc.dropMult = mods.dropChance end
+        if mods.gold ~= 1 then enc.goldMult = mods.gold end
+        opts.encounter = enc
+    end
+    -- The burden and boon lines the battle shows once at the bell (approved t-show).
+    opts.questLines = RiftQuest.lines(run)
     return opts
 end
 
@@ -475,6 +662,9 @@ function Delve.won(player, run, spoils, fallen)
     end
     QuestRun.grant(player, Delve.view(run), spoils)
     require("models.gate").markWon(d)
+    -- The run's quests read the win: the marked fight's errand, an elite room toward the elites goal.
+    local room = run.room
+    if room then RiftQuest.noteWin(run, room, room.kind) end
     Delve.markDowned(run, fallen)
     -- THE BETWEEN-FIGHT HALF: the relics and the gear that act on a cleared fight (the Deep Larder feeds,
     -- a Tithe takes its cut), fired as the overworld fired them, relics first. `notes` collects what
@@ -511,8 +701,11 @@ function Delve.guardianDown(player, run)
     run.room = nil
     Delve.standUp(run)
     local sin = Delve.sin(run)
+    RiftQuest.noteGuardian(player, run, run.floor)
+    local picks = RiftQuest.mods(run).relicPicks
     Relic.offerStair(Relic.stateOf(player.descentRun), player, Delve.tierOf(run.floor),
-        { depth = Delve.tierOf(run.floor), sin = sin and sin.id })
+        { depth = Delve.tierOf(run.floor), sin = sin and sin.id,
+          slate = picks > 0 and (Relic.STAIR_SLATE + picks) or nil })
     local BossLines = require("models.boss_lines")
     BossLines.note(player, BossLines.idFor(run), "beaten")
     return Delve.isCrown(run.floor)
@@ -541,16 +734,21 @@ end
 
 -- CLIMBING OUT, from the stair only (the author: "player cannot climb out without defeating the
 -- guardian"). The bag comes home, the relics end, and the trip counts. `crown` marks a finished run.
+-- The run's met quests count here and nowhere else (models/rift_quest.lua): the report is returned and
+-- kept as `player.pendingQuestReport` for the screen that shows what opened.
 function Delve.climbOut(player, run, crown)
     local Player = require("models.player")
     local Relic = require("models.relic")
     local d = player.descentRun
+    local report = RiftQuest.bank(player, run)
+    player.pendingQuestReport = (#report > 0) and report or nil
     Relic.endTrip(d, player)
     Player.recordFound(player)
     Player.unpack(player)
     require("models.gate").homecoming(player, d, false)
     if crown and Player.finishCampaign then Player.finishCampaign(player) end
     close(player)
+    return report
 end
 
 -- A WIPE: the rift's rule (Descent.wipe), the relics end, and the trip counts. Returns the wipe's report.
@@ -559,6 +757,7 @@ function Delve.wipe(player, run, fallen)
     local Injury = require("models.injury")
     local Relic = require("models.relic")
     local d = player.descentRun
+    RiftQuest.fail(run)
     Injury.inflict(player, fallen or {})
     Relic.endTrip(d, player)
     local out = Descent.wipe(player, d)

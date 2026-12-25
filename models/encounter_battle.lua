@@ -95,6 +95,9 @@ function EncounterBattle.spec(opts, partyIds, seed)
         -- because a blueprint's would be re-rolled on every re-entry and this fight has to be the same
         -- fight the second time you walk up to it.
         if enc.composition then spec.composition = enc.composition end
+        -- A rift quest's burdens on the far side (models/rift_quest.lua, Delve.battleOpts): carried to the
+        -- board and stamped on the enemy units by Combat.new.
+        spec.enemyMods = enc.enemyMods
         -- THE DRESSING THE MAP STAMPED (models/dressing.lua): affixes, a rolled objective kind, a
         -- condition. Handed to the board as data; Arena.build makes each real. Never over an authored
         -- objective -- Dressing.eligible refuses to stamp one, and this refuses to read one.
@@ -333,6 +336,9 @@ function EncounterBattle.spoils(opts)
             rewardGold = encounter.rewardGold,
             loot = encounter.loot,
             rewardScale = EncounterBattle.TIER_GOLD[encounter.tier or 1] or 1.0,
+            -- A rift quest's boons (models/rift_quest.lua), stamped on the encounter by Delve.battleOpts.
+            dropMult = encounter.dropMult,
+            goldMult = encounter.goldMult,
             tier = encounter.tier,
             houseMaterial = opts.houseMaterial,
             salvage = salvaged, -- ...plus whatever crates were broken open on the board

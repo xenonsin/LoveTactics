@@ -304,8 +304,11 @@ function Forge.ceilingFor(player, item)
         -- the game at +9 without saying so. Reading a ladder that is always populated -- every body has
         -- a class level in everything it has ever swung, even if it is nought -- is what closes that
         -- whole family of bug.
+        -- ...AND NOW THE HOUSE'S RIFT QUESTS (2026-12-23, approved s-forge): the same count its shelf opens
+        -- on (Quest.shelfRung), so the counter and the bench agree on how deep into a house you are.
         local rungs = Class.CLASS_LEVEL_CAP
-        local held = math.min(Class.rosterLevel(player, class), rungs)
+        local house = Vendor.forClass(class)
+        local held = math.min(require("models.rift_quest").completed(player, house), rungs)
         local climb = Item.MAX_LEVEL - Forge.CEILING_BASE
         return math.min(Item.MAX_LEVEL, Forge.CEILING_BASE + math.floor(held * climb / rungs + 0.5))
     end

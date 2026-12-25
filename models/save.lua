@@ -752,6 +752,12 @@ function Save.snapshot(player)
         huntLog = next(player.huntLog or {}) and player.huntLog or nil,
         -- How each general has been met (models/boss_lines.lua): plain data, written as it stands.
         bossLines = next(player.bossLines or {}) and player.bossLines or nil,
+        doorRuleSeen = player.doorRuleSeen or nil, -- the rift's "a door you pass is gone", said once
+        -- Rift quests (models/rift_quest.lua): the Gate's board, each house's completed count, and the
+        -- deepest guardian ever beaten (a posting's floor reaches one past it).
+        questBoard = require("models.rift_quest").snapshotBoard(player.questBoard),
+        questsDone = next(player.questsDone or {}) and player.questsDone or nil,
+        deepestStair = (player.deepestStair or 0) > 0 and player.deepestStair or nil,
         ngPlus = ngPlus,
         campaignsFinished = campaignsFinished,
         day = day,
@@ -1502,6 +1508,10 @@ function Save.restore(snap)
         questsWon = tonumber(snap.questsWon), -- absent: no quest won yet (company level 1)
         huntLog = type(snap.huntLog) == "table" and snap.huntLog or nil, -- absent: nothing hunted yet
         bossLines = type(snap.bossLines) == "table" and snap.bossLines or nil, -- absent: no general met yet
+        doorRuleSeen = snap.doorRuleSeen == true or nil,
+        questBoard = require("models.rift_quest").restoreBoard(snap.questBoard), -- absent: dealt on first look
+        questsDone = require("models.rift_quest").restoreDone(snap.questsDone), -- absent: every house at 0
+        deepestStair = tonumber(snap.deepestStair), -- absent: no guardian beaten yet
         -- (`packUpgrades`, the bag steps bought before 2026-11-24, is ignored: the bag has no ceiling.)
         hireBoard = snap.hireBoard and {
             trip = tonumber(snap.hireBoard.trip) or 0,

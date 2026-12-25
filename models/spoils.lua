@@ -832,7 +832,9 @@ end
 -- `kind` still decides the two things it always decided: the rank band's reach (an elite goes a rung
 -- deeper) and the supply track's price ceiling.
 local function slotDrawer(day, kind, enemyUnits, scale, floorLevel, player)
-    local bump = math.sqrt(scale or 1)
+    -- `chanceMult` is a rift quest's drop boon (models/rift_quest.lua): it lifts both chances, under the
+    -- same caps the bump already respects, so no stack of boons makes a drop certain.
+    local bump = math.sqrt(scale or 1) * (chanceMult or 1)
     local elite = kind == "elite"
 
     -- STEP 1. Before anything looks at who died.
@@ -981,7 +983,7 @@ local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel)
     end
 end
 
-local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, player)
+local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, player, chanceMult)
     if override then
         local out = {}
         for _, id in ipairs(override) do
@@ -989,7 +991,9 @@ local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, play
         end
         return out
     end
-    local bump = math.sqrt(scale or 1)
+    -- `chanceMult` is a rift quest's drop boon (models/rift_quest.lua): it lifts both chances, under the
+    -- same caps the bump already respects, so no stack of boons makes a drop certain.
+    local bump = math.sqrt(scale or 1) * (chanceMult or 1)
     local elite = kind == "elite"
     local fill = Spoils.DROPS_ONLY and dropsOnlyDrawer(enemyUnits, player, nil, day, kind, floorLevel)
         or slotDrawer(day, kind, enemyUnits, scale, floorLevel, player)
@@ -1527,6 +1531,8 @@ function Spoils.roll(opts)
     -- version still reads.
     local authored = opts.rewardGold and math.max(0, math.floor(opts.rewardGold)) or nil
     local rolled = authored and 0 or rollGold(count, mult, kind, nil, scale)
+    -- A rift quest's gold boon (models/rift_quest.lua) scales the rolled wage, never an authored purse.
+    if opts.goldMult and opts.goldMult ~= 1 then rolled = math.floor(rolled * opts.goldMult + 0.5) end
     -- WHAT THE CAMPAIGN ACTUALLY EARNS, and only an end pays any (Spoils.endPurse). An ordinary fight
     -- adds nought, which is the point rather than an omission: the grind pays a wage and the work you
     -- chose to walk to pays the campaign.
@@ -1539,7 +1545,7 @@ function Spoils.roll(opts)
     local purse = authored and 0 or Spoils.endPurse(kind, opts.floorLevel or day)
     return {
         gold = (authored or rolled) + purse,
-        loot = rollLoot(day, kind, opts.loot, opts.enemyUnits, scale, opts.floorLevel, opts.player),
+        loot = rollLoot(day, kind, opts.loot, opts.enemyUnits, scale, opts.floorLevel, opts.player, opts.dropMult),
         -- The unread piece, on the rare stop that pays one. A SEPARATE field from `loot` rather than an
         -- entry in it, because the two are granted differently and by different code: loot is a list of
         -- ids that Player.grantItem instantiates in the clear, and this is a list of finds that

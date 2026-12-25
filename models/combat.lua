@@ -1371,6 +1371,7 @@ local function applyUnitPassives(unit)
     -- gear is the live source and the shelf is parked, so an item must never be quietly overridden by a
     -- revert. Nil when nothing rewrote anything, which is the common case and what every read tests for.
     unit.rules = Item.mergeRules(itemRules, unit.relicBonus and unit.relicBonus.rules)
+    if unit.runRules then unit.rules = Item.mergeRules(unit.rules, unit.runRules) end
     -- The rare tier's inversions, onto the CHARACTER as well as the unit. Combat.unreservedMax is asked
     -- about a char rather than a unit -- it is called from the hub, the loadout screen and the wound
     -- ledger, none of which have a board -- so a rule that moves a ceiling has to arrive the way
@@ -1973,6 +1974,22 @@ function Combat.new(arena, partyUnits, enemyUnits, opts)
     addSide(enemyUnits, "enemy")
     -- The bodies the board affixed (models/affix.lua): carried from the arena's seats onto the units.
     require("models.affix").stamp(combat, arena)
+    -- A RIFT QUEST'S BURDENS (models/rift_quest.lua): the far side's health raised at the bell -- the bodies
+    -- are minted fresh for this fight, so their own ceiling is moved and they stand at it -- and their
+    -- blows carried in a rule bag folded beside the gear's (applyUnitPassives). Nil for every other fight.
+    local em = arena and arena.enemyMods
+    if em then
+        for _, u in ipairs(combat.units) do
+            if u.side == "enemy" and u.char then
+                local hp = u.char.stats and u.char.stats.health
+                if (em.health or 1) ~= 1 and type(hp) == "table" then
+                    hp.max = math.max(1, math.floor((hp.max or 1) * em.health + 0.5))
+                    hp.current = hp.max
+                end
+                if (em.damage or 1) ~= 1 then u.runRules = { damageMultiplier = em.damage } end
+            end
+        end
+    end
 
     -- Authored traps: arena.traps is a list of { id, x, y, side } (side defaults to "enemy",
     -- i.e. hidden from the player until detected). In-combat placement adds more via fx.placeTrap.

@@ -70,6 +70,51 @@ Relics are back (`Relic.PARKED = false`):
   (`Class.CHANGE_PARKED`, `Class.TECHNIQUE_PARKED` and `Character.EQUIP_GATE_PARKED`, all false).
 - Body levels persist across runs. The rift resets; the company doesn't.
 
+## Quests
+
+The houses post work that changes the next run (the author's review, `rift_quests_r1`/`r2`,
+2026-12-23; `models/rift_quest.lua`).
+
+- **One board at the Gate**, beside the receptionist, with four postings. You take up to four, and Go
+  down carries them onto the run. A house posts nothing until its door is open in the city.
+- **A posting is generated** from three parts: a goal, a burden and a boon. Each house leans toward two
+  burdens and two boons, used in about half its postings. Titles are plain and lead with the floor.
+- **Goals**:
+  - Win the marked fight on floor N. It's an extra door marked with the house's sign. It waits beside
+    the dealt doors at every step until you take it, it fills one of the five rooms, and it never shuts
+    the stair. Its win is kill-all, or a shape the dressing can build: hold, assassinate, survive or reach.
+  - Beat floor N's guardian.
+  - Win two Elite rooms in one run, on floor N or deeper.
+
+  A goal's floor is dealt from 1 to one past the deepest stair ever beaten.
+- **Burdens**:
+  - Enemies have +20% health.
+  - Enemies deal +15% damage.
+  - Ordinary fights field one more body.
+  - No Camp doors.
+  - Elites come up twice as often.
+  - Guardians have +30% health.
+- **Boons**:
+  - +25% drop chance.
+  - +30% gold.
+  - Relic picks show four.
+  - Shrine trades cost half.
+  - Camps heal fully.
+  - A Merchant door every floor.
+- **Stacking**: carried quests stack, and multipliers add their excess.
+- **When a quest counts**: it counts only when you climb out at a stair.
+  - A wipe loses every carried quest, met or not.
+  - Climbing out with a goal unmet drops that quest.
+  - The board re-deals every counted trip home.
+- **The reward**: every completed quest counts 1 toward its house.
+  - A house's shelf rung **is** its completed count (`Quest.shelfRung`), replacing the class level. Rung
+    0 is open from the start.
+  - The forge's ceiling for a root house's gear reads the same count.
+  - A discipline's band still needs the discipline unlocked.
+  - Wearing a piece still needs the class level.
+- **Who builds what**: the screens (the Gate board, the errand door, the burden and boon line, the
+  battle banner, the shop's lock line) belong to the UI pass. This model hands them finished strings.
+
 ## The axis: eight floors on the fifteen-floor numbers
 
 Each delve floor is read through a QuestRun-shaped view (`Delve.view`) at a tier on the old axis:
@@ -99,12 +144,40 @@ depth-banded draw stays off.
     general, or a plain repeat meeting.
   - **The author writes the lines.** Every slot ships as a visible `[Placeholder: ...]` until then.
 
+## Act 0
+
+The prologue's floor one is played on the same door screen (`Delve.authored`, `states/prologue.lua`'s
+`runDoors`; the author's review `prologue_doors_r2`, 2026-12-22). Its doors are written, not dealt,
+and it has one rule a rift floor doesn't: **a door you skip waits**. It comes back in the next room
+beside the next new door, so every route gets every item, and the doors decide the order.
+
+| Room | Doors |
+|---|---|
+| 1 | The bow chest, alone (the bow first: Mark Target needs it) |
+| 2 | The survivors fight (Shout) and the shrine (Wolfsbane Oil) |
+| 3 | The door you skipped, and the wounded delver (Mark Target) |
+| 4 | The door you skipped, and the way out (Salamander Hide) |
+| 5 | The door you skipped, and the Renewal chest |
+| 6 | Whatever is left, alone |
+| 7 | A camp, alone, with a full heal |
+| Guardian | The Demon Champion |
+
+- That makes 16 orders, all walked by `tests/prologue_doors_spec.lua`.
+- A **Party** button stays up between rooms from the first chest on, so the grid can be changed at any
+  time (the author's note). The rift itself changes the build only at a Camp.
+- At the first fork Rowan says the other door waits (`conversation_prologue_doors`, a placeholder).
+  The rift's first door screen says once that a door you pass is gone (`player.doorRuleSeen`).
+- A lost fight retries from a snapshot, there is no climbing out before the Champion, and nothing
+  deals relics.
+- After the Champion the stair appears with **Descend** shut ("Rowan is down."). The turn-back scene
+  plays over it, and **Climb out** hands back to the prologue.
+- A quit mid-floor replays the leg from its top.
+
 ## Parked
 
 - The **Quest Board**: its building blueprint is deleted (see git `8d130c06` to restore it).
   `models/quest_board.lua`, `states/quest_board.lua` and the story spine stay.
-- The **node map's screen**. Its room contents are reused behind the doors. The prologue's linear
-  flight leg still walks it.
+- The **node map's screen**. Its room contents are reused behind the doors.
 - The **hunts**: `Hunt.ON` stays true, so the board comes back with them.
 - The **overworld walk** and everything that only exists on walked ground: the prowl, traps, side
   gates, vaults and the Hoist stop. The debug column's "Rift (parked)" still reaches it if `Delve.ON` is
@@ -115,4 +188,5 @@ depth-banded draw stays off.
 - `models/delve.lua`: the rules.
 - `states/delve.lua`: the doors and the stair.
 - `models/boss_lines.lua`: the generals' lines.
-- `tests/delve_spec.lua`.
+- `models/rift_quest.lua`: the Gate's quests.
+- `tests/delve_spec.lua`, `tests/prologue_doors_spec.lua`, `tests/rift_quest_spec.lua`.

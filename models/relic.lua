@@ -832,11 +832,14 @@ function Relic.offerStair(state, player, floor, ctx)
     state.stairFloors = state.stairFloors or {}
     local key = tostring(floor or 1)
     if state.stairFloors[key] then return nil end
-    local ids = Relic.slate(ctx, Relic.STAIR_SLATE)
+    -- `ctx.slate` widens the pick (a rift quest's boon, models/rift_quest.lua: "relic picks show 4"),
+    -- and is kept on the offer so a reroll deals as many as the first slate did.
+    local size = (ctx and ctx.slate) or Relic.STAIR_SLATE
+    local ids = Relic.slate(ctx, size)
     if #ids == 0 then return nil end
     state.stairFloors[key] = true
     -- What the slate was dealt against is kept beside it, so a paid reroll deals off the same shelf.
-    state.offer = { source = "stair", ids = ids, floor = floor or 1, rerolls = 0,
+    state.offer = { source = "stair", ids = ids, floor = floor or 1, rerolls = 0, slate = size,
         ctx = { depth = ctx and ctx.depth, sin = ctx and ctx.sin } }
     return ids
 end
@@ -883,7 +886,7 @@ function Relic.rerollOffer(state, player, seed)
     for _, id in ipairs(offer.ids or {}) do exclude[id] = true end
     local ctx = { depth = offer.ctx and offer.ctx.depth, sin = offer.ctx and offer.ctx.sin, exclude = exclude,
         rng = rerollRng(seed, offer.floor, (offer.rerolls or 0) + 1) }
-    local ids = Relic.slate(ctx, Relic.STAIR_SLATE)
+    local ids = Relic.slate(ctx, offer.slate or Relic.STAIR_SLATE)
     if #ids == 0 then return nil, "none" end
     require("models.player").spendGold(player, price)
     offer.ids = ids
@@ -950,13 +953,14 @@ end
 
 -- WHAT THE STONE WOULD TAKE from each body: a tenth of its maximum, at least one point, and never from
 -- a body already at one. The whole roster pays, as the whole roster wears the relic.
-function Relic.stoneToll(roster)
+function Relic.stoneToll(roster, share)
+    share = share or Relic.STONE_SHARE
     local toll = {}
     for _, char in ipairs(roster or {}) do
         local hp = char.stats and char.stats.health
         if type(hp) == "table" and (hp.max or 0) > 1 then
             toll[#toll + 1] = { char = char,
-                amount = math.max(1, math.floor((hp.max or 0) * Relic.STONE_SHARE)) }
+                amount = math.max(1, math.floor((hp.max or 0) * share)) }
         end
     end
     return toll

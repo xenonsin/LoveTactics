@@ -402,29 +402,22 @@ return require("tests.support.unparked")({
                 end
             end
 
-            -- A CLASS LEVEL BUYS DEPTH, not the door. One body, one class, one level: the rung the
-            -- Bastion's shelf reads climbs, and the plaza does not move.
+            -- A HOUSE'S RIFT QUESTS BUY DEPTH, not the door (models/rift_quest.lua, 2026-12-23: "instead of
+            -- rows gating by class level, it's quest completion total"). One Bastion quest done: the rung
+            -- the Bastion's shelf reads climbs, nobody else's does, and the plaza does not move.
             local knight = Player.new()
             knight.roster = { Character.instantiate("character_avatar") }
-            Character.recordTechnique(knight.roster[1], "knight", Class.classLevelCost(1))
-            assert(Quest.shelfRung(knight, "bastion") == 1, "knight 1 did not raise the Bastion's rung")
-            assert(Quest.shelfRung(knight, "arcanum") == 0, "knight 1 raised the mages' rung as well")
-            Character.recordTechnique(knight.roster[1], "mage", Class.classLevelCost(1))
-            assert(shut(knight, "arcanum"), "a class level must not put a card on the plaza")
+            knight.questsDone = { bastion = 1 }
+            assert(Quest.shelfRung(knight, "bastion") == 1, "a Bastion quest did not raise the Bastion's rung")
+            assert(Quest.shelfRung(knight, "arcanum") == 0, "a Bastion quest raised the mages' rung as well")
+            knight.questsDone.arcanum = 1
+            assert(shut(knight, "arcanum"), "a quest count must not put a card on the plaza")
 
-            -- ANY body on the roster, not the one standing in front of you: a shelf is bought from with
-            -- one purse into one stash, so the company's deepest holder is what the rung asks about.
-            local pair = Player.new()
-            pair.roster = { Character.instantiate("character_kaya"), Character.instantiate("character_rowan") }
-            Character.recordTechnique(pair.roster[2], "priest", Class.classLevelCost(1))
-            assert(Quest.shelfRung(pair, "cathedral") == 1, "a second body's class level did not count")
-
-            -- A hair under the rung does not count: the reading is the LEVEL, not the technique banked
-            -- toward it.
-            local nearly = Player.new()
-            nearly.roster = { Character.instantiate("character_rowan") }
-            Character.recordTechnique(nearly.roster[1], "rogue", Class.classLevelCost(1) - 1)
-            assert(Quest.shelfRung(nearly, "undercroft") == 0, "a rung short of rogue 1 counted anyway")
+            -- AND A CLASS LEVEL NO LONGER DOES: knight 1 with no Bastion quest leaves the rung at 0.
+            local leveled = Player.new()
+            leveled.roster = { Character.instantiate("character_avatar") }
+            Character.recordTechnique(leveled.roster[1], "knight", Class.classLevelCost(1))
+            assert(Quest.shelfRung(leveled, "bastion") == 0, "a class level raised the shelf")
 
             -- WHAT PUTS A FEATURE'S CARD ON THE PLAZA is the deed a player can feel. A company walks out
             -- of Act 0 with Rowan hurt and no priest shelf yet: the mending opens, and the Cathedral's

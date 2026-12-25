@@ -450,6 +450,9 @@ Balance.FAMILY_BASE = {
 -- can drift from what the shop will actually do.
 function Balance.playerAt(prestige, vendorId, sponsorDone)
     local player = { prestige = prestige or 1, completedQuests = {}, roster = {} }
+    -- A house's shelf and its forge ceiling read its RIFT QUESTS completed (models/rift_quest.lua,
+    -- 2026-12-23), which is what `sponsorDone` always named. The class level below stays for the equip gate.
+    if vendorId and (sponsorDone or 0) > 0 then player.questsDone = { [vendorId] = sponsorDone } end
     local class = vendorId and (require("models.vendor").defs[vendorId] or {}).class
     if class and (sponsorDone or 0) > 0 then
         local Class = require("models.class")

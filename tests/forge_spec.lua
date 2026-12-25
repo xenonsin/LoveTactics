@@ -43,6 +43,10 @@ local function richPlayer(level)
     deep.technique = setmetatable({}, { __index = function() return bank end })
     deep.techniqueSpent = {}
     p.roster = { deep }
+    -- ...and as many of every house's rift quests done, which is what the ceiling reads now
+    -- (models/rift_quest.lua): the class level keeps the equip gate, the quest count opens the bench.
+    p.questsDone = {}
+    for _, house in ipairs(require("models.rift_quest").HOUSES) do p.questsDone[house] = level end
     return p
 end
 
@@ -190,7 +194,7 @@ return require("tests.support.unparked")({
     -- The ceiling
     -- -----------------------------------------------------------------------
     {
-        name = "a class item's ceiling is the company's level in the class that made it",
+        name = "a class item's ceiling is how many of its house's quests the company has completed",
         fn = function()
             local Disc = require("models.class")
             local sword = Item.instantiate("weapon_iron_sword") -- knight gear
@@ -199,7 +203,7 @@ return require("tests.support.unparked")({
             -- A company with nothing banked in any class opens where every bench opens.
             local cold = richPlayer(0)
             assert(Forge.ceilingFor(cold, sword) == Forge.CEILING_BASE,
-                "no class level -> the opening ceiling")
+                "no quests done -> the opening ceiling")
 
             -- ...and it climbs with the ladder, reaching the top of the curve at mastery.
             local prev = Forge.CEILING_BASE

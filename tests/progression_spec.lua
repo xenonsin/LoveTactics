@@ -103,7 +103,7 @@ return require("tests.support.unparked")({
         -- thirteen, so the old claim was measured on a line no player can run and the step is no longer
         -- a constant. The two ENDS are the contract now -- an unworked house opens CEILING_BASE, a
         -- finished ladder opens the whole bench -- and in between it may only climb.
-        name = "a house's forge ceiling climbs with its class level and tops out at the ladder's end",
+        name = "a house's forge ceiling climbs with its quests completed and tops out at the ladder's end",
         fn = function()
             local Disc = require("models.class")
             local p = Player.new()
@@ -115,10 +115,10 @@ return require("tests.support.unparked")({
             assert(Forge.ceilingFor(p, sword) == Forge.CEILING_BASE,
                 "a fresh save opens at the base ceiling")
 
-            local body = p.roster[1]
+            -- THE BASTION'S RIFT QUESTS climb it (models/rift_quest.lua, 2026-12-23), not the knight level.
             local prev = Forge.ceilingFor(p, sword)
             for level = 1, Disc.CLASS_LEVEL_CAP do
-                body.technique.knight = Disc.classLevelCost(level)
+                p.questsDone = { bastion = level }
                 local ceiling = Forge.ceilingFor(p, sword)
                 assert(ceiling >= prev, "knight " .. level .. " must never lower the ceiling")
                 assert(ceiling <= Item.MAX_LEVEL, "and must never pass the top of the curve")
@@ -128,17 +128,15 @@ return require("tests.support.unparked")({
 
             -- The ladder is laid over the rungs the class has, so re-cutting it moves the size of a step
             -- and never where it stops. Halfway up the class is halfway up the bench.
-            body.technique.knight = Disc.classLevelCost(math.floor(Disc.CLASS_LEVEL_CAP / 2))
+            p.questsDone = { bastion = math.floor(Disc.CLASS_LEVEL_CAP / 2) }
             local mid = Forge.ceilingFor(p, sword)
             assert(mid > Forge.CEILING_BASE and mid < Item.MAX_LEVEL,
                 "half a ladder buys real rungs and stops short of the top, got +" .. mid)
 
-            -- READ AS THE ROSTER'S BEST HOLDER, which is the same reading every company-facing question
-            -- about the ladder takes: specializing one body opens the deep end, and spreading the same
-            -- tally over four does not. A second body who has never touched knight gear cannot pull the
-            -- bench back down.
-            p.roster[#p.roster + 1] = { level = 1, technique = {} }
-            assert(Forge.ceilingFor(p, sword) == mid, "a body with no knight play does not lower the bench")
+            -- A class level no longer moves the bench: knight mastery with no Bastion quests opens nothing.
+            p.questsDone = nil
+            p.roster[1].technique.knight = Disc.classLevelCost(Disc.CLASS_LEVEL_CAP)
+            assert(Forge.ceilingFor(p, sword) == Forge.CEILING_BASE, "a class level does not raise the bench")
         end,
     },
     {

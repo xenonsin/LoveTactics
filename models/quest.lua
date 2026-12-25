@@ -170,11 +170,16 @@ end
 -- house's opener and standing had to be read one short so a freshly opened door did not pay twice.
 -- Nothing opens a door any more, so level 0 IS rung 0: a body with no commitment to a class sees that
 -- class's bottom band and nothing above it, which is what the bottom band is for.
+-- ...AND NOW IT IS A COUNT OF RIFT QUESTS (2026-12-23, the author's review rift_quests_r2: "instead of rows
+-- gating by class level, it's quest completion total"). A house's rung is how many of its quests the
+-- company has completed (models/rift_quest.lua): rung 0 is open from the start, one quest opens rung 1,
+-- and so on to the top. Wearing a piece still needs the class level (Character.canEquip); only the shelf
+-- moved. A classless counter still answers the cap.
 function Quest.shelfRung(player, vendorId)
     local def = Vendor.defs[vendorId]
     local class = def and def.class
     if not class then return require("models.class").CLASS_LEVEL_CAP end
-    return require("models.class").rosterLevel(player, class)
+    return require("models.rift_quest").completed(player, vendorId)
 end
 
 -- The sponsor's shelf as it stands right now, for the before/after diff below. Asks Vendor.stock the

@@ -141,14 +141,21 @@ The codebase is organized into layers loaded via `require()`. See
   paragraphs below on the board, the hunts and "a level is a quest won" describe PARKED systems. The
   generals speak Hades-style off `data/boss_lines/` (`models/boss_lines.lua`): the circle's scene first,
   then a line per meeting; the author writes them, and every slot is a `[Placeholder: ...]` until then.
-  `tests/delve_spec.lua`.
+  `tests/delve_spec.lua`. **Act 0's floor one is a door floor too** (`Delve.authored`, `prologue.runDoors`):
+  seven written rooms and the Champion, and a door you skip WAITS for the next room, so no route can miss
+  an item (the author's rule) and the doors decide the order. A Party button stays up between its rooms.
+  `tests/prologue_doors_spec.lua` walks all 16 orders.
+  **QUESTS RETURN AS RIFT MODIFIERS (2026-12-23)**: the Gate's board posts four generated quests (a goal, a
+  burden and a boon), up to four carried per run, counted only on climbing out (`models/rift_quest.lua`,
+  docs/rift.md "Quests"). **A house's shelf rung is its completed-quest count now, not class level**
+  (`Quest.shelfRung`, and the forge ceiling with it); wearing still needs the class level.
 
   **THE QUEST BOARD REPLACES THE RIFT (2026-12-17)** -- see [docs/quests.md](docs/quests.md). Each
   posting is a House's, and its map is a 7-row node map in the style of Slay the Spire
   (`models/quest_map.lua`, `states/quest_map.lua`) that always ends at a boss. One story posting per
   tier (`data/story_spine.lua`) moves `player.questTier`. A fight pays only its bodies' loot lists
   (`Spoils.DROPS_ONLY`). The trip counts only when the boss falls. Relics, the Hoist and the Mule are
-  parked. The prologue's flight leg is a linear map. Everything below about the rift, the floors and
+  parked. The prologue's flight leg was a linear map until 2026-12-22 (it is on the door screen now). Everything below about the rift, the floors and
   the overworld describes the PARKED mode, which the debug column's "Rift (parked)" still reaches.
 
   **A POSTING IS A HUNT, WALKED ON THE OVERWORLD (2026-12-21)** -- see [docs/hunts.md](docs/hunts.md)

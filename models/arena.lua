@@ -1743,6 +1743,8 @@ function Arena.build(ctx, spec)
         objective = objective,
         -- The fight's condition (models/condition.lua), carried to Combat.new, which stamps it on the combat.
         condition = spec.condition,
+        -- A rift quest's burdens on the enemy (models/rift_quest.lua): { health, damage }, stamped by Combat.new.
+        enemyMods = spec.enemyMods,
         -- The seed the caller chose, not whatever the layout happened to record: it is what the
         -- battle's own draw sequence is built from (Combat.new), so it has to be the authoritative
         -- number even when a curated layout was picked and generated nothing.
