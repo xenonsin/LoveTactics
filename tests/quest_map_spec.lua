@@ -296,8 +296,8 @@ return {
             assert(rows[3][1].event.conversation == enc.always[2].conversation, "the shrine scene")
             assert(rows[4][1].event.conversation == enc.always[3].conversation, "the survivor scene")
             local defend = QuestRun.battleOpts(run, rows[2][1], { roster = {} })
-            assert(defend.encounter.id == enc.prowl[1].id and defend.encounter.loot[1] == "ability_shout",
-                "the defend fight pays Shout")
+            assert(defend.encounter.id == enc.prowl[1].id and defend.encounter.loot[1] == "ability_snare",
+                "the defend fight pays Snare (the Shout until 2026-12-22)")
             assert(defend.opening == enc.prowl[1].opening, "the defend fight plays its opening")
             local extract = QuestRun.battleOpts(run, rows[5][1], { roster = {} })
             assert(extract.encounter.loot[1] == "armor_salamander_hide", "the extract fight pays the hide")
