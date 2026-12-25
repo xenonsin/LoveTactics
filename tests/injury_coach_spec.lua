@@ -235,7 +235,8 @@ return {
             -- scene until that scene moved to the far side of the mending press (the blueprint's
             -- `introAfter`), where a window teaching the decision would arrive after it was taken.
             -- It still keeps no ledger: the stage it is fired on is spent by the deed.
-            assert(src:find("teachInjuries(show)", 1, true),
+            -- (The house sheet hangs it off opening the ward tab: beforeRoom -> teachInjuries(go).)
+            assert(src:find("teachInjuries(go)", 1, true),
                 "the hub no longer teaches the injury in the doorway of the room that answers it")
             assert(src:find("coachingMend()", 1, true), "...and it is no longer gated on the coached morning")
             assert(not src:find("afterIntro", 1, true),

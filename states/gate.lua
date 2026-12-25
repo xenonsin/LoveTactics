@@ -1,93 +1,90 @@
--- THE GATE: the town at the mouth of the descent, and the other half of the loop.
+-- THE GATE: the guild's desk at the mouth of the rift, and the last screen before going down.
 --
--- A descent used to be one push with no way to stop pushing. It has a way out now -- you walk back to
--- the stair you came down by (states/game.lua's `ascent` stop) -- and this is what is up there when you
--- do: a hole in the ground, and a look at the company before they go back into it.
+-- WHAT IS HERE (the author's mock, 2026-12-24: "there needs to be the guild receptionist that greets you
+-- and confirms you want to go down. A board with quests can also be displayed and can be used to modify
+-- the run"):
 --
---   the roster    who is going down, and what shape they are in
---   the stair     back down to the floor the company climbed out of
+--   the receptionist  full height on the left, the way every keeper stands (no speech box: the author
+--                     struck it out of the mock)
+--   the quest board   the houses' postings (models/rift_quest.lua), up to four taken; each one names the
+--                     burden and the boon it puts on the run and the shelf it pays toward
+--   who goes down     the four plates over the roster (ui/expedition_picker.lua), along the foot
+--   Go down           the confirmation. Pressing it IS saying yes; there is no second ask
 --
--- AND NOTHING ELSE. The inn, the store and the hiring hall were rows on this menu once, which put three
--- towns' worth of business at the mouth of a stair. They are cards in the CITY now (data/buildings/),
--- and the split is the reference's own: Wizardry's castle holds the tavern, the inn, Boltac's and the
--- temple, and the dungeon entrance sits at the edge of town where there is nothing to do but enter.
+-- AND NOT THE ARMORY. "Ready the company" stood here and opened the whole loadout over the stair. The
+-- author: "the gate shouldn't have a copy of the armory either, all the prep should be done before the
+-- gate". The kit is changed in the Armory in town, and in the rift from the Loadout button between rooms
+-- (states/delve.lua).
 --
--- A WIPE NO LONGER LANDS HERE. It did, and the screen carried the rout's notice to prove it; a beaten
--- company wakes in the CITY now, like a company that walked out on its own two feet (states/game.lua's
--- onLoss). Waking at the mouth of the hole put the only lit control on the screen pointing straight
--- back down it, and the things a beaten company actually needs -- the Ward, the Touchstone, the shelves
--- -- were all one screen further on.
+-- A WIPE DOES NOT LAND HERE. A beaten company wakes in the city (states/delve.lua's onLoss), where the
+-- Ward and the shelves are.
 --
--- EVERY DESCENT STARTS AT FLOOR ONE (2026-10-24). The rift resets every run, so this screen offers one
--- stair: floor one on a fresh expedition, or the floor a resumed one is standing on. A wipe loses the
--- trip's haul outright (models/descent.lua's Descent.wipe) -- there is nothing left down there to fetch.
---
--- Nothing they OWNED is ever taken -- the bodies come back whole, because being above ground is what
--- sets a bone now (models/injury.lua).
+-- Three inputs (the project standard). Mouse: click a posting to take or drop it, drag bodies onto the
+-- plates, click Go down. Keyboard / pad: arrows walk Back, the postings and Go down; Tab or a shoulder
+-- hands focus to the plates and back.
 
 local State = require("states")
-local Choice = require("ui.panels.choice")
 local Descent = require("models.descent")
 local Gate = require("models.gate")
 local Player = require("models.player")
+local RiftQuest = require("models.rift_quest")
 local Scale = require("scale")
-local Menu = require("ui.menu")
 local Theme = require("ui.theme")
+local InputMode = require("input_mode")
+local VendorIcons = require("ui.vendor_icons")
 local SeedReadout = require("ui.seed_readout") -- the numbers behind the stair, in a dev build only
 local Picker = require("ui.expedition_picker") -- four plates over the company; who goes down
-local CoachBubble = require("ui.coach_bubble") -- the first visit's one instruction, pinned to the row
-local TutorialNote = require("ui.panels.tutorial_note") -- ...and the window that explains the tally
-local Locale = require("models.locale")        -- ...and the key cap it wears, or nil on the mouse
-local Keeper = require("ui.keeper")            -- the guild attendant behind the counter
+local CoachBubble = require("ui.coach_bubble") -- the first visit's one instruction, pinned to Go down
+local TutorialNote = require("ui.panels.tutorial_note")
+local Locale = require("models.locale")
+local Keeper = require("ui.keeper")            -- the guild's receptionist
 
--- The hint bags this screen draws its words from (data/conversations/tutorial/), by id rather than
--- played as scenes. See models/locale.lua's Locale.node.
 local CITY = "conversation_tutorial_city"
 local NOTES = "conversation_tutorial_notes"
 
 local gate = {}
 
-local titleFont = Theme.display(34)
-local headFont = Theme.display(17)
-local bodyFont = Theme.body(14)
-local smallFont = Theme.body(13)
+local W, H = Scale.WIDTH, Scale.HEIGHT
+local PAD = 24
+local KEEPER_W = 330
+local BOARD_X = PAD + KEEPER_W + PAD
+local BOARD_W = W - PAD - BOARD_X
+local TILE_GAP = 16
+local BACK = { x = PAD, y = 12, w = 72, h = 72 }
+local GO_W, GO_H = 300, 88
 
--- Iselle's tally, in the right-hand column under the purse. Beside the gold rather than over the stair
--- on purpose: this screen is a LEDGER the player reads before committing, and the tally is the other
--- entry in it. Held at file scope so the arrival beat fires on a real change (ui/count_meter.lua).
--- KEPT WIRED, NOT DRAWN. The tally is parked (Descent.COUNT_PARKED) so nothing draws this any more;
--- it is still built and still ticked so that clearing that one flag brings the meter back with its
--- arrival beat intact, which is what separates a park from a deletion.
+-- The two colours a posting's rows are read by (the mock's): a burden is the warm red of a cost, a boon
+-- the cool blue of a gift, and what it pays is gold.
+local BURDEN = { 0.878, 0.447, 0.310 }
+local BOON = { 0.435, 0.596, 0.835 }
+local TAKEN_FILL = { 0.165, 0.149, 0.094 }
+
+local fonts
+local function loadFonts()
+    if fonts then return end
+    fonts = { title = Theme.display(34), head = Theme.display(26), tile = Theme.display(24),
+        body = Theme.body(20), small = Theme.body(18), button = Theme.display(28) }
+end
+
+-- Iselle's tally. KEPT WIRED, NOT DRAWN: it is parked (Descent.COUNT_PARKED), and clearing that one flag
+-- brings the meter back with its arrival beat intact (ui/count_meter.lua).
 local countMeter = require("ui.count_meter").new()
+
+local function inside(r, x, y) return r and x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h end
+local function say(text) gate.message, gate.messageTimer = text, 3.5 end
+
+-- The board is the condensed rift's (models/delve.lua). A parked mode -- a hunt posting handed over by the
+-- old quest board, or the parked fifteen-floor rift -- sets out without one.
+local function boardOn()
+    return require("models.delve").ON and not gate.posting
+end
 
 -- ---------------------------------------------------------------------------
 -- Going down
 -- ---------------------------------------------------------------------------
 
-
--- ---------------------------------------------------------------------------
--- Going down, and starting over
--- ---------------------------------------------------------------------------
-
--- THE STAIR IS WHERE AN EXPEDITION BEGINS, so it is where the rollback point is taken.
---
--- `run.entry` is the company exactly as it walked in, and what a wipe puts on the floor is measured
--- against it (Player.takeAtRisk). Clearing it here makes states/game.lua's enter take a fresh one at the
--- mouth of the floor, which is the only reading of "what this expedition found" a player would accept:
--- the blade bought at the store, the body pulled at the hall and the night at the inn all happened in
--- TOWN, with banked gold, and none of them is a find that a bad fight downstairs can spill.
---
--- Carrying the climb-out snapshot back down instead -- which is what happened before, since the run
--- keeps `entry` and enter only falls back when it is nil -- meant everything bought between two
--- descents was still provisional, and a company that spent its winnings kitting out at the Gate would
--- lose the kit on the next floor. Climbing out banks; going down starts the next bet.
---
--- Floor to floor is untouched: that is a fresh enter with no Gate in between, `run.entry` is still set,
--- and re-snapshotting there would bank a run's finds just for walking downstairs.
--- SETTING OUT ON A POSTING (2026-12-17, the quest board's return). The board hands this screen a
--- posting (states/quest_board.lua), and this screen is kept for what it already does well -- the four
--- plates over the roster and the loadout -- before the company walks onto the quest's map. The picks
--- the picker wrote onto the scratch run ride into the quest's own run container.
+-- SETTING OUT ON A POSTING (the parked quest board, docs/hunts.md). Kept so the debug column's parked
+-- modes still start.
 local function setOut()
     gate.panel = nil
     local QuestRun = require("models.quest_run")
@@ -97,8 +94,6 @@ local function setOut()
     if picked and gate.player.descentRun then gate.player.descentRun.party = picked end
     gate.player.runsStarted = (gate.player.runsStarted or 0) + 1
     Player.active = gate.player
-    -- A POSTING IS A HUNT (models/hunt.lua, docs/hunts.md): walked on the overworld at the posting's tier,
-    -- with the quarry at the far end. The node map is parked for postings (Hunt.ON).
     local Hunt = require("models.hunt")
     if Hunt.ON then
         return State.switch(require("states.game"), Hunt.floor(run, gate.player), nil, gate.player)
@@ -106,10 +101,10 @@ local function setOut()
     State.switch(require("states.quest_map"), { player = gate.player, run = run })
 end
 
+-- GO DOWN. In the condensed rift the taken postings ride onto the run (Delve.begin calls RiftQuest.carry).
+-- The coach bubble is spent here, by the deed, and saved with the run.
 local function descend()
     gate.panel = nil
-    -- THE CONDENSED RIFT (models/delve.lua, docs/rift.md): the stair opens a run of rooms and doors, not
-    -- an overworld floor. The picks the picker wrote onto the scratch run ride into the delve's own.
     local Delve = require("models.delve")
     if Delve.ON then
         if not Descent.gateCoached(gate.player) then Descent.markGateCoached(gate.player) end
@@ -121,221 +116,137 @@ local function descend()
         Player.save()
         return State.switch(require("states.delve"), { player = gate.player })
     end
-    -- The first visit's coach bubble is spent HERE, by the deed, not by the screen having been looked
-    -- at -- the same rule the city's door coaching keeps (states/hub.lua). Saved with the descent so a
-    -- player who quits on floor one does not come back up to be taught the button again.
+    -- The parked fifteen-floor rift: the stair is where the rollback point is taken (run.entry).
     if not Descent.gateCoached(gate.player) then
         Descent.markGateCoached(gate.player)
         Player.save()
     end
     local run = gate.run or Descent.new(gate.player)
     run.entry = nil
-    -- THE BAG GOES DOWN EMPTY (2026-11-24): nothing from town rides in it. Anything an old save packed
-    -- goes back on the shelf before the entry snapshot is taken.
     Player.unpack(gate.player)
     Player.active = gate.player
     State.switch(require("states.game"), Descent.floorQuest(run, gate.player), nil, gate.player)
 end
 
+local function goDown()
+    if gate.posting then return setOut() end
+    if not Gate.canDescend(gate.player, gate.run) then
+        say("Nobody is going down. Put somebody on a plate.")
+        return
+    end
+    descend()
+end
+
+local function toCity()
+    if gate.posting then
+        gate.player.descentRun = nil -- the scratch run held only the picks
+        return State.switch(require("states.quest_board"), { player = gate.player })
+    end
+    State.switch(require("states.hub"))
+end
+
 -- ---------------------------------------------------------------------------
--- The screen
+-- The board
 -- ---------------------------------------------------------------------------
 
--- ONE THING HAPPENS HERE AND IT IS GOING DOWN.
---
--- This screen carried the inn, the store and the hiring hall as menu rows, which was three towns' worth
--- of business conducted at the mouth of a stair. They are cards in the CITY now (data/buildings/), and
--- the split is the reference's own: Wizardry's castle holds the tavern, the inn, Boltac's and the
--- temple, and the dungeon entrance sits out at the edge of town where there is nothing to do but enter.
---
--- What is left is the stair, the way back, and a readout of who is about to walk down it -- which stays
--- because the last thing a player wants before committing is to see the shape their company is in.
--- THE PICKER IS A BOARD, NOT A LIST (ui/expedition_picker.lua).
---
--- This asked with toggle rows first, and rows are the wrong shape for it. A party has POSITIONS in it
--- and a company is a thing you look across; a column of ticked labels says neither, and reads as a
--- settings screen for a decision that is really "these four, and that one stays home". Four plates over
--- the roster says it in one glance, and the body moves between them.
---
--- The two actions stay a menu underneath. Tab (or a shoulder) moves focus between the two, which is the
--- same hand-off ui/panels/party.lua keeps between a character's grid and the stash.
+local function postings()
+    if not boardOn() then return {} end
+    return RiftQuest.board(gate.player)
+end
+
+local function toggle(p)
+    if p.taken then
+        RiftQuest.untake(gate.player, p.id)
+    else
+        local ok, why = RiftQuest.take(gate.player, p.id)
+        if not ok then
+            say(why == "full" and ("A company carries at most " .. RiftQuest.MAX_TAKEN .. " quests.")
+                or "That posting is gone.")
+            return
+        end
+    end
+    Player.save()
+end
+
+-- ---------------------------------------------------------------------------
+-- Layout
+-- ---------------------------------------------------------------------------
+
+-- Measured off the picker, which is the only thing that knows how tall the company is: it sits on the
+-- screen's foot and everything above it takes what is left.
 function gate:build()
     gate.picker = Picker.new({
-        x = Scale.WIDTH / 2 - 260, y = 206,
+        x = PAD, y = 0, cols = 9,
         player = gate.player, run = gate.run,
         onChange = function() gate:build() end,
     })
-
-    local items = {}
-    if gate.posting then
-        items[#items + 1] = { label = "Set Out", action = setOut, coach = true }
-    elseif Gate.canDescend(gate.player, gate.run) then
-        -- ONE STAIR. A fresh expedition starts at floor one (the rift resets every run); a resumed one
-        -- goes back down to the floor it is standing on.
-        local deep = gate.fresh and 1 or Descent.depth(gate.run)
-        items[#items + 1] = {
-            label = require("models.delve").ON and "Into the Rift" or ("Down to floor " .. deep),
-            action = function() descend() end,
-            -- THE ONE ROW THE FIRST VISIT COACHES. Marked here rather than found by index (see gate.draw).
-            coach = true,
-        }
-    end
-    -- THERE IS NO "WAIT A DAY" ROW, and its deletion is the design rather than a tidy-up.
-    --
-    -- It existed to let a company too hurt to descend reach the morning that would mend them, because
-    -- the only other way to spend a day was to walk into the stair -- a cure on the far side of the
-    -- fight you were too hurt to take.
-    --
-    -- IT STAYS DELETED EVEN THOUGH RESTING IS BACK (the Ward, 2026-09-16), because the circularity it
-    -- patched is GONE rather than solved. A rest is priced in DESCENTS now, served by Gate.night as the
-    -- company walks down -- so the way to pass the time is to go, with whoever is standing. You never
-    -- need the resting body to descend, which is the exact thing that made a wait button necessary. A
-    -- control draws where it can be used, and this one still cannot.
-    --
-    -- AND NOTHING IS SOLD HERE EITHER. "Widen the mule" was a row on this menu and is gone for the same
-    -- reason the inn and the store are: this screen is a hole in the ground and a look at the company,
-    -- not a counter. The mule's ladder (models/mule.lua) still exists -- it just does not get bought at
-    -- the mouth of the stair.
-    -- (THE BOOK STOOD HERE AND IS A ROOM IN THE CITY NOW -- the Arcanum's, behind its desk
-    -- (data/buildings/arcanum.lua). This screen is a hole in the ground and a look at the company, and
-    -- the fold gave the seven houses room to hold what the plaza and this menu were carrying.
-    --
-    -- THE ARGUMENT FOR KEEPING IT HERE IS LEFT STANDING, because it is a good one and this is a one-line
-    -- reversal: the question the book answers is asked AT THE MOUTH OF THE STAIR -- what am I going down
-    -- for (models/bestiary.lua, docs/drops.md) -- and it is a record the company keeps rather than a
-    -- counter somebody stands behind, so it wanted no building, no keeper and no unlock. It has all
-    -- three now, and it waits for the first descent. If reading it turns out to belong to the moment
-    -- before going down rather than to an afternoon in town, put this row back and take the Arcanum's
-    -- `bestiary` offer out -- but do not do BOTH: two doors onto one record is one door.)
-
-    -- KIT THE COMPANY, AND THIS IS THE LAST CHANCE RATHER THAN THE ONLY ONE. The same screen is behind
-    -- the Armory's door (states/hub.lua), where the shelf lives and where a player does the afternoon's
-    -- sorting; what this row adds is the one thing the Armory cannot know -- WHO IS GOING. The rail is
-    -- narrowed to the four standing on the plates above, so a kit change here is made against the
-    -- company that is about to walk down rather than against the roster.
-    --
-    -- WHAT IS IN THE GRIDS IS ALL THAT GOES DOWN (2026-11-24). This row packed a bag until then; nothing
-    -- is packed in town now, and the bag is where the rift's finds land.
-    --
-    -- ABOVE THE STAIR ROWS' OWN PLACE IN THE LIST but below them on the screen is deliberate: the stair
-    -- is what this screen is FOR (see the header), and a provisioning row that pushed it down the menu
-    -- would put an errand in front of the decision.
-    items[#items + 1] = {
-        label = "Ready the company",
-        action = function()
-            gate.panel = require("ui.panels.party").new({
-                player = gate.player,
-                title = "Ready the Company",
-                party = Descent.party(gate.run, gate.player),
-                -- The two teaching tabs answer to the city, not to this screen: a body at the mouth of
-                -- the stair has the same ladder it had in the Armory an hour ago.
-                tactics = Descent.tacticsUnlocked(gate.player),
-                classes = Descent.classesUnlocked(gate.player),
-                onClose = function()
-                    gate.panel = nil
-                    gate:build()
-                end,
-            })
-        end,
-    }
-
-    items[#items + 1] = { label = gate.posting and "Back to the Board" or "Back to the City", action = function()
-        if gate.posting then
-            -- The scratch run held only the picks; nothing was set out on.
-            gate.player.descentRun = nil
-            return State.switch(require("states.quest_board"), { player = gate.player })
-        end
-        State.switch(require("states.hub"))
-    end }
-    gate.menu = Menu.new(items, {
-        -- 28 BECAME 48 to reserve the band the pack line draws in (see gate.draw). Both numbers are
-        -- measured off the picker's own height, so the caption and the menu move together and neither
-        -- can land on the other when the roster row grows.
-        startY = gate.picker.y + gate.picker:height() + 48,
-        buttonHeight = 44, spacing = 12,
-    })
-    gate.focus = gate.focus or "picker"
+    gate.picker.y = H - 16 - gate.picker:height()
+    local bottom = gate.picker.y - 22
+    gate.keeperRect = { x = PAD, y = 100, w = KEEPER_W, h = bottom - 100 }
+    gate.go = { kind = "go", x = W - PAD - GO_W, y = H - 16 - GO_H, w = GO_W, h = GO_H }
+    gate.gridTop = 176
+    gate.tileH = math.floor((bottom - gate.gridTop - TILE_GAP) / 2)
+    gate.focus = gate.focus or "board"
 end
+
+local function tileRect(i)
+    local tw = (BOARD_W - TILE_GAP) / 2
+    local c, r = (i - 1) % 2, math.floor((i - 1) / 2)
+    return { x = BOARD_X + c * (tw + TILE_GAP), y = gate.gridTop + r * (gate.tileH + TILE_GAP),
+        w = tw, h = gate.tileH }
+end
+
+-- Every target in focus order: Back, the postings, Go down.
+local function targets()
+    local list = { { kind = "back", x = BACK.x, y = BACK.y, w = BACK.w, h = BACK.h } }
+    for i, p in ipairs(postings()) do
+        local r = tileRect(i)
+        r.kind, r.posting = "post", p
+        list[#list + 1] = r
+    end
+    list[#list + 1] = gate.go
+    return list
+end
+
+local function targetAt(x, y)
+    for i, t in ipairs(targets()) do
+        if inside(t, x, y) then return t, i end
+    end
+    return nil
+end
+
+local function press(t)
+    if not t then return end
+    if t.kind == "back" then return toCity() end
+    if t.kind == "post" then return toggle(t.posting) end
+    if t.kind == "go" then return goDown() end
+end
+
+-- ---------------------------------------------------------------------------
+-- State
+-- ---------------------------------------------------------------------------
 
 function gate.enter(self, opts)
     opts = opts or {}
+    loadFonts()
     gate.player = opts.player or Player.active
     gate.posting = opts.posting
-    -- STANDING HERE IS BEING OUT OF THE HOLE, so the company is topped back up -- to the ceiling a
-    -- injury leaves them, not through it (models/injury.lua's healShare).
-    --
-    -- THE BONES ARE NOT SET HERE ANY MORE. Injury.clear stood beside this line and an expedition's
-    -- injuries ended the moment anybody stood on either town screen. They end at the Ward now
-    -- (data/buildings/cathedral.lua) -- free if you rest them off, paid if you want them gone today --
-    -- and the stair is emphatically not the Ward: a company that walks down to look at the hole and
-    -- climbs back out has not been treated by doing so.
-    -- THE RUN LIVES ON THE PLAYER, and that is the whole of the descent joining the campaign save.
-    --
-    -- It used to be a throwaway profile in a file of its own (Descent.FILE), because the descent was a
-    -- separate game mode that banked nothing. It is the game now: the prologue's avatar and the Rowan
-    -- sworn beside her walk into this city and down this stair, so there is ONE company, ONE save, and
-    -- the floor stack rides on the player like everything else it owns.
-    -- (Descent.pruneStaleFloors ran here, throwing away boards an older generator had laid in the
-    -- company's map book. The map book is retired -- the rift resets every run -- so there is none.)
-    local fresh = not (opts.run or gate.player.descentRun)
-    -- Kept on the state because gate:build reads it: which stairs the menu may offer depends on whether
-    -- this is a new expedition or one already standing on a floor (see the descend rows).
-    gate.fresh = fresh
+    -- A fresh expedition starts at floor one; a resumed one (the parked rift) goes back to its floor.
+    gate.fresh = not (opts.run or gate.player.descentRun)
     gate.run = opts.run or gate.player.descentRun or Descent.new(gate.player)
     gate.player.descentRun = gate.run
-    -- A FRESH EXPEDITION OPENS A FRESH PURSE (models/scrip.lua). Scrip is the run's own coin: it is
-    -- handed out by the floors, spent at their stops, and burned at whatever exit the company takes, so
-    -- the number a run starts on is a constant rather than something carried in from town.
-    --
-    -- ON THE FRESH BRANCH ONLY. A company standing at this screen mid-expedition -- resumed from a save,
-    -- or woken here after a wipe with the run intact -- keeps what it has not spent; topping them back
-    -- up to the opening would pay a company for having been beaten, and would make the Gate a place to
-    -- refill by climbing the stair and turning round.
-    --
-    -- (counted trips, 2026-10-23) ...AND ONCE PER COUNTED TRIP. A dip that won nothing and climbed
-    -- straight out is not a trip (models/gate.lua's Gate.homecoming), so it does not refill the purse.
-    --
-    -- (2026-11-24) NO PURSE OPENS. Gold is a stack in the stash and none of it goes down the stair
-    -- (Player.bindGold): a run spends what it finds. Gate.payPurse stays on the model, uncalled.
     gate.panel = nil
-    -- THE ROUT'S NOTICE IS NOT THIS SCREEN'S ANY MORE, because a routed company does not wake here.
-    --
-    -- It woke here for as long as the Gate was the answer to "where does a beaten company come to" --
-    -- and this band carried the one sentence a player needs in the five seconds after losing a company:
-    -- that the rout took nothing they owned. Both exits come home to the CITY now (states/game.lua's
-    -- onLoss and its climb-out neighbour), so the sentence is said there, in the same shape, under that
-    -- screen's own title (states/hub.lua's `notice`).
-    --
-    gate.notice = nil
+    gate.message, gate.messageTimer = nil, 0
+    gate.hover = nil
+    gate.cursor = nil
     require("models.sound").music("music.menu")
     require("ui.screen_fx").reset()
     gate:build()
 
-    -- THE TALLY EXPLAINS ITSELF, ONCE, THE FIRST TIME IT IS ON SCREEN -- which is the first time the
-    -- company has turned back, since that mark is what draws the meter at all (Descent.everClimbedOut,
-    -- set the instant the stair is taken). So by the time this opens, the marks are already behind it.
-    --
-    -- A WINDOW RATHER THAN A BUBBLE, because the tally is a FEATURE and not a control: a number, three
-    -- rules that move it and a failure state at the top. A tail on the readout can say "this climbs when
-    -- you come up"; it cannot say what filling it costs. See ui/panels/tutorial_note.lua for where that
-    -- line is drawn. The descend row keeps its bubble -- "press this" is exactly what a bubble is for.
-    --
-    -- It replaces a ten-line scene in which Iselle stood at the stair and said the same thing in
-    -- character. The mark is spent when the window is CLOSED (a modal has certainly been read), and it
-    -- is saved there rather than passed through the switch, which would not survive a quit.
-    --
-    -- PARKED WITH THE THING IT TEACHES (Descent.COUNT_PARKED). The window opened on the first climb-out
-    -- and explained a meter that no longer moves and is no longer drawn -- a tutorial for a feature the
-    -- player will never see, and the most confusing possible kind, since it describes a breach that
-    -- cannot happen. The mark is deliberately NOT spent on the way past: a company that never saw the
-    -- window is still owed it if the tally is ever un-parked.
+    -- The tally's one window, parked with the tally (Descent.COUNT_PARKED). The mark is not spent on the
+    -- way past, so a company that never saw it is still owed it if the tally comes back.
     if not Descent.COUNT_PARKED
         and Descent.everClimbedOut(gate.player) and not Descent.tallyTaught(gate.player) then
-        -- The words live in data/conversations/tutorial/conversation_tutorial_notes.lua, like every
-        -- other line the tutorial speaks, so they are stamped and translated with no wiring here. The
-        -- window quotes no figure and so takes no tokens: the count's constants belong on the meter
-        -- drawn beside it, not welded into a clause a translator cannot move and that goes stale the
-        -- day the constant does.
         gate.panel = TutorialNote.new({
             title = Locale.line(NOTES, "tally_title"),
             body = Locale.line(NOTES, "tally_body"),
@@ -350,206 +261,283 @@ end
 
 function gate.update(dt)
     countMeter:update(dt)
-    if gate.panel then
-        if gate.panel.update then gate.panel:update(dt) end
-    elseif gate.menu then
-        gate.menu:update(dt)
+    if gate.panel and gate.panel.update then gate.panel:update(dt) end
+    if gate.messageTimer and gate.messageTimer > 0 then
+        gate.messageTimer = gate.messageTimer - dt
+        if gate.messageTimer <= 0 then gate.message = nil end
     end
 end
 
-function gate.draw()
-    Theme.drawMount(Scale.WIDTH, Scale.HEIGHT)
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
 
-    love.graphics.setFont(titleFont)
-    Theme.set(Theme.accentAmber)
-    love.graphics.printf(gate.posting and (gate.posting.name or "The Quest") or "The Gate", 0, 48, Scale.WIDTH, "center")
+local function focusRing(r)
+    Theme.set(Theme.cursor)
+    love.graphics.setLineWidth(3)
+    love.graphics.rectangle("line", r.x - 5, r.y - 5, r.w + 10, r.h + 10, Theme.R, Theme.R)
+    love.graphics.setLineWidth(1)
+end
 
-    love.graphics.setFont(smallFont)
-    Theme.set(Theme.muted)
-    love.graphics.printf("A counter, a lamp, and a hole in the ground.", 0, 94, Scale.WIDTH, "center")
-
-    -- WHO IS BEHIND THE COUNTER: the guild attendant who put the avatar's name on the roll
-    -- (data/vendors/guild.lua). The city's keeper pane, at its standard size, in the margin left of the
-    -- ledger -- everything else here is centred in 680 px, so the left 300 are the attendant's.
-    Keeper.draw("guild", 40, 178, Keeper.W, Keeper.H)
-
-    if gate.notice then
-        love.graphics.setFont(bodyFont)
-        Theme.set(Theme.accentAmber)
-        love.graphics.printf(gate.notice, Scale.WIDTH / 2 - 340, 126, 680, "center")
-    end
-
-    -- WHO GOES DOWN, and the count is the whole header. The list itself is the menu (gate:build's
-    -- rosterRows) -- it reads and it chooses, because drawing the eight names twice to do those two
-    -- jobs separately would be two lists of the same company.
-    --
-    -- The count is here rather than on a row because it is the thing that explains a press that did
-    -- nothing: at four of four, another name simply does not take.
-    local p = gate.player or {}
-    love.graphics.setFont(headFont)
+local function drawBack(hot, focused)
+    local b = BACK
+    Theme.set(Theme.panel)
+    love.graphics.rectangle("fill", b.x, b.y, b.w, b.h, Theme.R, Theme.R)
+    Theme.set(hot and Theme.accentAmber or Theme.frame)
+    love.graphics.setLineWidth(2)
+    love.graphics.rectangle("line", b.x, b.y, b.w, b.h, Theme.R, Theme.R)
+    -- A left chevron: Back is always top-left and always this mark.
     Theme.set(Theme.ink)
-    local going = #Descent.party(gate.run, gate.player)
-    love.graphics.printf("Who goes down   " .. going .. " / " .. Descent.PARTY_MAX,
-        Scale.WIDTH / 2 - 340, 178, 330, "left")
-    if #(p.roster or {}) == 0 then
-        love.graphics.setFont(bodyFont)
-        Theme.set(Theme.muted)
-        love.graphics.printf("Nobody.", Scale.WIDTH / 2 - 340, 208, 300, "left")
-    elseif gate.picker then
-        gate.picker:draw()
+    love.graphics.setLineWidth(4)
+    local cx, cy = b.x + b.w / 2, b.y + b.h / 2
+    love.graphics.line(cx + 8, cy - 16, cx - 8, cy, cx + 8, cy + 16)
+    love.graphics.setLineWidth(1)
+    if focused then focusRing(b) end
+end
+
+local function drawPosting(t, hot, focused)
+    local p, x, y, w, h = t.posting, t.x, t.y, t.w, t.h
+    love.graphics.setColor(p.taken and TAKEN_FILL or Theme.panel2)
+    love.graphics.rectangle("fill", x, y, w, h, Theme.R, Theme.R)
+    Theme.set((p.taken or hot) and Theme.accentAmber or Theme.frame)
+    love.graphics.setLineWidth(2)
+    love.graphics.rectangle("line", x, y, w, h, Theme.R, Theme.R)
+    love.graphics.setLineWidth(1)
+
+    -- The house's mark, then the generated title (the floor first: it is what a player scans for).
+    local r, g, b = VendorIcons.color(p.house)
+    VendorIcons.draw(p.house, x + 14, y + 12, 34, 34, r or 0.7, g or 0.7, b or 0.7, 1)
+    love.graphics.setFont(fonts.tile)
+    Theme.set(Theme.ink)
+    love.graphics.print(Theme.ellipsize(p.title or "", fonts.tile, w - 58 - 60), x + 58, y + 14)
+
+    -- The check: an empty box, filled gold once taken.
+    local cx, cy = x + w - 48, y + 12
+    if p.taken then
+        Theme.set(Theme.accentAmber)
+        love.graphics.rectangle("fill", cx, cy, 34, 34, Theme.R, Theme.R)
+        love.graphics.setColor(0.10, 0.09, 0.06)
+        love.graphics.setLineWidth(4)
+        love.graphics.line(cx + 8, cy + 18, cx + 15, cy + 25, cx + 27, cy + 10)
+        love.graphics.setLineWidth(1)
+    else
+        Theme.set(Theme.frame)
+        love.graphics.setLineWidth(2)
+        love.graphics.rectangle("line", cx, cy, 34, 34, Theme.R, Theme.R)
+        love.graphics.setLineWidth(1)
     end
 
-    love.graphics.setFont(headFont)
+    -- The three rows, each a coloured word and what it means.
+    local rows = {
+        { "Burden", BURDEN, p.burden and p.burden.text or "" },
+        { "Boon", BOON, p.boon and p.boon.text or "" },
+        { "Pays", Theme.accentAmber, p.paysText or "" },
+    }
+    love.graphics.setFont(fonts.body)
+    local step = math.max(26, math.floor((h - 60) / 3))
+    for i, row in ipairs(rows) do
+        local ry = y + 56 + (i - 1) * step
+        love.graphics.setColor(row[2])
+        love.graphics.print(row[1], x + 16, ry)
+        Theme.set(Theme.ink)
+        love.graphics.print(Theme.ellipsize(row[3], fonts.body, w - 112 - 14), x + 112, ry)
+    end
+    if focused then focusRing(t) end
+end
+
+local function drawGo(hot, focused)
+    local b = gate.go
+    local open = gate.posting or Gate.canDescend(gate.player, gate.run)
+    Theme.set(open and Theme.accentAmber or Theme.panel2)
+    love.graphics.rectangle("fill", b.x, b.y, b.w, b.h, Theme.R, Theme.R)
+    if hot and open then
+        love.graphics.setColor(1, 1, 1, 0.12)
+        love.graphics.rectangle("fill", b.x, b.y, b.w, b.h, Theme.R, Theme.R)
+    end
+    Theme.set(open and Theme.accentAmber or Theme.frame)
+    love.graphics.setLineWidth(2)
+    love.graphics.rectangle("line", b.x, b.y, b.w, b.h, Theme.R, Theme.R)
+    love.graphics.setLineWidth(1)
+    love.graphics.setFont(fonts.button)
+    if open then love.graphics.setColor(0.10, 0.09, 0.06) else Theme.set(Theme.muted) end
+    local label = gate.posting and "Set out"
+        or (require("models.delve").ON and "Go down"
+            or ("Down to floor " .. (gate.fresh and 1 or Descent.depth(gate.run))))
+    love.graphics.printf(label, b.x, b.y + b.h / 2 - fonts.button:getHeight() / 2, b.w, "center")
+    if focused then focusRing(b) end
+end
+
+function gate.draw()
+    local p = gate.player or {}
+    Theme.drawMount(W, H)
+    local mx, my = Scale.toGame(love.mouse.getPosition())
+    local mouse = InputMode.isMouse() and not gate.panel
+    local list = targets()
+    local cursor = gate.cursor or #list
+    local function state(t, i)
+        return mouse and inside(t, mx, my), (not InputMode.isMouse()) and gate.focus == "board" and cursor == i
+    end
+
+    -- The top bar: Back, the screen's name, the record and the purse.
+    drawBack(state(list[1], 1))
+    love.graphics.setFont(fonts.title)
+    Theme.set(Theme.ink)
+    love.graphics.print(gate.posting and (gate.posting.name or "The Quest") or "The Gate", BACK.x + BACK.w + 20, 26)
+    love.graphics.setFont(fonts.head)
     Theme.set(Theme.accentAmber)
-    love.graphics.printf((p.gold or 0) .. " gold", Scale.WIDTH / 2 + 40, 178, 300, "right")
-
-    -- ...and the other half of the ledger: how deep this company has ever been. The rift resets every
-    -- run, so this is a record to beat rather than a stair to walk in by.
-    local deepest = Descent.deepest(p)
-    if deepest > 0 then
-        love.graphics.setFont(Theme.body(13))
+    local gold = (p.gold or 0) .. " gold"
+    love.graphics.print(gold, W - PAD - fonts.head:getWidth(gold), 32)
+    if boardOn() then
+        local Delve = require("models.delve")
+        local rec = ("Stairs beaten: %d of %d"):format(math.min(p.deepestStair or 0, Delve.FLOORS), Delve.FLOORS)
+        love.graphics.setFont(fonts.body)
         Theme.set(Theme.muted)
-        love.graphics.printf("Deepest: floor " .. deepest .. " of " .. Descent.FLOORS,
-            Scale.WIDTH / 2 + 40, 250, 300, "right")
-        love.graphics.setColor(1, 1, 1)
+        love.graphics.print(rec, W - PAD - fonts.head:getWidth(gold) - 40 - fonts.body:getWidth(rec), 36)
     end
 
-    -- WHAT THEY CAN REACH DOWN THERE, said before the stair rather than discovered at the bottom of it.
-    --
-    -- The stash does not come down (states/game.lua's Use panel, Player.partyRestoratives) -- a trip is
-    -- supplied by the four who walk down: what is in their grids, and what is in the bag. A player who
-    -- learns that rule by opening an empty Use panel on floor four has been taught it by being punished,
-    -- which is the one way this game does not teach. One line, on the screen where the bag is still
-    -- changeable -- and the row above it is where they change it.
-    --
-    -- WHAT GOES DOWN IS THE GRIDS (2026-11-24). The line named the bag while the bag was packed in town;
-    -- it is the rift's now, so the line says the other half: what is found down there can be lost.
-    --
-    -- MEASURED OFF THE PICKER RATHER THAN PLACED. It was authored at a fixed y = 250 and drew straight
-    -- through the four expedition plates, which start at 206 and are as tall as the roster under them.
-    -- The picker owns that rect and is the only thing that knows how tall it is, so this sits under
-    -- whatever it turns out to be -- and the menu below is measured off the same number, so the two
-    -- cannot drift apart.
-    if gate.picker then
-        love.graphics.setFont(Theme.body(13))
+    -- The receptionist, full height.
+    local k = gate.keeperRect
+    Keeper.draw("guild", k.x, k.y, k.w, k.h, { line = false })
+
+    -- The quest board.
+    local posts = postings()
+    if boardOn() then
+        love.graphics.setFont(fonts.head)
+        Theme.set(Theme.ink)
+        love.graphics.print("Quest board", BOARD_X, 100)
+        local count = ("%d of %d taken"):format(#RiftQuest.taken(gate.player), RiftQuest.MAX_TAKEN)
+        love.graphics.setFont(fonts.body)
         Theme.set(Theme.muted)
-        love.graphics.printf("They carry their grids. The stash stays here. A wipe loses the bag.",
-            gate.picker.x, gate.picker.y + gate.picker:height() + 6, 520, "left")
-        love.graphics.setColor(1, 1, 1)
-    end
-
-    if gate.menu then gate.menu:draw() end
-
-    -- THE FIRST VISIT'S ONE INSTRUCTION, pinned to the row that takes them down.
-    --
-    -- This replaces a whole scene. A sponsor used to be standing at the top of the stair the first time
-    -- the company walked in, and the last thing she did was tell them to go down -- twenty lines to
-    -- deliver one instruction the player could not otherwise guess. The instruction is now a bubble on
-    -- the button, which is where an instruction belongs (ui/coach_bubble.lua is the half of the tutorial
-    -- allowed to say "click"), and it is spent by the DEED: it stands until they actually descend, so a
-    -- player who walks in, reads the company over and walks back out is coached again next time.
-    --
-    -- Not drawn under a panel or over the hover card -- a modal owns the screen it opened, and a bubble
-    -- pointing at a button behind it is pointing at nothing the player can press.
-    if not gate.panel and gate.menu and not Descent.gateCoached(gate.player) then
-        for _, item in ipairs(gate.menu.items) do
-            if item.coach and item.x then
-                -- Authored with a leading {select} (conversation_tutorial_city.lua); coachLine hands
-                -- back the sentence without it plus the cap to draw, or the whole thing in words when
-                -- the device has no button worth drawing.
-                local text, key = Locale.coach(CITY, "gate_stair")
-                CoachBubble.draw(text, { x = item.x, y = item.y, w = item.w, h = item.h },
-                                 { prefer = "above", key = key })
-                break
-            end
+        love.graphics.print(count, BOARD_X + BOARD_W - fonts.body:getWidth(count), 106)
+        love.graphics.print("A quest counts when you climb out alive at a stair.", BOARD_X, 138)
+        if #posts == 0 then
+            love.graphics.printf("No house has posted work yet.", BOARD_X, gate.gridTop + 40, BOARD_W, "center")
         end
     end
+    for i, t in ipairs(list) do
+        if t.kind == "post" then drawPosting(t, state(t, i)) end
+    end
 
+    -- The company along the foot, and Go down beside it.
+    if #(p.roster or {}) == 0 then
+        love.graphics.setFont(fonts.body)
+        Theme.set(Theme.muted)
+        love.graphics.print("Nobody.", PAD, gate.picker.y)
+    else
+        gate.picker:draw()
+        if not InputMode.isMouse() and gate.focus == "picker" then
+            local ph = gate.picker:height()
+            focusRing({ x = gate.picker.x, y = gate.picker.y, w = 9 * 88 - 12, h = ph })
+        end
+    end
+    local going = #Descent.party(gate.run, gate.player)
+    love.graphics.setFont(fonts.body)
+    Theme.set(Theme.ink)
+    local summary
+    if boardOn() then
+        local n = #RiftQuest.taken(gate.player)
+        summary = n == 0 and "No quests taken" or ("Taking " .. n .. " quest" .. (n == 1 and "" or "s"))
+    end
+    local g = gate.go
+    if summary then love.graphics.printf(summary, g.x - 120, g.y - 62, g.w + 120, "right") end
+    Theme.set(Theme.muted)
+    love.graphics.printf(("%d of %d going down"):format(going, Descent.PARTY_MAX), g.x - 120, g.y - 34, g.w + 120, "right")
+    drawGo(state(g, #list))
 
-    -- The hovered body's card, LAST of the screen's own layers. A full one is most of the screen tall
-    -- (ui/body_tooltip.lua), so drawn with the company it would be clipped by the two buttons under it;
-    -- and it is skipped entirely while a panel is up, since a modal owns the screen it opened over.
-    if gate.picker and not gate.panel then gate.picker:drawHover() end
+    if gate.message then
+        love.graphics.setFont(fonts.body)
+        Theme.set(Theme.accentAmber)
+        love.graphics.printf(gate.message, BOARD_X, g.y - 100, BOARD_W, "right")
+    end
 
+    -- THE FIRST VISIT'S ONE INSTRUCTION, pinned to Go down and spent by the deed (descend).
+    if not gate.panel and not Descent.gateCoached(gate.player) then
+        local text, key = Locale.coach(CITY, "gate_stair")
+        CoachBubble.draw(text, { x = g.x, y = g.y, w = g.w, h = g.h }, { prefer = "left", key = key })
+    end
+
+    if not gate.panel then gate.picker:drawHover() end
+    love.graphics.setColor(1, 1, 1)
     if gate.panel then gate.panel:draw() end
-
-    -- The numbers behind the stair, in a development build only (ui/seed_readout.lua). Here as well as
-    -- on the board because this is the screen a descent is COMMITTED from: the rift below is dealt
-    -- before the stair is taken, so a run can be written down -- or recognised as one already seen --
-    -- without walking into it first.
     SeedReadout.draw(gate.player, gate.run)
 end
 
 -- ---------------------------------------------------------------------------
--- Input: the panel owns it while one is open, else the menu
+-- Input
 -- ---------------------------------------------------------------------------
 
 local function route(name, ...)
-    local target = gate.panel or gate.menu
+    local target = gate.panel
     if target and target[name] then return target[name](target, ...) end
 end
 
--- THE PICKER GETS FIRST REFUSAL ON THE MOUSE, and the menu takes whatever it declines. A pointer needs
--- no focus model -- it is already pointing at the thing it means -- so the Tab hand-off below exists
--- only for the two inputs that cannot.
-local function pickerFirst(name, ...)
-    if gate.panel then return route(name, ...) end
-    local p = gate.picker
-    if p and p[name] and p[name](p, ...) then return true end
-    return route(name, ...)
+function gate.mousemoved(x, y, dx, dy)
+    if gate.panel then return route("mousemoved", x, y, dx, dy) end
+    gate.picker:mousemoved(x, y)
 end
 
-function gate.mousemoved(x, y)
-    if not gate.panel and gate.picker then gate.picker:mousemoved(x, y) end
-    return route("mousemoved", x, y)
+function gate.mousepressed(x, y, b)
+    if gate.panel then return route("mousepressed", x, y, b) end
+    if gate.picker:mousepressed(x, y, b) then return true end
+    if b == 1 then press(targetAt(x, y)) end
 end
-function gate.mousepressed(x, y, b) return pickerFirst("mousepressed", x, y, b) end
+
 function gate.mousereleased(x, y, b)
     if gate.panel then return route("mousereleased", x, y, b) end
-    if gate.picker then return gate.picker:mousereleased(x, y, b) end
-end
-function gate.wheelmoved(dx, dy) return route("wheelmoved", dx, dy) end
-function gate:cursorKind(x, y)
-    local target = gate.panel or gate.menu
-    if target and target.cursorKind then return target:cursorKind(x, y) end
-    return "arrow"
+    return gate.picker:mousereleased(x, y, b)
 end
 
--- TAB AND THE SHOULDERS MOVE BETWEEN THE TWO HALVES of this screen -- the plates and the two actions --
--- which is the hand-off ui/panels/party.lua already keeps between a character's grid and the stash. It
--- exists for the keyboard and the pad alone; a pointer is always already on the half it means.
+function gate.wheelmoved(dx, dy) return route("wheelmoved", dx, dy) end
+
+function gate:cursorKind(x, y)
+    if gate.panel then return gate.panel.cursorKind and gate.panel:cursorKind(x, y) or "arrow" end
+    return targetAt(x, y) and "hand" or "arrow"
+end
+
 local function toggleFocus()
-    gate.focus = (gate.focus == "menu") and "picker" or "menu"
+    gate.focus = (gate.focus == "picker") and "board" or "picker"
     return true
 end
 
--- Typed letters, for the Armory's rename of a hire while it is open over the Gate.
+local function moveCursor(d)
+    local n = #targets()
+    gate.cursor = (((gate.cursor or n) - 1 + d) % n) + 1
+end
+
 function gate.textinput(t)
     if gate.panel and gate.panel.textinput then gate.panel:textinput(t) end
 end
 
+local function leave()
+    -- A held body is put down before the screen is left, or Escape would mean two things at once.
+    if gate.picker and gate.picker.held then gate.picker.held = nil return true end
+    return toCity()
+end
+
 function gate.keypressed(key)
     if gate.panel then return route("keypressed", key) end
-    if key == "escape" then
-        -- A held body is put down before the screen is left, or Escape would mean two things at once.
-        if gate.picker and gate.picker.held then gate.picker.held = nil return true end
-        return State.switch(require("states.hub"))
-    end
+    if key == "escape" then return leave() end
     if key == "tab" then return toggleFocus() end
-    if gate.focus == "picker" and gate.picker and gate.picker:keypressed(key) then return true end
-    return route("keypressed", key)
+    if gate.focus == "picker" then return gate.picker:keypressed(key) end
+    if key == "left" or key == "up" or key == "a" or key == "w" then moveCursor(-1)
+    elseif key == "right" or key == "down" or key == "d" or key == "s" then moveCursor(1)
+    elseif key == "return" or key == "space" or key == "kpenter" then
+        local list = targets()
+        press(list[gate.cursor or #list])
+    end
 end
 
 function gate.gamepadpressed(joystick, button)
     if gate.panel then return route("gamepadpressed", joystick, button) end
     if button == "leftshoulder" or button == "rightshoulder" then return toggleFocus() end
-    if button == "b" then
-        if gate.picker and gate.picker.held then gate.picker.held = nil return true end
-        return State.switch(require("states.hub"))
+    if button == "b" then return leave() end
+    if gate.focus == "picker" then return gate.picker:gamepadpressed(joystick, button) end
+    if button == "dpleft" or button == "dpup" then moveCursor(-1)
+    elseif button == "dpright" or button == "dpdown" then moveCursor(1)
+    elseif button == "a" then
+        local list = targets()
+        press(list[gate.cursor or #list])
     end
-    if gate.focus == "picker" and gate.picker
-        and gate.picker:gamepadpressed(joystick, button) then return true end
-    return route("gamepadpressed", joystick, button)
 end
 
 return gate

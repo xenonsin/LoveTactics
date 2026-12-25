@@ -149,6 +149,10 @@ function BattleSummary.new(opts)
     -- is, and without it the payout moves between two plays of the same stop with nothing on screen
     -- naming the difference. Wins only: a defeat pays nothing to explain.
     self.note = self.win and spoils.note or nil
+    -- WHAT THE WIN DID FOR A CARRIED RIFT QUEST (states/delve.lua's dv.questNote): "Quest met: the
+    -- Bastion, if you climb out". Gold, on a line of its own under the note,
+    -- because it is a different promise from the purse: nothing is banked until the stair.
+    self.questNote = self.win and opts.questNote or nil
 
     -- Display-only instances. Each card is { name, sprite, count, item } for an item and
     -- { name, sprite, count, material } for stock -- which of the two ids a card carries picks the
@@ -339,7 +343,7 @@ function BattleSummary.new(opts)
     -- the fourth body off the panel. A block has to fit its name AND a row to be worth keeping; a
     -- bare name says nothing.
     local fixedH = 34 + 62
-        + (self.subtitle and 26 or 0) + (self.note and 20 or 0)
+        + (self.subtitle and 26 or 0) + (self.note and 20 or 0) + (self.questNote and 26 or 0)
         + (hasGold and 46 or 0) + (self.scrip > 0 and (hasGold and 20 or 34) or 0)
         + (hasCards and (rows * CARD_H + (rows - 1) * CARD_GAP + 8) or 0)
         + 8 + BUTTON_H + (self.onReviewLog and (12 + REVIEW_H) or 0) + BOTTOM_PAD
@@ -386,6 +390,7 @@ function BattleSummary.new(opts)
     if self.subtitle then self.subRelY = y; y = y + 26 end
     -- Reserved rather than drawn into the gap under the subtitle.
     if self.note then self.noteRelY = y - 6; y = y + 20 end
+    if self.questNote then self.questRelY = y - 2; y = y + 26 end
     if hasGold then self.goldRelY = y; y = y + 46 end
     -- The scrip line sits under the coin and is shorter, because it is a smaller claim: this is what the
     -- run may spend before it leaves, not what the company earned. It reserves its own space rather than
@@ -701,6 +706,11 @@ function BattleSummary:draw()
         love.graphics.setFont(self.subFont)
         love.graphics.setColor(0.93, 0.76, 0.35, alpha)
         love.graphics.printf(self.note, bx, by + self.noteRelY, self.boxW, "center")
+    end
+    if self.questNote then
+        love.graphics.setFont(self.subFont)
+        love.graphics.setColor(GOLD[1], GOLD[2], GOLD[3], alpha)
+        love.graphics.printf(self.questNote, bx + 12, by + self.questRelY, self.boxW - 24, "center")
     end
 
     -- Gold line: a coin + the counting-up total.

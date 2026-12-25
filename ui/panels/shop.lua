@@ -68,7 +68,8 @@ local Menu = require("ui.menu")
 local QuantityPopup = require("ui.quantity_popup")
 local Choice = require("ui.panels.choice") -- the generic yes/no modal, hosted here as the buy confirmation
 local DebugMenu = require("ui.panels.debug_menu") -- the right-click item menu (development builds only)
-local CloseButton = require("ui.close_button")
+local Tray = require("ui.tray") -- the company along the foot, where a ware is handed over
+local Character = require("models.character") -- canEquip / addItem: may this body take the ware, and where
 local PoolGrid = require("ui.pool_grid") -- the stash's grid of item tiles; the market's counter is one
 local PoolControls = require("ui.pool_controls") -- the Filter/Sort pair that rides a rack's header line
 local ItemTooltip = require("ui.item_tooltip") -- printFlavor (sheared italic story line) + printDiscipline
@@ -92,8 +93,14 @@ local VendorIcons = require("ui.vendor_icons") -- the house's mark: its stand-in
 local Shop = {}
 Shop.__index = Shop
 
--- The Armory's box (ui/panels/party.lua), for the reason the header gives.
-local BOX_W, BOX_H = 1160, 650
+-- THE COUNTER IS A SCREEN, NOT A MODAL (the author's minimal-UI canvas, 2026-12-24): it fills everything
+-- above the tray, Back sits in the top-left corner where the X was, and the keeper stands the full height
+-- of the room down the left side (330 wide with its margin; the house mark stands in for the portrait).
+local BOX_W, BOX_H = Scale.WIDTH, Scale.HEIGHT - Tray.H
+local BACK = { x = 0, y = 0, w = 72, h = 72 }
+-- The bar along the shelf's foot: what is held (or the last thing said) and the buttons for it.
+local BAR_H = 96
+local BOON_BLUE = { 0.435, 0.596, 0.835 }
 -- THE KEEPER PANE: who is behind this counter -- the vendor's own shopkeeper, their name, their line
 -- (ui/keeper.lua, which holds the whole argument and is now drawn by every room in the city).
 --
@@ -105,10 +112,10 @@ local BOX_W, BOX_H = 1160, 650
 -- 236 x 380 was the new exemplar rather than a copy of one, and the rest of the city's rooms have
 -- since taken it: the pane and its numbers live in ui/keeper.lua now, and this file reads them from
 -- there. Width first, because the column it stands in is what the rail and the rack are measured off.
-local KEEPER_W, KEEPER_H = Keeper.W, Keeper.H
+local KEEPER_W, KEEPER_H = 298, Keeper.H
 -- The house's bar across the top of it: mark and name, the tabs, and the purse. It replaces the vendor
 -- card that used to hold a 240px column open for three lines of text.
-local TOPBAR_H = 76
+local TOPBAR_H = 72
 -- The band rail. Wide enough for the longest house name over the longest gate ("Knight 8 + Alchemist 6")
 -- at the small face, which is what decides this number -- a rail that ellipsized either would be a
 -- ladder you cannot read.
@@ -167,7 +174,7 @@ local DEFAULT_COLOR = { 0.85, 0.85, 0.9 }
 -- house's colour lives in ui/vendor_icons.lua now, one table rather than two that could disagree.)
 
 local function pointIn(r, x, y)
-    return x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h
+    return r ~= nil and x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h
 end
 
 function Shop.new(opts)
@@ -176,6 +183,9 @@ function Shop.new(opts)
     self.onClose = opts.onClose
     self.player = opts.player
     self.vendorId = opts.vendor
+    -- INSIDE A HOUSE SHEET (ui/panels/house.lua) the house draws the bar -- Back, name, the tabs this
+    -- shop's modes became, the purse -- and this panel draws only what is under it.
+    self.embedded = opts.embedded
     self.def = Vendor.get(self.vendorId) or {}
     self.title = self.def.name or opts.title or "Shop"
     self.mode = "buy"
@@ -208,7 +218,18 @@ function Shop.new(opts)
     self.controls = self:newControls()
     self:layout()
     self:refresh()
-    self.closeButton = CloseButton.new(self.boxX + BOX_W, self.boxY)
+    -- THE TRAY: the four who walk down. A held ware is handed to a body by pressing its chip; with nothing
+    -- held a chip opens that body's sheet over the counter, and closing it returns here.
+    self.tray = Tray.new({
+        members = function()
+            return require("models.descent").party(self.player and self.player.descentRun, self.player)
+        end,
+        tag = function(_, char) return self:chipTag(char) end,
+        onChip = function(_, char)
+            if self.held then return self:handTo(char) end
+            self:openSheet(char)
+        end,
+    })
     return self
 end
 
@@ -239,13 +260,14 @@ end
 -- Everything is measured off the box rather than off the screen, so the panel stays a panel.
 function Shop:layout()
     local W, H = BOX_W, BOX_H
-    self.boxX = math.floor(Scale.WIDTH / 2 - BOX_W / 2)
-    self.boxY = math.floor(Scale.HEIGHT / 2 - BOX_H / 2)
+    self.boxX, self.boxY = 0, 0
     local x0, y0 = self.boxX, self.boxY
-    -- The two lines at the foot, and the floor everything above them stops at.
-    self.msgY = y0 + H - 50
-    self.hintY = y0 + H - 28
-    local floor = y0 + H - 60
+    -- The bar at the foot, and the floor everything above it stops at.
+    self.barY = y0 + H - BAR_H
+    self.msgY = self.barY + 16
+    self.hintY = self.barY + 54
+    local floor = self.barY - 12
+    self.floorY = floor
 
     -- The bar: mark and name hard left, the tabs after them, the purse hard right. Fixed x for the
     -- tabs rather than measured off the name, so they do not shuffle between one house and the next.
@@ -253,9 +275,10 @@ function Shop:layout()
     self.modeY = y0 + (TOPBAR_H - 30) / 2
     self.modeH = 30
     self.segRects = {}
-    local segW = 112
+    local segW = 120
+    self.modeY, self.modeH = y0 + 14, 44
     for i, m in ipairs(self.modes) do
-        self.segRects[m] = { x = x0 + 330 + (i - 1) * (segW + 4), y = self.modeY, w = segW, h = self.modeH }
+        self.segRects[m] = { x = x0 + 430 + (i - 1) * (segW + 6), y = self.modeY, w = segW, h = self.modeH }
     end
 
     -- The ladder starts at the top of its own column now: what the house IS is said under the keeper's
@@ -266,8 +289,9 @@ function Shop:layout()
         -- KEEPER, RAIL, RACK: who keeps this counter, what they teach, and what is on it. Three columns
         -- and the last one takes what is left, which is eight tiles across -- a Knight band's thirty-five
         -- pieces in five rows, still on one screen.
-        self.keeperX, self.keeperW = x0 + 24, KEEPER_W
-        self.keeperY = self.topY + 18
+        self.keeperX, self.keeperW = x0 + 16, KEEPER_W
+        self.keeperY = self.topY + 16
+        self.keeperH = y0 + H - 16 - self.keeperY
         self.listLeft, self.listW = self.keeperX + KEEPER_W + 24, RAIL_W
         self.rackLeft = self.listLeft + RAIL_W + 24
         self.rackW = x0 + W - 24 - self.rackLeft
@@ -690,6 +714,9 @@ end
 function Shop:newPool(y, h, x, w)
     return PoolGrid.new({
         x = x or self.gridLeft, y = y, w = w or self.gridW, h = h,
+        -- The shelf's wares are big tiles (the author's canvas: "6 across, tiles 120 tall"), sized to
+        -- what the rack beside the rail can hold; the stash on the Sell tab keeps the standard cell.
+        cell = (self.mode == "buy") and 96 or nil,
         isNew = function(_, cell)
             local row = cell and cell.entry and cell.entry.row
             return (row and row.isNew) or false
@@ -1004,6 +1031,7 @@ end
 function Shop:hasRows() return self.rows and #self.rows > 0 end
 
 function Shop:setMode(mode)
+    self.held = nil
     self.mode = mode
     self.swapFrom = nil -- leaving the fence puts down whatever was being traded
     self.menu = nil
@@ -1020,6 +1048,7 @@ function Shop:setMode(mode)
 end
 
 function Shop:cycleMode(delta)
+    if self.embedded and self.onCycleTab then return self.onCycleTab(delta) end
     local idx = 1
     for i, m in ipairs(self.modes) do if m == self.mode then idx = i end end
     self:setMode(self.modes[(idx - 1 + delta) % #self.modes + 1])
@@ -1088,7 +1117,7 @@ function Shop:fenceLockReason(row)
     -- The fence trades against THIS SHELF, and the shelf is open as far as the house's class is climbed
     -- (Quest.shelfRung). So what is missing is a rung, not an errand -- this line asked for work no
     -- house posts any more.
-    return "Nothing of its worth on this shelf yet -- grow this house's class and come back."
+    return "Nothing of its worth on this shelf yet. Complete this house's quests at the Gate and come back."
 end
 
 -- Do the trade: the piece on the counter leaves the stash, its replacement arrives, the fee is paid.
@@ -1286,6 +1315,14 @@ function Shop:lockReason(entry)
     -- grade pass left on it, which for two fifths of the catalogue is nothing at all. Reading the rank
     -- here would promise a gate at level 0 over a tile that refuses the press until level 5.
     local need = entry.rung or entry.unlockLevel or 0
+    -- A HOUSE'S SHELF IS RAISED BY ITS RIFT QUESTS NOW (2026-12-23, models/rift_quest.lua: "instead of rows
+    -- gating by class level, it's quest completion total"), so a house's locked row names the quests that
+    -- open it. The Market has no class of its own and still gates each ware on its class level, below.
+    if need > (self.shelfRung or 0) and self.def.class and self.vendorId then
+        local more = require("models.rift_quest").toNext(self.player, self.vendorId, need)
+        return ("Locked: complete %d more quest%s for %s."):format(more, more == 1 and "" or "s",
+            self.def.name or "this house")
+    end
     if need > (self.shelfRung or 0) then
         local class = entry.class or self.def.class
         local name = class and (Item.classDisplayName(class) or class)
@@ -1376,12 +1413,23 @@ function Shop:buy(row)
             w = layout.w, h = layout.h,
             draw = function(x, y) ItemTooltip.paint(layout, x, y) end,
         } or nil,
-        options = {
-            { label = "Buy", accent = { 0.42, 0.80, 0.62 },
-                cb = function() self.confirm = nil; self:commitBuy(entry) end },
-            { label = "Cancel", accent = { 0.78, 0.52, 0.50 },
-                cb = function() self.confirm = nil end },
-        },
+        options = (function()
+            -- THE TRAY'S HAND-OVER, for the keys and the pad: one option per body that can take it, then
+            -- the stash, then Cancel. The mouse does the same by dragging nothing -- it picks the ware up
+            -- and presses a chip (Shop:hold, Shop:handTo).
+            local opts = {}
+            for _, char in ipairs(self.tray.members()) do
+                if not self:refuseFor(char, entry) then
+                    opts[#opts + 1] = { label = "Give to " .. (char.name or "them"), accent = BOON_BLUE,
+                        cb = function() self.confirm = nil; self:handTo(char, entry) end }
+                end
+            end
+            opts[#opts + 1] = { label = "Buy", desc = "Into the stash", accent = { 0.42, 0.80, 0.62 },
+                cb = function() self.confirm = nil; self:commitBuy(entry) end }
+            opts[#opts + 1] = { label = "Cancel", accent = { 0.78, 0.52, 0.50 },
+                cb = function() self.confirm = nil end }
+            return opts
+        end)(),
         onClose = function() self.confirm = nil end,
     })
 end
@@ -1498,6 +1546,7 @@ end
 -- ---------------------------------------------------------------------------
 
 function Shop:update(dt)
+    if self.sheet then if self.sheet.update then self.sheet:update(dt) end return end
     -- The confirmation owns everything while it is up, the analog stick included -- Menu:update reads
     -- the stick directly, so leaving it ticking would let the list scroll under the question.
     if self.confirm then return end
@@ -1553,15 +1602,13 @@ function Shop:refreshBandDots()
 end
 
 function Shop:draw()
-    love.graphics.setColor(0, 0, 0, 0.6)
-    love.graphics.rectangle("fill", 0, 0, Scale.WIDTH, Scale.HEIGHT)
     Theme.set(Theme.panel)
-    love.graphics.rectangle("fill", self.boxX, self.boxY, BOX_W, BOX_H, Theme.R, Theme.R)
-    Theme.set(Theme.frame)
-    love.graphics.rectangle("line", self.boxX, self.boxY, BOX_W, BOX_H, Theme.R, Theme.R)
+    love.graphics.rectangle("fill", 0, 0, Scale.WIDTH, Scale.HEIGHT)
 
-    self:drawTopBar()
-    self:drawModeSelector()
+    if not self.embedded then
+        self:drawTopBar()
+        self:drawModeSelector()
+    end
     if self:usesGrid() then
         self:drawSections()
     elseif self:usesShelf() and self:hasRows() then
@@ -1593,9 +1640,11 @@ function Shop:draw()
     -- drawn after the racks, so a button is never under a well's border, and before the tooltip and the
     -- modals, which are the things that are allowed to cover them.
     if self:hasPools() then self.controls:draw() end
+    self:drawHeld()
 
     self:drawFooter()
-    self.closeButton:draw()
+    if not self.embedded then self:drawBack() end
+    self.tray:draw()
     -- Over the box and under the modals: the tooltip IS the detail pane now, and a pane that a
     -- confirmation could print through would be worse than no pane at all.
     -- An open dropdown owns the rack it covers, so the tooltip stands down while it is up: the pointer
@@ -1606,6 +1655,7 @@ function Shop:draw()
     if self.quantityPopup then self.quantityPopup:draw() end
     if self.confirm then self.confirm:draw() end
     if self.itemDebug then self.itemDebug:draw() end -- last: it is modal over everything above
+    if self.sheet then self.sheet:draw() end -- a body's sheet, opened from the tray, over the counter
     love.graphics.setColor(1, 1, 1)
 end
 
@@ -1629,17 +1679,18 @@ function Shop:drawTopBar()
     love.graphics.line(x0, y0 + TOPBAR_H, x0 + BOX_W, y0 + TOPBAR_H)
 
     love.graphics.setFont(self.titleFont)
-    Theme.set(Theme.accentAmber)
-    VendorIcons.drawNamed(self.vendorId, self.title, self.titleFont, x0 + 24,
-        y0 + TOPBAR_H / 2 - self.titleFont:getHeight() / 2, BOX_W, "left")
+    Theme.set(Theme.ink)
+    love.graphics.print(Theme.ellipsize(self.title, self.titleFont, 330), x0 + BACK.w + 16,
+        y0 + TOPBAR_H / 2 - self.titleFont:getHeight() / 2)
 
     -- Hard right, in the order they are asked: what I can spend, then how deep this shelf goes.
-    local right = x0 + BOX_W - 52
-    love.graphics.setFont(self.headFont)
+    local right = x0 + BOX_W - 24
+    local goldFont = Theme.display(26)
+    love.graphics.setFont(goldFont)
     Theme.set(Theme.accentAmber)
     local gold = (self.player.gold or 0) .. " gold"
-    local gw = self.headFont:getWidth(gold)
-    love.graphics.print(gold, right - gw, y0 + 18)
+    local gw = goldFont:getWidth(gold)
+    love.graphics.print(gold, right - gw, y0 + 6)
     -- THE RUNG THIS COUNTER IS OPEN TO, which is the one number that decides what is on it: a house
     -- sells its class's ladder and stops at the level the company has reached in that class
     -- (Quest.shelfRung -> Class.rosterLevel). The "N more to unlock" detail lives on each locked tile
@@ -1647,7 +1698,9 @@ function Shop:drawTopBar()
     if self.def.sells ~= false and self.def.class then
         love.graphics.setFont(self.smallFont)
         Theme.set(Theme.muted)
-        local rung = Item.classDisplayName(self.def.class) .. " " .. (self.shelfRung or 0)
+        -- The shelf's rung is the house's completed rift quests (Quest.shelfRung).
+        local n = self.shelfRung or 0
+        local rung = n .. " quest" .. (n == 1 and "" or "s") .. " completed"
         love.graphics.print(rung, right - self.smallFont:getWidth(rung), y0 + 44)
     end
 end
@@ -1657,9 +1710,9 @@ end
 function Shop:drawRail()
     local x = self.listLeft
     Theme.set(Theme.panel2)
-    love.graphics.rectangle("fill", x, self.topY, RAIL_W, self.boxY + BOX_H - self.topY, Theme.R, Theme.R)
+    love.graphics.rectangle("fill", x, self.topY, RAIL_W, self.floorY - self.topY, Theme.R, Theme.R)
     Theme.set(Theme.hairline)
-    love.graphics.line(x + RAIL_W, self.topY + 6, x + RAIL_W, self.boxY + BOX_H - 14)
+    love.graphics.line(x + RAIL_W, self.topY + 6, x + RAIL_W, self.floorY - 6)
 end
 
 -- WHO IS BEHIND THIS COUNTER: the shopkeeper, their face, the house's name, and under it the one
@@ -1671,10 +1724,12 @@ end
 -- panel behind a desk is a counter with somebody standing at it -- the bench, the ward, the sand, the
 -- stone -- and seven copies of a pane is the city's one fixed landmark drifting seven ways.
 function Shop:drawKeeper()
-    Keeper.draw(self.vendorId, self.keeperX, self.keeperY, self.keeperW, KEEPER_H, {
-        nameFont = self.bodyFont,
-        lineFont = self.smallFont,
+    -- The whole height of the room, and no line under it: the house's sentence was the speech the
+    -- author struck from every keeper.
+    Keeper.draw(self.vendorId, self.keeperX, self.keeperY, self.keeperW, self.keeperH or KEEPER_H, {
+        nameFont = Theme.display(20),
         title = self.title,
+        line = false,
     })
 end
 
@@ -2040,43 +2095,203 @@ function Shop:drawDetail()
     end
 end
 
+-- THE BAR AT THE SHELF'S FOOT (the author's canvas): what is held and the two ways to finish with it --
+-- hand it to someone in the tray, or Buy to stash -- or, with nothing held, the last thing said and how
+-- to pick a ware up. Under the shelf column only; the keeper stands beside it.
 function Shop:drawFooter()
-    love.graphics.setFont(self.smallFont)
-    if self.message then
-        love.graphics.setColor(self.messageOk and 0.6 or 0.9, self.messageOk and 0.85 or 0.6,
-            self.messageOk and 0.6 or 0.55)
-        love.graphics.printf(self.message, self.boxX, self.msgY, BOX_W, "center")
+    local x = self.boxX + KEEPER_W + 32
+    local w = self.boxX + BOX_W - x
+    local y = self.barY
+    Theme.set(Theme.panel2)
+    love.graphics.rectangle("fill", x, y, w, BAR_H)
+    Theme.set(Theme.frame)
+    love.graphics.line(x, y + 0.5, x + w, y + 0.5)
+    self.stashBtn, self.dropBtn = nil, nil
+    local titleFont, lineFont = Theme.display(26), Theme.body(20)
+    local textW = w - 48
+    local title, line, titleColor
+    local held = self.held and self.held.entry
+    if held then
+        -- The two buttons, hard right: Buy to stash, and put it back.
+        self.dropBtn = { x = x + w - 16 - 72, y = y + 12, w = 72, h = 72 }
+        self.stashBtn = { x = self.dropBtn.x - 12 - 200, y = y + 12, w = 200, h = 72 }
+        textW = self.stashBtn.x - x - 36
+        local item = Item.defs[held.id] or {}
+        title = (item.name or held.id) .. " · " .. (held.price or 0) .. " gold"
+        titleColor = Theme.accentAmber
+        line = ((self.player.gold or 0) < (held.price or 0)) and "Not enough gold."
+            or "Hand it to someone below, or buy it to the stash."
+    elseif self.message then
+        title = self.message
+        titleColor = self.messageOk and Theme.ink or Theme.accentWeapon
+        line = (self.mode == "buy") and "Pick up another ware, or click someone below to open their sheet." or nil
+    else
+        local pad = InputMode.isGamepad()
+        if self.mode == "buy" then
+            title, titleColor = "Pick up a ware", Theme.muted
+            line = pad and "A: pick up    LB/RB: switch list    B: back"
+                or (InputMode.isKeyboard() and "Enter: buy    Tab: switch list    Esc: back"
+                or "Click a ware, then click someone below. Click someone to open their sheet.")
+        else
+            title, titleColor = (self.mode == "sell") and "Pick something to sell" or "Pick a piece", Theme.muted
+            line = pad and "A: confirm    LB/RB: switch list    B: back" or "Enter: confirm    Tab: switch list    Esc: back"
+        end
     end
-    Theme.set(Theme.muted)
-    -- Show the glyphs for the device last used: pad buttons only in gamepad mode, keyboard/mouse otherwise.
-    -- The tab-cycle key is named after what it actually cycles: at a house with a service the strip has
-    -- three tabs, and a hint reading "Buy/Sell" tells the player the third one is unreachable from the
-    -- keyboard, which it is not.
-    -- Named generically rather than as a pair: with the Errands tab gone a plain house is back to Buy
-    -- and Sell, but a house with a service has three, and "Buy/Sell" would tell that player the third
-    -- one is unreachable from the keyboard.
-    local cycle = "switch list"
-    -- On the grid the third clause names what the sticks and the arrow keys DO -- they walk the tiles
-    -- rather than scroll a column, and on the keyboard they are no longer the way across the tabs.
-    local grid = self:hasPools()
-    -- THE TWO CONTROLS ARE NAMED HERE OR THEY ARE MOUSE-ONLY. There is no region to Tab into -- Tab
-    -- already cycles the tabs on this panel -- so each has a key of its own, and a key nothing on the
-    -- screen mentions is a key nobody presses. Only while there is a rack to narrow, and only for the
-    -- pair that is actually offered: a tab with one kind of thing on it grows no strip (filterGroups).
-    local narrows = grid and self.controls and self.controls.filters ~= nil
-    local pad = InputMode.isGamepad()
-    local view = ""
-    if grid then
-        view = (pad and "    X: sort" or "    R: sort") .. (narrows and (pad and "    Y: filter" or "    F: filter") or "")
+    love.graphics.setFont(titleFont)
+    love.graphics.setColor(titleColor or Theme.ink)
+    love.graphics.print(Theme.ellipsize(title or "", titleFont, textW), x + 24, y + 14)
+    if line then
+        love.graphics.setFont(lineFont)
+        Theme.set(Theme.muted)
+        love.graphics.print(Theme.ellipsize(line, lineFont, textW), x + 24, y + 54)
     end
-    local hint = pad
-        and ("A: confirm    LB/RB: " .. cycle .. (grid and "    D-pad: move" or "    D-pad: scroll") .. view .. "    B: close")
-        or ("Enter: confirm    Tab: " .. cycle .. (grid and "    Arrows: move" or "    Wheel: scroll") .. view .. "    Esc: close")
-    -- ...and no line at all on a finger: every one of these -- the tabs, the sort and filter pills,
-    -- the rack itself, the X -- is a thing on the screen to be tapped, so the row would be naming
-    -- keys nobody has for controls already in front of them (input_mode.lua's pick).
-    if InputMode.touch then return end
-    love.graphics.printf(hint, self.boxX, self.hintY, BOX_W, "center")
+    if self.stashBtn then
+        local hotS = InputMode.isMouse() and pointIn(self.stashBtn, self.mx or -1, self.my or -1)
+        local hotD = InputMode.isMouse() and pointIn(self.dropBtn, self.mx or -1, self.my or -1)
+        Theme.set(hotS and Theme.accentAmber or Theme.frame)
+        love.graphics.setLineWidth(2)
+        love.graphics.rectangle("line", self.stashBtn.x, self.stashBtn.y, self.stashBtn.w, self.stashBtn.h, Theme.R, Theme.R)
+        Theme.set(hotD and Theme.accentAmber or Theme.frame)
+        love.graphics.rectangle("line", self.dropBtn.x, self.dropBtn.y, self.dropBtn.w, self.dropBtn.h, Theme.R, Theme.R)
+        love.graphics.setFont(lineFont)
+        Theme.set(Theme.ink)
+        love.graphics.printf("Buy to stash", self.stashBtn.x, self.stashBtn.y + 24, self.stashBtn.w, "center")
+        love.graphics.setLineWidth(3)
+        local cx, cy = self.dropBtn.x + 36, self.dropBtn.y + 36
+        love.graphics.line(cx - 11, cy - 11, cx + 11, cy + 11)
+        love.graphics.line(cx + 11, cy - 11, cx - 11, cy + 11)
+        love.graphics.setLineWidth(1)
+    end
+end
+
+-- THE HELD WARE stands out of the rack: a gold ring a little proud of its tile, so it reads as picked up.
+function Shop:drawHeld()
+    if not self.held then return end
+    for _, g in ipairs(self.sections or {}) do
+        for i, row in ipairs(g.rows or {}) do
+            if row == self.held and g.pool and g.pool.cellRect then
+                local x, y, w, h = g.pool:cellRect(i)
+                if x then
+                    Theme.set(Theme.accentAmber)
+                    love.graphics.setLineWidth(3)
+                    love.graphics.rectangle("line", x - 3, y - 5, w + 6, h + 6, 6, 6)
+                    love.graphics.setLineWidth(1)
+                end
+                return
+            end
+        end
+    end
+end
+
+-- BACK, in the top-left corner where every screen with a way back keeps it.
+function Shop:drawBack()
+    local hot = InputMode.isMouse() and pointIn(BACK, self.mx or -1, self.my or -1)
+    Theme.set(hot and Theme.panel or Theme.panel2)
+    love.graphics.rectangle("fill", BACK.x, BACK.y, BACK.w, BACK.h)
+    Theme.set(Theme.hairline)
+    love.graphics.line(BACK.x + BACK.w + 0.5, BACK.y, BACK.x + BACK.w + 0.5, BACK.y + BACK.h)
+    Theme.set(Theme.ink)
+    love.graphics.setLineWidth(3)
+    local cx, cy = BACK.x + BACK.w / 2, BACK.y + BACK.h / 2
+    love.graphics.line(cx + 6, cy - 12, cx - 6, cy, cx + 6, cy + 12)
+    love.graphics.setLineWidth(1)
+end
+
+-- ---------------------------------------------------------------------------
+-- Handing a ware to a body (the tray)
+-- ---------------------------------------------------------------------------
+
+-- Pick a ware up off the shelf, or put it back if it is the one already held. A locked ware says why
+-- and is not picked up.
+function Shop:hold(row)
+    if not (row and row.entry) then return end
+    if row.entry.locked then self:setMsg(self:lockReason(row.entry), false) return end
+    if self.held and self.held.entry == row.entry then self.held = nil return end
+    self.held = row
+    self.message = nil
+end
+
+-- Why `char` cannot take the held ware, or nil when it can.
+function Shop:refuseFor(char, entry)
+    entry = entry or (self.held and self.held.entry)
+    if not entry then return nil end
+    local item = Item.defs[entry.id]
+    if item and not Character.canEquip(char, item) then return "Can't wear" end
+    local stacks = item and Item.isStackable(item)
+    local merges = false
+    if stacks then
+        for _, held in ipairs(Character.eachItem(char)) do
+            if held.id == entry.id and Item.isStackable(held) and (held.quantity or 1) < Item.maxStack(held) then
+                merges = true
+            end
+        end
+    end
+    if not merges and not Character.firstEmptySlot(char) then return "Full" end
+    if (self.player.gold or 0) < (entry.price or 0) then return "Short of gold" end
+    return nil
+end
+
+-- What a chip reads while a ware is held: why that body cannot take it, or that it can.
+function Shop:chipTag(char)
+    if not self.held then return nil end
+    local why = self:refuseFor(char)
+    if why then return why, Theme.muted end
+    local entry = self.held.entry
+    local item = Item.defs[entry.id]
+    if item and Item.isStackable(item) then
+        local n = 0
+        for _, held in ipairs(Character.eachItem(char)) do
+            if held.id == entry.id then n = n + (held.quantity or 1) end
+        end
+        return "Carries " .. n .. " → " .. (n + 1), BOON_BLUE
+    end
+    return "Can wear it", BOON_BLUE
+end
+
+-- Buy the held ware (or `entry`) straight into `char`'s next open square. The hand-over IS the
+-- confirmation: the ware was picked up on purpose and put down on a body on purpose.
+function Shop:handTo(char, entry)
+    entry = entry or (self.held and self.held.entry)
+    if not (entry and char) then return end
+    local why = self:refuseFor(char, entry)
+    if why then
+        local item = Item.defs[entry.id]
+        local _, sentence = Character.canEquip(char, item or {})
+        self:setMsg(why == "Can't wear" and (sentence or "They cannot wear it.")
+            or (why == "Full" and ((char.name or "They") .. " has no open square.")) or "Not enough gold.", false)
+        return
+    end
+    if not Player.spendGold(self.player, entry.price) then self:setMsg("Not enough gold.", false) return end
+    local item = Item.instantiate(entry.id, nil, entry.level)
+    if not Character.addItem(char, item) then
+        self.player.gold = (self.player.gold or 0) + entry.price
+        self:setMsg((char.name or "They") .. " has no open square.", false)
+        return
+    end
+    Sound.play("shop.buy")
+    if entry.rack == Market.TODAY then
+        Market.recordSold(self.player, Player.tripsHome(self.player), entry.id)
+    end
+    Player.save()
+    self.held = nil
+    self:setMsg((item.name or "It") .. " bought for " .. (char.name or "them") .. ". It is in their next open square.", true)
+    self:refresh()
+end
+
+-- A BODY'S SHEET OVER THE COUNTER: the Armory's panel on that body, and closing it comes back here.
+function Shop:openSheet(char)
+    local Party = require("ui.panels.party")
+    local sheet = Party.new({
+        player = self.player,
+        title = char and char.name or "The Company",
+        onClose = function() self.sheet = nil end,
+    })
+    if char and sheet.chars and sheet.focusChar then
+        for i, c in ipairs(sheet.chars) do
+            if c == char or c.id == char.id then sheet:focusChar(i) break end
+        end
+    end
+    self.sheet = sheet
 end
 
 -- ---------------------------------------------------------------------------
@@ -2120,7 +2335,8 @@ function Shop:mousemoved(x, y)
     if self.itemDebug then self.itemDebug:mousemoved(x, y) return end
     if self.confirm then self.confirm:mousemoved(x, y) return end
     if self.quantityPopup then self.quantityPopup:mousemoved(x, y) return end
-    self.closeButton:mousemoved(x, y)
+    if self.sheet then return self.sheet:mousemoved(x, y) end
+    self.tray:mousemoved(x, y)
     -- An open dropdown takes the pointer whole: it covers the rack, and a hover that lit a tile under
     -- it would move the rack's cursor to somewhere the player cannot see.
     if self:hasPools() and self.controls:mousemoved(x, y) then return end
@@ -2142,8 +2358,10 @@ function Shop:cursorKind(x, y)
     if self.itemDebug then return self.itemDebug:cursorKind(x, y) end
     if self.confirm then return self.confirm:cursorKind(x, y) end
     if self.quantityPopup then return self.quantityPopup:cursorKind(x, y) end
-    if self.closeButton:contains(x, y) then return "hand" end
-    for _, m in ipairs(self.modes) do
+    if self.sheet then return self.sheet.cursorKind and self.sheet:cursorKind(x, y) or "arrow" end
+    if (not self.embedded and pointIn(BACK, x, y)) or self.tray:isHot(x, y) then return "hand" end
+    if pointIn(self.stashBtn, x, y) or pointIn(self.dropBtn, x, y) then return "hand" end
+    for _, m in ipairs(self.embedded and {} or self.modes) do
         if pointIn(self.segRects[m], x, y) then return "hand" end
     end
     if self:hasPools() and self.controls:pointerOver(x, y) then return "hand" end
@@ -2157,6 +2375,7 @@ function Shop:cursorKind(x, y)
 end
 
 function Shop:wheelmoved(dx, dy)
+    if self.sheet then return self.sheet.wheelmoved and self.sheet:wheelmoved(dx, dy) end
     if self.itemDebug then self.itemDebug:wheelmoved(dx, dy) return end
     if self.confirm then return end -- the list must not scroll out from under the question
     if self.quantityPopup then self.quantityPopup:wheelmoved(dy) return end
@@ -2178,14 +2397,31 @@ function Shop:wheelmoved(dx, dy)
     if self:hasRows() then self.menu:wheelmoved(dx, dy) end
 end
 
+-- The sheet over the counter drags and types (a rename); the counter itself does neither.
+function Shop:mousereleased(x, y, button)
+    if self.sheet and self.sheet.mousereleased then return self.sheet:mousereleased(x, y, button) end
+end
+function Shop:textinput(t)
+    if self.sheet and self.sheet.textinput then return self.sheet:textinput(t) end
+end
+
 function Shop:mousepressed(x, y, button)
+    if self.sheet then return self.sheet:mousepressed(x, y, button) end
     if self.itemDebug then self.itemDebug:mousepressed(x, y, button) return end
     if self.confirm then self.confirm:mousepressed(x, y, button) return end
     if self.quantityPopup then self.quantityPopup:mousepressed(x, y, button) return end
     if button == 2 then self:openItemDebug(x, y) return end
     if button ~= 1 then return end
-    if self.closeButton:mousepressed(x, y, button) then self:close() return end
-    for _, m in ipairs(self.modes) do
+    if not self.embedded and pointIn(BACK, x, y) then self:close() return end
+    if self.tray:mousepressed(x, y, button) then return end
+    if self.held and pointIn(self.stashBtn, x, y) then
+        local entry = self.held.entry
+        self.held = nil
+        self:commitBuy(entry)
+        return
+    end
+    if self.held and pointIn(self.dropBtn, x, y) then self.held = nil return end
+    for _, m in ipairs(self.embedded and {} or self.modes) do
         if pointIn(self.segRects[m], x, y) then self:setMode(m) return end
     end
     -- BEFORE THE RACKS, always: the dropdowns are drawn over the tiles, so a press that fell through
@@ -2200,7 +2436,9 @@ function Shop:mousepressed(x, y, button)
                 if cell then
                     self.zone = "grid" -- the mouse moved the cursor into the rack by landing in it
                     self:setFocus(i)
-                    self:activateRow(g.rows[cell])
+                    -- ON THE BUY TAB THE MOUSE PICKS THE WARE UP (the tray hands it over); the keys and
+                    -- the pad still ask, through Shop:buy's confirmation, which names the bodies too.
+                    if self.mode == "buy" then self:hold(g.rows[cell]) else self:activateRow(g.rows[cell]) end
                 end
                 return
             end
@@ -2210,21 +2448,21 @@ function Shop:mousepressed(x, y, button)
         -- The band column. A click on a band walks into its rack, which is what the row's action does;
         -- the selection is already there from the hover, so nothing needs syncing after it.
         if self.menu:mouseOverItem(x, y) then self.menu:mousepressed(x, y, button) return end
-    elseif self:usesGrid() then
-        if not pointIn({ x = self.boxX, y = self.boxY, w = BOX_W, h = BOX_H }, x, y) then self:close() end
-        return
     end
-    if not pointIn({ x = self.boxX, y = self.boxY, w = BOX_W, h = BOX_H }, x, y) then self:close() end
 end
 
 function Shop:keypressed(key)
+    if self.sheet then return self.sheet:keypressed(key) end
     if self.itemDebug then self.itemDebug:keypressed(key) return end
     if self.confirm then self.confirm:keypressed(key) return end
     if self.quantityPopup then self.quantityPopup:keypressed(key) return end
     -- An open dropdown owns the keyboard, Esc and Tab included: while a panel is up those two shut it
     -- rather than closing the shop or changing tab under it (PoolControls answers true for both).
     if self:hasPools() and self.controls:keypressed(key) then return end
-    if key == "escape" then self:close() return end
+    if key == "escape" then
+        if self.held then self.held = nil return end -- a held ware is put back before the counter is left
+        self:close() return
+    end
     if key == "tab" then self:cycleMode(1) return end
     -- The two view controls, each on a key the footer names. Not Tab: that is the tab strip's, and a
     -- second meaning for it would be the one key on this panel that does two things.
@@ -2247,6 +2485,7 @@ function Shop:keypressed(key)
 end
 
 function Shop:gamepadpressed(joystick, button)
+    if self.sheet then return self.sheet:gamepadpressed(joystick, button) end
     if self.itemDebug then self.itemDebug:gamepadpressed(joystick, button) return end
     if self.confirm then self.confirm:gamepadpressed(joystick, button) return end
     if self.quantityPopup then self.quantityPopup:gamepadpressed(joystick, button) return end
@@ -2255,7 +2494,8 @@ function Shop:gamepadpressed(joystick, button)
     -- the way out. Named in the footer beside their keyboard halves (Shop:drawFooter).
     if self:hasPools() and button == "y" then self.controls:toggle("filters") return end
     if self:hasPools() and button == "x" then self.controls:toggle("sort") return end
-    if button == "b" then self:close()
+    if button == "b" and self.held then self.held = nil
+    elseif button == "b" then self:close()
     elseif button == "leftshoulder" then self:cycleMode(-1)
     elseif button == "rightshoulder" then self:cycleMode(1)
     elseif self:usesGrid() then self:gridNav(button, joystick or true)

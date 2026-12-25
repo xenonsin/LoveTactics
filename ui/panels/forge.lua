@@ -353,6 +353,10 @@ end
 function ForgePanel:cycleMode(delta)
     local idx = 1
     for i, m in ipairs(self.modes) do if m == self.mode then idx = i end end
+    -- Inside a house sheet a step off either end of the benches walks to the house's next tab
+    -- (ui/panels/house.lua), so the shoulders reach every room from inside this one.
+    local nextIdx = idx + delta
+    if self.onCycleTab and (nextIdx < 1 or nextIdx > #self.modes) then return self.onCycleTab(delta) end
     self:setMode(self.modes[(idx - 1 + delta) % #self.modes + 1])
 end
 

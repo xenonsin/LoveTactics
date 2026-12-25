@@ -240,4 +240,98 @@ function Counter.open(player, building, openPanel, onLeave, opts)
     greet()
 end
 
+-- ---------------------------------------------------------------------------
+-- The house sheet (2026-12-24)
+-- ---------------------------------------------------------------------------
+
+-- THE DESK BECAME A ROW OF TABS. The author's canvas (SheetHouse) drew a house as one screen: its name
+-- and a tab per room across the top, the room under them, the company along the foot -- so walking
+-- from the shelf to the forge is a press on a tab rather than Exit, the desk, a line, and a panel. The
+-- desk scene's choices were already exactly that list (each line gated on its own offer), so the tabs
+-- are read off the same call the desk's `offer` predicate is, and cannot disagree with the card.
+--
+-- Counter.open stays, and stays the scene-driven desk: tests pin its sequencing and a host without a
+-- sheet can still use it. Counter.visit is the same visit with the desk swapped for a sheet, and it
+-- keeps every rule above that is about the HOUSE rather than the desk:
+--
+--   * the one-time greeting and any new discipline still play on the way in (VendorVisit);
+--   * a house's own `intro` still plays instead of the greeting, once, and hands over its companion;
+--   * an `introAfter` scene still waits for its room -- it plays when the player leaves that room's
+--     tab, which is the sheet's version of the room shutting;
+--   * the first morning's hold still narrows the rooms to the mending and refuses the way out.
+--
+-- What the desk's own flavour line said on the way in is not played: the sheet opens on the room.
+
+-- The rooms behind this door as the sheet's tabs, in authored order: `{ answer, panel, vendor, news }`.
+-- The held morning offers the mending and nothing else, exactly as Counter.context narrows the desk.
+function Counter.rooms(player, building)
+    local held = Counter.held(player, building)
+    local news = Offer.newsSet(player, building)
+    local out = {}
+    for _, offer in ipairs(Offer.list(player, building)) do
+        if offer.open and offer.panel and offer.answer and (not held or offer.answer == "mend") then
+            out[#out + 1] = {
+                answer = offer.answer,
+                panel = offer.panel,
+                vendor = offer.vendor,
+                news = news[offer.answer] == true,
+            }
+        end
+    end
+    return out
+end
+
+-- Visit `building` through a sheet.
+--
+--   openSheet(visit)   the host puts the sheet on screen. `visit` answers:
+--       visit.rooms()             the tabs, re-read on every call (a room can open mid-visit)
+--       visit.held()              true while the way out is refused
+--       visit.leftRoom(answer, done)  call when the player leaves a room's tab or the sheet; plays
+--                                 an `introAfter` scene if one is due and calls done(played)
+--       visit.leave()             the player walked out: saves and fires onLeave
+--   onLeave()          optional, fired once when the player walks out.
+function Counter.visit(player, building, openSheet, onLeave)
+    assert(building and building.offers, "no rooms behind " .. tostring(building and building.id))
+    local introFlag = "intro_" .. tostring(building.id)
+    player.flags = player.flags or {}
+
+    local function introPending()
+        return building.intro ~= nil
+            and not player.flags[introFlag]
+            and Conversation.defs[building.intro] ~= nil
+    end
+
+    local function playIntro(done)
+        player.flags[introFlag] = true
+        if building.grants then Player.recruit(player, building.grants) end
+        Player.save()
+        Conversation.play(building.intro, done)
+    end
+
+    local left = false
+    local visit = {
+        building = building,
+        rooms = function() return Counter.rooms(player, building) end,
+        held = function() return Counter.held(player, building) end,
+    }
+    function visit.leftRoom(answer, done)
+        if building.introAfter == answer and introPending() then
+            return playIntro(function() if done then done(true) end end)
+        end
+        if done then done(false) end
+    end
+    function visit.leave()
+        if left then return end
+        left = true
+        Player.save()
+        if onLeave then onLeave() end
+    end
+
+    if introPending() then
+        if building.introAfter then return openSheet(visit) end
+        return playIntro(function() openSheet(visit) end)
+    end
+    VendorVisit.play(player, building.vendor, function() openSheet(visit) end)
+end
+
 return Counter

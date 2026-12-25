@@ -962,6 +962,7 @@ local function finishBattle(result)
         technique = result == "win" and battle.combat and battle.combat.techniqueByActor or nil,
         encounter = battle.encounter,
         actions = actions,
+        questNote = result == "win" and battle.questNote or nil,
         -- What the overworld run was carrying used to be named here on a defeat, and is not: a loss takes
         -- nothing material from anybody now (states/game.lua's wipe branch), so the panel would have been
         -- pricing a loss the player is not being charged.
@@ -5375,6 +5376,11 @@ local function commitDeploy(opts, deployed, front, placed)
     -- Ring the bell: passives, reservations, the stamina refill and every battle-opener trait, once,
     -- with the company standing where it is going to stand. See Combat.openBattle.
     Combat.openBattle(battle.combat)
+    -- THE RUN'S TERMS AT THE BELL, once: the burdens and boons the carried quests put on every fight.
+    if battle.questLines and #battle.questLines > 0 then
+        require("ui.notification").push(table.concat(battle.questLines, "\n"), { label = "This run",
+            color = { 0.831, 0.729, 0.447 } })
+    end
     -- DEBUG: a mode that asked for Breach health (models/breach.lua) has every body fitted at the bell.
     -- `opts.breach` may be a function, asked now, so a toggle in the deploy beat takes this fight.
     local breach = opts.breach
@@ -5682,6 +5688,10 @@ function battle.enter(self, opts)
     -- is a button that lies about where it goes. The launcher names it (states/game.lua); the default
     -- keeps every existing caller reading exactly as it did.
     battle.lossLabel = opts.lossLabel
+    -- A rift quest's terms (models/rift_quest.lua): the run's burdens and boons, said once at the bell,
+    -- and what this win does for a carried quest, said on the victory panel (states/delve.lua).
+    battle.questLines = opts.questLines
+    battle.questNote = opts.questNote
     -- ...and what the SAME exit is called when the company is still standing. One callback, two prices:
     -- a rout falls back onto the floor keeping everything it was carrying, a wipe wakes at the Gate
     -- having dropped its pack. finishBattle picks between them off `battle.routed`.

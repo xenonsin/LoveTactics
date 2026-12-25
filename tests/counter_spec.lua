@@ -596,4 +596,76 @@ return {
             end
         end,
     },
+    {
+        -- THE HOUSE SHEET'S TABS ARE THE DESK'S LINES (ui/panels/house.lua over Counter.rooms): every
+        -- open room, in authored order, and nothing shut. Read off Offer.list, the call the card asks.
+        name = "a house sheet's tabs are exactly its open rooms, in authored order",
+        fn = function()
+            local player = Player.new()
+            player.tripsCounted = 12
+            for id, def in pairs(Building.defs) do
+                if def.counter and def.offers then
+                    local want = {}
+                    for _, offer in ipairs(Offer.list(player, def)) do
+                        if offer.open and offer.panel then want[#want + 1] = offer.answer end
+                    end
+                    local got = {}
+                    for _, room in ipairs(Counter.rooms(player, def)) do got[#got + 1] = room.answer end
+                    assert(table.concat(got, ",") == table.concat(want, ","),
+                        id .. ": tabs " .. table.concat(got, ",") .. " but open rooms " .. table.concat(want, ","))
+                end
+            end
+        end,
+    },
+    {
+        -- THE FIRST MORNING THROUGH THE SHEET: one tab (the mending), no way out until the bone is set,
+        -- and the house's scene plays as the player leaves that tab -- the sheet's version of the room
+        -- shutting -- handing over the companion exactly as the desk did.
+        name = "the sheet holds the first morning at the mending, and plays the house's scene on leaving it",
+        fn = function()
+            local Conversation = require("models.conversation")
+            local cathedralId, def = houseHolding("mend")
+            local player = Player.new()
+            Injury.inflict(player, { { id = "character_rowan" } })
+            player.hubIntro = "ward"
+            local cathedral = cardFor(player, cathedralId)
+
+            local played, sheet, left = {}, nil, false
+            local real = Conversation.play
+            Conversation.play = function(id, onDone) played[#played + 1] = id; onDone() end
+            local ok, err = pcall(Counter.visit, player, cathedral,
+                function(visit) sheet = visit end, function() left = true end)
+            Conversation.play = real
+            assert(ok, tostring(err))
+            assert(sheet, "the sheet never opened")
+            assert(#played == 0, "a scene played at the door of a house whose scene waits for its room: "
+                .. tostring(played[1]))
+
+            local rooms = sheet.rooms()
+            assert(#rooms == 1 and rooms[1].answer == "mend", "the held morning offers the mending alone")
+            assert(sheet.held(), "the held morning lets the company walk out")
+
+            -- The bone is set (the stage moves), and the player leaves the tab.
+            player.hubIntro = nil
+            local playedNow
+            Conversation.play = function(id, onDone) played[#played + 1] = id; onDone() end
+            ok, err = pcall(sheet.leftRoom, "mend", function(p) playedNow = p end)
+            Conversation.play = real
+            assert(ok, tostring(err))
+            assert(playedNow and played[1] == def.intro, "leaving the mending did not play the house's scene")
+            local joined = false
+            for _, char in ipairs(player.roster) do if char.id == def.grants then joined = true end end
+            assert(joined, def.grants .. " did not join out of the scene")
+            assert(not sheet.held(), "the sheet still holds after the bone is set")
+
+            -- Leaving again says nothing: the scene is spent once.
+            local again
+            Conversation.play = function(id, onDone) played[#played + 1] = id; onDone() end
+            sheet.leftRoom("mend", function(p) again = p end)
+            Conversation.play = real
+            assert(again == false and #played == 1, "the house's scene played twice")
+            sheet.leave()
+            assert(left, "walking out did not reach the host")
+        end,
+    },
 }

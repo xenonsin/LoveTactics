@@ -8,6 +8,19 @@
 -- A PANEL (a chest, a merchant, a relic offer, the camp) is owned here as `dv.panel` and takes every
 -- input while open, the way states/quest_map.lua hosts its own.
 --
+-- ACT 0 PLAYS HERE TOO (states/prologue.lua's runDoors, docs/rift.md "Act 0"). `dv.act0` holds its
+-- authored floor (Delve.authored) and the prologue's hooks; with it set the screen opens no rift run,
+-- deals no relics, retries a lost fight, heals in full at the Camp, keeps a Party button up between
+-- rooms (the author: "make sure you can still edit your party members inventory in between
+-- encounters"), and shows the stair with Descend shut.
+--
+-- THE SCREEN'S FRAME (the author's mock, 2026-12-24): a top bar (the system menu top-left, the floor, the
+-- track, gold and the RELICS -- no bag count: "remove the bag, move loadout to the bottom and relics to the
+-- top"), the run's terms under it (the carried quests' burdens and boons, models/rift_quest.lua), the
+-- doors, and along the foot the company with a LOADOUT button. Loadout opens the grids against the bag at
+-- any point between rooms ("change loadout any point between rooms"), which is why the camp has no
+-- Re-equip of its own any more.
+--
 -- Three inputs (the project standard). Mouse: click a door or a button. Keyboard / pad: left and right
 -- walk the targets, confirm takes the focused one.
 
@@ -22,13 +35,25 @@ local Delve = require("models.delve")
 local QuestRun = require("models.quest_run")
 local Relic = require("models.relic")
 local Stop = require("models.stop")
+local RiftQuest = require("models.rift_quest")
+local VendorIcons = require("ui.vendor_icons")
 
 local dv = {}
 
 local W, H = Scale.WIDTH, Scale.HEIGHT
-local DOOR_W, DOOR_H, DOOR_GAP = 250, 300, 36
-local DOOR_Y = 200
-local BUTTON_W, BUTTON_H = 320, 52
+local DOOR_W, DOOR_H, DOOR_GAP = 280, 360, 28
+local DOOR_Y = 172
+local BUTTON_W, BUTTON_H = 340, 56
+-- The frame: the top bar, the terms line under it, and the tray along the foot.
+local MENU_BUTTON = { x = 24, y = 12, w = 72, h = 72 }
+local TERMS_Y = 94
+local Tray = require("ui.tray") -- the company along the foot, shared with the city and the counters
+local TRAY_Y, TRAY_H = H - Tray.H, Tray.H
+local RELICS_W = 160
+-- The run's terms read by colour, as on the Gate's board: a burden warm, a boon cool, the errand gold.
+local BURDEN = { 0.878, 0.447, 0.310 }
+local BOON = { 0.435, 0.596, 0.835 }
+local ERRAND_FILL = { 0.122, 0.114, 0.090 }
 
 local ACCENT = {
     fight = { 0.78, 0.40, 0.32 }, elite = { 0.86, 0.30, 0.24 }, boss = { 0.92, 0.55, 0.22 },
@@ -37,22 +62,36 @@ local ACCENT = {
 }
 
 dv.player, dv.panel = nil, nil
-dv.focus = 1
+dv.focus = nil
 dv.message, dv.messageTimer = nil, 0
 
 local fonts
 local function loadFonts()
     if fonts then return end
-    fonts = { title = Theme.display(30), door = Theme.display(30), body = Theme.body(17),
-        small = Theme.body(15), button = Theme.display(20) }
+    fonts = { title = Theme.display(30), door = Theme.display(30), body = Theme.body(20),
+        small = Theme.body(18), button = Theme.display(24) }
 end
 
 local function say(text) dv.message, dv.messageTimer = text, 4 end
 local function inside(r, x, y) return r and x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h end
 
-local function run() return (Delve.current(dv.player)) end
+local function run()
+    if dv.act0 then return dv.act0.run end
+    return (Delve.current(dv.player))
+end
 
 local function save() Player.save() end
+
+-- The relics button sits at the top bar's right edge, left of nothing; the gold reads beside it.
+local function relicsRect() return { x = W - 24 - RELICS_W, y = 22, w = RELICS_W, h = 52 } end
+
+-- Loadout is up whenever the company stands between rooms: always in the rift, and in Act 0 from the
+-- first chest on (nothing to change before it).
+local function loadoutOpen(r)
+    if not r then return false end
+    if dv.act0 then return (r.step or 0) >= 1 end
+    return true
+end
 
 local function toCity()
     save()
@@ -86,20 +125,38 @@ local function targets()
     local r = run()
     local list = {}
     if not r then return list end
+    -- The frame's own buttons come first, so the cursor starts on the doors only after a move: the system
+    -- menu (the rift's; Act 0 returns through the prologue, not the title) and the relics.
+    if not dv.act0 then
+        list[#list + 1] = { kind = "menu", rect = MENU_BUTTON }
+        list[#list + 1] = { kind = "relics", rect = relicsRect() }
+    end
+    if dv.tray then dv.tray.right = loadoutOpen(r) and "Loadout" or nil end
+    if loadoutOpen(r) and dv.tray and dv.tray:rightRect() then
+        list[#list + 1] = { kind = "loadout", label = "Loadout", rect = dv.tray:rightRect() }
+    end
     if r.atStair then
         local crown = Delve.isCrown(r.floor)
         local x = W / 2 - BUTTON_W / 2
+        if dv.act0 then
+            -- Act 0's stair: the way down is there and shut; up is the only way.
+            list[#list + 1] = { kind = "descend", shut = true, rect = { x = x, y = 452, w = BUTTON_W, h = BUTTON_H },
+                label = "Descend" }
+            list[#list + 1] = { kind = "climb", rect = { x = x, y = 516, w = BUTTON_W, h = BUTTON_H },
+                label = "Climb out" }
+            return list
+        end
         if not crown then
-            list[#list + 1] = { kind = "descend", rect = { x = x, y = 470, w = BUTTON_W, h = BUTTON_H },
+            list[#list + 1] = { kind = "descend", rect = { x = x, y = 452, w = BUTTON_W, h = BUTTON_H },
                 label = "Descend to floor " .. (r.floor + 1) }
         end
-        list[#list + 1] = { kind = "climb", rect = { x = x, y = crown and 470 or 536, w = BUTTON_W, h = BUTTON_H },
+        list[#list + 1] = { kind = "climb", rect = { x = x, y = crown and 452 or 516, w = BUTTON_W, h = BUTTON_H },
             label = crown and "Climb out, the Crown broken" or "Climb out" }
         return list
     end
     local doors = Delve.doors(r)
     local total = #doors * DOOR_W + (#doors - 1) * DOOR_GAP
-    local x0 = W / 2 - total / 2 + 60
+    local x0 = W / 2 - total / 2
     for i, node in ipairs(doors) do
         list[#list + 1] = { kind = "door", index = i, node = node,
             rect = { x = x0 + (i - 1) * (DOOR_W + DOOR_GAP), y = DOOR_Y, w = DOOR_W, h = DOOR_H } }
@@ -109,7 +166,7 @@ local function targets()
         local label = ({ treasure = "Back to the chest", merchant = "Back to the merchant",
             rest = "Back to the camp" })[roomKind]
         list[#list + 1] = { kind = "room", node = room, roomKind = roomKind, label = label,
-            rect = { x = W / 2 - BUTTON_W / 2 + 60, y = DOOR_Y + DOOR_H + 40, w = BUTTON_W, h = 46 } }
+            rect = { x = W / 2 - BUTTON_W / 2, y = DOOR_Y + DOOR_H + 8, w = BUTTON_W, h = 48 } }
     end
     return list
 end
@@ -125,7 +182,10 @@ end
 -- Relics
 -- ---------------------------------------------------------------------------
 
-local function relicState() return Relic.stateOf(dv.player.descentRun) end
+local function relicState()
+    if dv.act0 then return nil end
+    return Relic.stateOf(dv.player.descentRun)
+end
 
 -- The waiting offer (an elite's one, or the guardian's three), opened as a panel. `after` runs once it is
 -- answered.
@@ -182,8 +242,35 @@ end
 
 local openChest, openMerchant
 
+-- AN ACT 0 FIGHT: the spoils into the bag, the fallen injured (the Champion's felling of Rowan is what
+-- puts the Ward on the map), and back to the doors; the Champion raises the shut stair. A loss is the
+-- prologue's to handle (`hooks.battle` swaps the defeat panel for Try Again).
+local function act0Fight(node)
+    local r, player, hooks = run(), dv.player, dv.act0.hooks or {}
+    local guardian = node.kind == "boss"
+    local opts = Delve.battleOpts(r, node, player, {
+        onWin = function(spoils)
+            QuestRun.grant(player, Delve.view(r), spoils)
+            require("models.injury").inflict(player, require("states.battle").fallen or {})
+            r.room = nil
+            if guardian then
+                r.atStair, r.doors = true, nil
+                if hooks.onBossWin then hooks.onBossWin() end
+                dv.pendingScene = hooks.stairScene
+            else
+                Delve.clearRoom(r)
+            end
+            return back()
+        end,
+    })
+    if not opts then say("Nothing stands here.") return end
+    if hooks.battle then hooks.battle(opts, node) end
+    State.switch(require("states.battle"), opts)
+end
+
 -- A FIGHT in the room. `as` overrides the node's kind for the battle (a sprung mimic fights as an elite).
 local function fight(node, as)
+    if dv.act0 then return act0Fight(node) end
     local r, player = run(), dv.player
     local battleNode = node
     if as then battleNode = { id = node.id, kind = as, enc = node.enc } end
@@ -241,7 +328,35 @@ local function fight(node, as)
     if guardian then
         opts.opening = BossLines.opening(player, r, opts.party)
     end
+    opts.questNote = dv.questNote(r, node, battleNode.kind)
     State.switch(require("states.battle"), opts)
+end
+
+-- WHAT THIS WIN DOES FOR A CARRIED QUEST, said on the victory panel (the author's Reveal mock: "Quest met
+-- -- the Bastion, if you climb out"). Read BEFORE the fight, against what a win will record
+-- (RiftQuest.noteWin, RiftQuest.noteGuardian), because the panel is up before onWin runs. Nil when the
+-- fight moves no quest.
+function dv.questNote(r, node, kind)
+    local met, progress = {}, nil
+    for _, q in ipairs(RiftQuest.active(r)) do
+        local g, p = q.posting.goal, q.posting
+        if not q.met then
+            if g.kind == "fight" and node.riftQuest == p.id then
+                met[#met + 1] = p.houseName
+            elseif g.kind == "guardian" and node.kind == "boss" and g.floor == r.floor then
+                met[#met + 1] = p.houseName
+            elseif g.kind == "elites" and kind == "elite" and (r.floor or 1) >= (g.floor or 1) then
+                local need = g.count or RiftQuest.ELITE_GOAL
+                local have = (q.elites or 0) + 1
+                if have >= need then met[#met + 1] = p.houseName
+                else progress = ("Quest: %s, %d of %d elites won"):format(p.houseName, have, need) end
+            end
+        end
+    end
+    if #met > 0 then
+        return "Quest met: " .. table.concat(met, ", ") .. ", if you climb out"
+    end
+    return progress
 end
 
 openChest = function(node)
@@ -375,11 +490,12 @@ local function openShrine(node)
     node.relic = node.relic or Relic.slate({ depth = ctx.depth, tier = "rare", sin = ctx.sin }, 1)[1]
     local id = node.relic
     if not id then say("The stone is dry.") return end
-    local toll = Relic.stoneToll(player.roster or {})
+    local share = Delve.stoneShare(r)
+    local toll = Relic.stoneToll(player.roster or {}, share)
     dv.panel = RelicReveal.new({
         title = "The Weeping Stone",
         relic = { id = id, info = Relic.info(id), held = Relic.count(state, id) },
-        priceLabel = "Offering: " .. math.floor(Relic.STONE_SHARE * 100)
+        priceLabel = "Offering: " .. math.floor(share * 100 + 0.5)
             .. "% of every maximum health, until you leave the rift",
         canPay = #toll > 0,
         onTake = function()
@@ -394,33 +510,25 @@ local function openShrine(node)
     })
 end
 
--- THE CAMP: the half heal, and the one place mid-floor to change the build (Re-equip, Potions). The
--- fallen stand back up on arrival.
+-- THE CAMP: the half heal and the draughts. The fallen stand back up on arrival. It carried a Re-equip
+-- row too, and the author struck it ("remove this encounter, there should be a button in the delving menu
+-- to change loadout"): the tray's Loadout does that between any two rooms (openParty).
 local function openCamp(node)
     local r, player = run(), dv.player
     Delve.standUp(r)
-    local forecast, anyMissing = Player.campForecast(player)
+    local share = node.full and 1 or nil -- Act 0's camp is the old rest stop's full refill
+    local forecast, anyMissing = Player.campForecast(player, share)
     local function reopen() dv.panel = nil; openCamp(node) end
     dv.panel = require("ui.panels.rest_choice").new({
         title = "Make Camp",
         forecast = (anyMissing and not node.healed) and forecast or nil,
         onHeal = (anyMissing and not node.healed) and function()
-            Player.camp(player)
+            Player.camp(player, share)
             node.healed = true
             say("The company rests and binds its wounds.")
             dv.panel = nil
             save()
         end or nil,
-        onEquip = function()
-            dv.panel = require("ui.panels.party").new({
-                player = player,
-                party = Descent.party(player.descentRun, player),
-                pool = "pack",
-                tactics = Descent.tacticsUnlocked(player),
-                classes = Descent.classesUnlocked(player),
-                onClose = reopen,
-            })
-        end,
         onPotions = function()
             dv.panel = require("ui.panels.consumables").new({
                 player = player,
@@ -430,6 +538,64 @@ local function openCamp(node)
             })
         end,
         onClose = function() dv.panel = nil; save() end,
+    })
+end
+
+-- LOADOUT: the company's grids against the bag, between any two rooms (the tray's button).
+local function openParty()
+    local player = dv.player
+    dv.panel = require("ui.panels.party").new({
+        player = player,
+        title = "Loadout",
+        party = Descent.party(player.descentRun, player),
+        pool = "pack",
+        tactics = Descent.tacticsUnlocked(player),
+        classes = Descent.classesUnlocked(player),
+        onClose = function() dv.panel = nil; save() end,
+    })
+end
+
+local function openSystemMenu()
+    Player.active = dv.player -- Settings comes back through dv.enter with no args
+    dv.panel = require("ui.panels.system_menu").new({
+        player = dv.player,
+        returnTo = dv,
+        onClose = function() dv.panel = nil end,
+    })
+end
+
+-- THE STAIR'S REPORT: what climbing out banked. One row per quest that counted, naming the house and
+-- what its shelf opened (Delve.climbOut's report, kept on `player.pendingQuestReport` until shown). With
+-- nothing to report the company goes straight home.
+local function climbOut(r)
+    local report = Delve.climbOut(dv.player, r, Delve.isCrown(r.floor))
+    dv.player.pendingQuestReport = nil
+    if not (report and #report > 0) then return toCity() end
+    local options = {}
+    for _, row in ipairs(report) do
+        local p = row.posting
+        local opened = row.opened and row.opened.items or {}
+        local desc = p.title
+        if #opened > 0 then
+            local names = {}
+            for i, e in ipairs(opened) do
+                if i > 3 then names[#names + 1] = ("and %d more"):format(#opened - 3) break end
+                names[#names + 1] = e.name or e.id
+            end
+            desc = desc .. ". New on the shelf: " .. table.concat(names, ", ")
+        end
+        options[#options + 1] = {
+            label = ("%s: shelf %d"):format(p.houseName, RiftQuest.completed(dv.player, row.house)),
+            desc = desc, cb = toCity,
+        }
+    end
+    options[#options + 1] = { label = "Back to the city", cb = toCity }
+    dv.panel = require("ui.panels.choice").new({
+        title = #report == 1 and "Quest complete" or (#report .. " quests complete"),
+        prompt = "Each one raised its house's shelf by a rung.",
+        options = options,
+        optionHeight = 96,
+        onClose = toCity,
     })
 end
 
@@ -454,7 +620,9 @@ local function takeDoor(i)
     local r = run()
     local node = Delve.enter(r, i)
     if not node then return end
-    dv.focus = 1
+    -- The rift's first door screen said once that a passed door is gone; taking a door is having read it.
+    if not dv.act0 then dv.player.doorRuleSeen = true end
+    dv.focus = nil
     local k = node.kind
     if k == "fight" or k == "elite" or k == "boss" or k == "companion" then return fight(node) end
     if k == "event" then return playEvent(node) end
@@ -471,6 +639,20 @@ local function press(t)
     if not t then return end
     local r = run()
     if t.kind == "door" then return takeDoor(t.index) end
+    if t.kind == "loadout" then return openParty() end
+    if t.kind == "menu" then return openSystemMenu() end
+    if t.kind == "relics" then dv.relicsOpen = not dv.relicsOpen return end
+    if t.kind == "descend" and t.shut then
+        local why = dv.act0 and dv.act0.hooks and dv.act0.hooks.stairShut
+        if why then say(why) end
+        return
+    end
+    if t.kind == "climb" and dv.act0 then
+        local hooks = dv.act0.hooks or {}
+        dv.act0, dv.panel = nil, nil
+        if hooks.onClimb then return hooks.onClimb() end
+        return
+    end
     if t.kind == "room" then
         if t.roomKind == "treasure" then return openChest(t.node) end
         if t.roomKind == "merchant" then return openMerchant(t.node) end
@@ -478,15 +660,12 @@ local function press(t)
     end
     if t.kind == "descend" then
         Delve.descend(dv.player, r)
-        dv.focus = 1
+        dv.focus = nil
         save()
         say(("Floor %d."):format(r.floor))
         return
     end
-    if t.kind == "climb" then
-        Delve.climbOut(dv.player, r, Delve.isCrown(r.floor))
-        return toCity()
-    end
+    if t.kind == "climb" then return climbOut(r) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -499,9 +678,17 @@ function dv.enter(self, args)
     if not args.continue then
         dv.player = args.player or Player.active
         dv.panel = nil
-        dv.focus = 1
+        dv.focus = nil
+        dv.act0 = args.act0 -- { run, hooks } for Act 0's floor; nil for the rift
     end
+    dv.tray = dv.tray or dv.newTray()
     if not run() then return toCity() end
+    if dv.pendingScene then
+        local id = dv.pendingScene
+        dv.pendingScene = nil
+        local Conversation = require("models.conversation")
+        if Conversation.defs and Conversation.defs[id] then Conversation.play(id, function() end) end
+    end
     if dv.pendingMessage then say(dv.pendingMessage) dv.pendingMessage = nil end
     -- What the relics and the gear did on the last win (Delve.won), said once.
     local r = run()
@@ -518,71 +705,192 @@ end
 
 function dv.update(dt)
     if dv.panel and dv.panel.update then dv.panel:update(dt) end
+    -- ACT 0'S FORK LINE: the first time two doors stand side by side, Rowan says the other one waits.
+    local r = dv.act0 and run()
+    local hooks = dv.act0 and dv.act0.hooks
+    if r and hooks and hooks.forkScene and not r.forkSaid and not dv.panel and not r.atStair then
+        local doors = Delve.doors(r)
+        local Conversation = require("models.conversation")
+        if #doors >= 2 and not Conversation.isActive() then
+            r.forkSaid = true
+            if Conversation.defs and Conversation.defs[hooks.forkScene] then
+                Conversation.play(hooks.forkScene, function() end)
+            end
+        end
+    end
     if dv.messageTimer > 0 then
         dv.messageTimer = dv.messageTimer - dt
         if dv.messageTimer <= 0 then dv.message = nil end
     end
 end
 
-local function drawParty(r)
-    local party = Descent.party(dv.player.descentRun, dv.player)
-    love.graphics.setFont(fonts.small)
-    local y = 130
-    for _, char in ipairs(party) do
-        local down = r.downed and char.id and r.downed[char.id]
-        Theme.set(Theme.panel2)
-        love.graphics.rectangle("fill", 24, y, 240, 58, Theme.R, Theme.R)
-        Theme.set(Theme.frame)
-        love.graphics.rectangle("line", 24, y, 240, 58, Theme.R, Theme.R)
-        Theme.set(down and Theme.muted or Theme.ink)
-        love.graphics.print((char.name or char.id) .. (down and "  (down)" or ""), 36, y + 6)
-        local hp = char.stats and char.stats.health
-        local cur, max = 0, 1
-        if type(hp) == "table" then cur, max = hp.current or hp.max or 0, math.max(1, hp.max or 1) end
-        Theme.set(Theme.slot)
-        love.graphics.rectangle("fill", 36, y + 32, 216, 12, 2, 2)
-        love.graphics.setColor(Colors.PARTY)
-        love.graphics.rectangle("fill", 36, y + 32, 216 * math.max(0, math.min(1, cur / max)), 12, 2, 2)
-        Theme.set(Theme.muted)
-        love.graphics.printf(("%d / %d"):format(cur, max), 36, y + 30, 210, "right")
-        y = y + 66
-    end
-    -- The relics the company carries, under the party.
-    local held = Relic.held(relicState())
-    if #held > 0 then
-        Theme.set(Theme.muted)
-        love.graphics.print("Relics", 24, y + 8)
-        Theme.set(Theme.ink)
-        local ry = y + 30
-        for _, e in ipairs(held) do
-            local name = (Relic.info(e.id) or {}).name or e.id
-            love.graphics.print(name .. ((e.count or 1) > 1 and ("  x" .. e.count) or ""), 24, ry)
-            ry = ry + 20
-            if ry > H - 40 then break end
-        end
-    end
+-- THE TRAY (ui/tray.lua): the company along the foot, Loadout in its right-hand slot. A chip opens
+-- Loadout too; one who fell reads "Down" until a camp stands them up.
+function dv.newTray()
+    return Tray.new({
+        members = function() return Descent.party(dv.player.descentRun, dv.player) end,
+        right = "Loadout", rightMark = "grid",
+        onRight = function() end, -- pressed through targets(), so the keys and the pad reach it too
+        tag = function(_, char)
+            local r = run()
+            if r and r.downed and char.id and r.downed[char.id] then return "Down until a camp", Theme.muted end
+            return nil
+        end,
+    })
 end
 
--- The floor track: eight pips for the run, and six for this floor (five rooms and the guardian).
+-- The floor track: eight pips for the run, and the floor's rooms and guardian under it.
 local function drawTrack(r)
-    local x, y = W - 24 - 8 * 22, 30
+    if dv.act0 then
+        local steps = Delve.roomsOf(r) + 1
+        local x = W / 2 - (steps * 26) / 2
+        for s = 1, steps do
+            local done = r.atStair or s <= (r.step or 0)
+            Theme.set(done and Theme.accentAmber or Theme.frame)
+            love.graphics.circle(done and "fill" or "line", x + (s - 1) * 26 + 9, 48, 7)
+        end
+        return
+    end
+    local x = W / 2 - (Delve.FLOORS * 26) / 2
     for f = 1, Delve.FLOORS do
         if f < r.floor then Theme.set(Theme.accentAmber)
         elseif f == r.floor then Theme.set(Theme.ink)
         else Theme.set(Theme.frame) end
-        love.graphics.rectangle(f <= r.floor and "fill" or "line", x + (f - 1) * 22, y, 16, 16, 3, 3)
+        love.graphics.rectangle(f <= r.floor and "fill" or "line", x + (f - 1) * 26, 20, 18, 18, 3, 3)
     end
-    local steps = Delve.ROOMS + 1
-    x = W - 24 - steps * 22
+    local steps = Delve.roomsOf(r) + 1
+    x = W / 2 - (steps * 26) / 2
     for s = 1, steps do
         local done = r.atStair or s <= (r.step or 0)
         Theme.set(done and Theme.accentAmber or Theme.frame)
-        love.graphics.circle(done and "fill" or "line", x + (s - 1) * 22 + 8, y + 36, 6)
+        love.graphics.circle(done and "fill" or "line", x + (s - 1) * 26 + 9, 60, 7)
     end
+end
+
+local function drawFrameButton(rect, hot, focused)
+    Theme.set(Theme.panel)
+    love.graphics.rectangle("fill", rect.x, rect.y, rect.w, rect.h, Theme.R, Theme.R)
+    Theme.set(hot and Theme.accentAmber or Theme.frame)
+    love.graphics.setLineWidth(2)
+    love.graphics.rectangle("line", rect.x, rect.y, rect.w, rect.h, Theme.R, Theme.R)
+    love.graphics.setLineWidth(1)
+    if focused then
+        Theme.set(Theme.cursor)
+        love.graphics.setLineWidth(3)
+        love.graphics.rectangle("line", rect.x - 5, rect.y - 5, rect.w + 10, rect.h + 10, Theme.R, Theme.R)
+        love.graphics.setLineWidth(1)
+    end
+end
+
+-- The top bar: the system menu, the floor and its circle, the track, gold and the relics.
+local function drawTopBar(r, hotKind, focusKind)
+    if not dv.act0 then
+        local m = MENU_BUTTON
+        drawFrameButton(m, hotKind == "menu", focusKind == "menu")
+        Theme.set(Theme.ink)
+        for i = 0, 2 do love.graphics.rectangle("fill", m.x + 20, m.y + 24 + i * 11, m.w - 40, 4, 2, 2) end
+    end
+    local sin = Delve.sin(r)
+    local place = Delve.isCrown(r.floor) and "The Hollow Crown" or ((sin and sin.name) or "The Rift")
+    local tx = dv.act0 and 24 or (MENU_BUTTON.x + MENU_BUTTON.w + 20)
+    love.graphics.setFont(fonts.title)
+    Theme.set(Theme.ink)
+    love.graphics.print(dv.act0 and place or ("Floor %d"):format(r.floor), tx, 14)
+    if not dv.act0 then
+        love.graphics.setFont(fonts.body)
+        Theme.set(Theme.muted)
+        love.graphics.print(place, tx, 52)
+    end
+    drawTrack(r)
+    local gold = (dv.player.gold or 0) .. " gold"
+    local right = dv.act0 and (W - 24) or (relicsRect().x - 24)
+    love.graphics.setFont(fonts.button)
+    Theme.set(Theme.accentAmber)
+    love.graphics.print(gold, right - fonts.button:getWidth(gold), 34)
+    if dv.act0 then return end
+    local rr = relicsRect()
+    drawFrameButton(rr, hotKind == "relics" or dv.relicsOpen, focusKind == "relics")
+    local n = 0
+    for _, e in ipairs(Relic.held(relicState())) do n = n + (e.count or 1) end
+    -- A four-point star: the relics' mark.
+    local sx, sy = rr.x + 30, rr.y + rr.h / 2
+    Theme.set(Theme.accentAmber)
+    love.graphics.polygon("fill", sx, sy - 13, sx + 4, sy - 4, sx + 13, sy, sx + 4, sy + 4,
+        sx, sy + 13, sx - 4, sy + 4, sx - 13, sy, sx - 4, sy - 4)
+    love.graphics.setFont(fonts.body)
+    Theme.set(Theme.ink)
+    love.graphics.print("Relics " .. n, rr.x + 52, rr.y + rr.h / 2 - fonts.body:getHeight() / 2)
+end
+
+-- The relics, listed under their button while it is open: a name and its stack.
+local function drawRelicList()
+    if dv.act0 or not dv.relicsOpen then return end
+    local held = Relic.held(relicState())
+    local rr = relicsRect()
+    local w = 360
+    local x = rr.x + rr.w - w
+    local rowH = 30
+    local h = 20 + math.max(1, #held) * rowH
+    Theme.set(Theme.panel)
+    love.graphics.rectangle("fill", x, rr.y + rr.h + 8, w, h, Theme.R, Theme.R)
+    Theme.set(Theme.frame)
+    love.graphics.rectangle("line", x, rr.y + rr.h + 8, w, h, Theme.R, Theme.R)
+    love.graphics.setFont(fonts.body)
+    local y = rr.y + rr.h + 18
+    if #held == 0 then
+        Theme.set(Theme.muted)
+        love.graphics.print("No relics yet.", x + 16, y)
+        return
+    end
+    for _, e in ipairs(held) do
+        local info = Relic.info(e.id) or {}
+        Theme.set(Theme.ink)
+        love.graphics.print(Theme.ellipsize(info.name or e.id, fonts.body, w - 80), x + 16, y)
+        if (e.count or 1) > 1 then
+            Theme.set(Theme.accentAmber)
+            love.graphics.printf("x" .. e.count, x, y, w - 16, "right")
+        end
+        y = y + rowH
+    end
+end
+
+-- THE RUN'S TERMS under the top bar: every carried burden, then every boon, summed (RiftQuest.lines'
+-- order). Nothing draws when no quest was carried.
+local function drawTerms(r)
+    if dv.act0 then return end
+    local quests = RiftQuest.active(r)
+    if #quests == 0 then return end
+    local burdens, boons = {}, {}
+    for _, q in ipairs(quests) do
+        local p = q.posting
+        burdens[p.burden.id] = (burdens[p.burden.id] or 0) + 1
+        boons[p.boon.id] = (boons[p.boon.id] or 0) + 1
+    end
+    local bl, ol = {}, {}
+    for _, id in ipairs(RiftQuest.BURDEN_ORDER) do
+        if burdens[id] then bl[#bl + 1] = RiftQuest.burdenText(id, burdens[id]) end
+    end
+    for _, id in ipairs(RiftQuest.BOON_ORDER) do
+        if boons[id] then ol[#ol + 1] = RiftQuest.boonText(id, boons[id]) end
+    end
+    Theme.set(Theme.panel2)
+    love.graphics.rectangle("fill", 24, TERMS_Y, W - 48, 44, Theme.R, Theme.R)
+    love.graphics.setFont(fonts.small)
+    local half = (W - 48) / 2
+    local function row(x, word, color, text)
+        love.graphics.setColor(color)
+        love.graphics.print(word, x, TERMS_Y + 11)
+        Theme.set(Theme.ink)
+        local ww = fonts.small:getWidth(word) + 12
+        love.graphics.print(Theme.ellipsize(text, fonts.small, half - ww - 32), x + ww, TERMS_Y + 11)
+    end
+    row(40, "Burden", BURDEN, table.concat(bl, " · "))
+    row(24 + half + 16, "Boon", BOON, table.concat(ol, " · "))
 end
 
 local function drawButton(t, hot, focused)
     local b = t.rect
+    if t.shut then hot = false end
     Theme.set(Theme.panel2)
     love.graphics.rectangle("fill", b.x, b.y, b.w, b.h, Theme.R, Theme.R)
     Theme.set(focused and Theme.cursor or (hot and Theme.accentAmber or Theme.frame))
@@ -590,99 +898,199 @@ local function drawButton(t, hot, focused)
     love.graphics.rectangle("line", b.x, b.y, b.w, b.h, Theme.R, Theme.R)
     love.graphics.setLineWidth(1)
     love.graphics.setFont(fonts.button)
-    Theme.set(Theme.ink)
+    Theme.set(t.shut and Theme.muted or Theme.ink)
     love.graphics.printf(t.label, b.x, b.y + b.h / 2 - fonts.button:getHeight() / 2, b.w, "center")
+end
+
+-- The tray draws the Loadout button; the keys and the pad see their cursor on it here.
+local function drawLoadoutButton(t, hot, focused)
+    if not focused then return end
+    local b = t.rect
+    Theme.set(Theme.cursor)
+    love.graphics.setLineWidth(3)
+    love.graphics.rectangle("line", b.x - 5, b.y - 5, b.w + 10, b.h + 10, Theme.R, Theme.R)
+    love.graphics.setLineWidth(1)
+end
+
+-- An arch: a rectangle with a round top. `fill` paints its face, `edge` its outline.
+local function arch(b, fill, edge, width)
+    local rad = b.w / 2
+    love.graphics.setColor(fill)
+    love.graphics.rectangle("fill", b.x, b.y + rad, b.w, b.h - rad)
+    love.graphics.arc("fill", b.x + rad, b.y + rad, rad, math.pi, 2 * math.pi)
+    love.graphics.setColor(edge)
+    love.graphics.setLineWidth(width)
+    love.graphics.line(b.x, b.y + b.h, b.x, b.y + rad)
+    love.graphics.arc("line", "open", b.x + rad, b.y + rad, rad, math.pi, 2 * math.pi)
+    love.graphics.line(b.x + b.w, b.y + rad, b.x + b.w, b.y + b.h)
+    love.graphics.line(b.x, b.y + b.h, b.x + b.w, b.y + b.h)
+    love.graphics.setLineWidth(1)
+end
+
+-- THE ERRAND DOOR: a carried quest's marked fight (RiftQuest.errandNode). Gold, with the house's mark and
+-- name, so it reads as the quest's and not as one more fight; it waits beside the dealt doors until taken.
+local function drawErrandDoor(t, hot, focused)
+    local r, b, node = run(), t.rect, t.node
+    local q = RiftQuest.questOf(r, node.riftQuest)
+    local p = q and q.posting
+    local gold = Theme.accentAmber
+    arch(b, ERRAND_FILL, { gold[1], gold[2], gold[3], hot and 1 or 0.85 }, focused and 5 or (hot and 4 or 3))
+    local rad = b.w / 2
+    local cr, cg, cb = VendorIcons.color(node.house)
+    VendorIcons.draw(node.house, b.x + b.w / 2 - 34, b.y + 42, 68, 68, cr or 0.8, cg or 0.8, cb or 0.8, 1)
+    love.graphics.setFont(fonts.small)
+    Theme.set(Theme.accentAmber)
+    love.graphics.printf("Quest · " .. ((p and p.houseName) or ""), b.x + 10, b.y + rad + 6, b.w - 20, "center")
+    love.graphics.setFont(fonts.door)
+    local shape = RiftQuest.SHAPE_TEXT[node.objective or "killall"] or "win the fight"
+    love.graphics.printf(shape:sub(1, 1):upper() .. shape:sub(2), b.x + 10, b.y + rad + 36, b.w - 20, "center")
+    love.graphics.setFont(fonts.body)
+    Theme.set(Theme.ink)
+    local _, detail = Delve.describe(r, node)
+    local text = detail or "The marked fight"
+    text = text .. "\n" .. (node.waited and "Still here" or "Waits if you pass it")
+    love.graphics.printf(text, b.x + 16, b.y + rad + 84, b.w - 32, "center")
+    if focused then
+        Theme.set(Theme.cursor)
+        love.graphics.setLineWidth(3)
+        love.graphics.rectangle("line", b.x - 8, b.y - 8, b.w + 16, b.h + 16, Theme.R, Theme.R)
+        love.graphics.setLineWidth(1)
+    end
 end
 
 local function drawDoor(t, hot, focused)
     local r, b = run(), t.rect
     local node = t.node
+    if node.riftQuest then return drawErrandDoor(t, hot, focused) end
     local accent = ACCENT[node.kind] or { 0.8, 0.8, 0.8 }
-    -- An arch: a rectangle with a round top.
+    arch(b, Theme.panel, { accent[1], accent[2], accent[3], hot and 1 or 0.85 }, focused and 5 or (hot and 4 or 2))
     local rad = b.w / 2
-    Theme.set(Theme.panel)
-    love.graphics.rectangle("fill", b.x, b.y + rad, b.w, b.h - rad)
-    love.graphics.arc("fill", b.x + rad, b.y + rad, rad, math.pi, 2 * math.pi)
-    love.graphics.setColor(accent[1], accent[2], accent[3], hot and 1 or 0.85)
-    love.graphics.setLineWidth(focused and 5 or (hot and 4 or 2))
-    love.graphics.line(b.x, b.y + b.h, b.x, b.y + rad)
-    love.graphics.arc("line", "open", b.x + rad, b.y + rad, rad, math.pi, 2 * math.pi)
-    love.graphics.line(b.x + b.w, b.y + rad, b.x + b.w, b.y + b.h)
-    love.graphics.line(b.x, b.y + b.h, b.x + b.w, b.y + b.h)
     if focused then
         Theme.set(Theme.cursor)
         love.graphics.setLineWidth(3)
         love.graphics.rectangle("line", b.x - 8, b.y - 8, b.w + 16, b.h + 16, Theme.R, Theme.R)
+        love.graphics.setLineWidth(1)
     end
-    love.graphics.setLineWidth(1)
     local label, detail = Delve.describe(r, node)
+    -- Act 0's waiting door says so: it is the one passed last room.
+    if node.waited then detail = detail and (detail .. "\nStill here") or "Still here" end
     love.graphics.setFont(fonts.door)
     love.graphics.setColor(accent[1], accent[2], accent[3], 1)
-    love.graphics.printf(label, b.x, b.y + rad + 20, b.w, "center")
+    love.graphics.printf(label, b.x, b.y + rad + 14, b.w, "center")
     if detail then
         love.graphics.setFont(fonts.body)
         Theme.set(Theme.ink)
-        love.graphics.printf(detail, b.x + 14, b.y + rad + 70, b.w - 28, "center")
+        love.graphics.printf(detail, b.x + 16, b.y + rad + 64, b.w - 32, "center")
     end
 end
 
+-- At the stair: every carried quest and where it stands. A met one counts when the company climbs out
+-- here; an unmet one is dropped (models/rift_quest.lua, "a quest belongs to one run").
+local function drawStairQuests(r, y)
+    local quests = RiftQuest.active(r)
+    if #quests == 0 then return y end
+    love.graphics.setFont(fonts.body)
+    for _, q in ipairs(quests) do
+        local p = q.posting
+        if q.met then
+            Theme.set(Theme.accentAmber)
+            love.graphics.printf(("Met: %s, for %s. Counts when you climb out."):format(p.title, p.houseName),
+                120, y, W - 240, "center")
+        else
+            Theme.set(Theme.muted)
+            local still = (p.goal.floor or 1) > r.floor or (p.goal.kind == "elites")
+            love.graphics.printf(("%s: %s, for %s. %s"):format(still and "Open" or "Missed", p.title, p.houseName,
+                still and "Climbing out drops it." or "It is dropped when you climb out."), 120, y, W - 240, "center")
+        end
+        y = y + 28
+    end
+    return y
+end
+
+-- The default cursor: the first door, or the first stair button, never the frame's own buttons.
+local function homeFocus(list)
+    for i, t in ipairs(list) do
+        if t.kind == "door" or t.kind == "descend" or t.kind == "climb" then return i end
+    end
+    return 1
+end
+dv.homeFocus = homeFocus
+
 function dv.draw()
     local r = run()
-    if not r then return end
     Theme.drawMount(W, H)
-    local sin = Delve.sin(r)
-    love.graphics.setFont(fonts.title)
-    Theme.set(Theme.ink)
-    local place = Delve.isCrown(r.floor) and "The Hollow Crown" or ((sin and sin.name) or "The Rift")
-    love.graphics.print(("Floor %d · %s"):format(r.floor, place), 24, 22)
-    love.graphics.setFont(fonts.body)
-    Theme.set(Theme.muted)
-    love.graphics.print(("Gold %d    Bag %d"):format(dv.player.gold or 0, Descent.carried(dv.player)), 24, 64)
-    drawTrack(r)
-    drawParty(r)
-
+    if not r then
+        -- The run has closed (the stair's report is up over it).
+        if dv.panel then dv.panel:draw() end
+        return
+    end
     local mx, my = Scale.toGame(love.mouse.getPosition())
     local list = targets()
+    local focus = dv.focus or homeFocus(list)
+    local hotKind, focusKind
+    for i, t in ipairs(list) do
+        if not dv.panel and InputMode.isMouse() and inside(t.rect, mx, my) then hotKind = hotKind or t.kind end
+        if not InputMode.isMouse() and focus == i then focusKind = t.kind end
+    end
+    drawTopBar(r, hotKind, focusKind)
+    drawTerms(r)
+    if loadoutOpen(r) then dv.tray.right = "Loadout" else dv.tray.right = nil end
+    dv.tray:draw()
+
     if r.atStair then
         love.graphics.setFont(fonts.title)
         Theme.set(Theme.ink)
         local crown = Delve.isCrown(r.floor)
         love.graphics.printf(crown and "The Hollow Crown is broken" or ("Floor %d cleared"):format(r.floor),
-            300, 170, W - 340, "center")
+            0, 160, W, "center")
         love.graphics.setFont(fonts.body)
-        local y = 230
+        local y = 210
         if #(r.levelUps or {}) > 0 then
             Theme.set(Theme.accentAmber)
             for _, line in ipairs(r.levelUps) do
-                love.graphics.printf(line, 300, y, W - 340, "center")
-                y = y + 24
+                love.graphics.printf(line, 120, y, W - 240, "center")
+                y = y + 26
             end
+            y = y + 8
         end
+        y = drawStairQuests(r, y)
         Theme.set(Theme.muted)
-        love.graphics.printf(crown and "There is nothing below. Take the haul home."
-            or "Go deeper with what you carry, or climb out and bank it.", 300, math.max(y + 16, 400), W - 340, "center")
+        local line = crown and "There is nothing below. Take the haul home."
+            or "Go deeper with what you carry, or climb out and bank it."
+        if dv.act0 then line = (dv.act0.hooks and dv.act0.hooks.stairShut) or "" end
+        love.graphics.printf(line, 120, math.max(y + 12, 400), W - 240, "center")
     else
         Theme.set(Theme.muted)
         love.graphics.setFont(fonts.body)
         local prompt = Delve.atGuardian(r) and "The guardian's door." or "Choose a door."
-        love.graphics.printf(prompt, 300, DOOR_Y - 50, W - 340, "center")
+        -- The rift's own rule, said once on its first door screen: Act 0's doors wait, these do not.
+        if not dv.act0 and not dv.player.doorRuleSeen and not Delve.atGuardian(r) then
+            prompt = "Choose a door. A door you pass is gone."
+        end
+        local py = (not dv.act0 and #RiftQuest.active(r) > 0) and (TERMS_Y + 46) or (TERMS_Y + 14)
+        love.graphics.printf(prompt, 0, py, W, "center")
     end
     for i, t in ipairs(list) do
-        local hot = InputMode.isMouse() and inside(t.rect, mx, my)
-        local focused = not InputMode.isMouse() and dv.focus == i
-        if t.kind == "door" then drawDoor(t, hot, focused) else drawButton(t, hot, focused) end
+        local hot = not dv.panel and InputMode.isMouse() and inside(t.rect, mx, my)
+        local focused = not InputMode.isMouse() and focus == i
+        if t.kind == "door" then drawDoor(t, hot, focused)
+        elseif t.kind == "loadout" then drawLoadoutButton(t, hot, focused)
+        elseif t.kind == "menu" or t.kind == "relics" then -- drawn with the top bar
+        else drawButton(t, hot, focused) end
     end
     if dv.message then
         love.graphics.setFont(fonts.body)
         Theme.set(Theme.accentAmber)
-        love.graphics.printf(dv.message, 300, H - 50, W - 340, "center")
+        love.graphics.printf(dv.message, 24, TRAY_Y - 30, W - 48, "center")
     end
+    drawRelicList()
     love.graphics.setColor(1, 1, 1)
     if dv.panel then dv.panel:draw() end
 end
 
 function dv.mousemoved(x, y, dx, dy)
-    if dv.panel and dv.panel.mousemoved then dv.panel:mousemoved(x, y, dx, dy) end
+    if dv.panel and dv.panel.mousemoved then return dv.panel:mousemoved(x, y, dx, dy) end
+    if dv.tray then dv.tray:mousemoved(x, y) end
 end
 
 function dv.mousereleased(x, y, button)
@@ -699,14 +1107,26 @@ end
 
 function dv.mousepressed(x, y, button)
     if dv.panel then return dv.panel:mousepressed(x, y, button) end
-    if button ~= 1 or not run() then return end
-    press(targetAt(x, y))
+    local r = run()
+    if button ~= 1 or not r then return end
+    local t = targetAt(x, y)
+    -- The relic list closes on any press that is not its own button.
+    if dv.relicsOpen and not (t and t.kind == "relics") then dv.relicsOpen = false end
+    if t then return press(t) end
+    -- A chip in the tray opens Loadout, as its button does.
+    if loadoutOpen(r) and dv.tray:chipAt(x, y) then return openParty() end
+end
+
+local function focused()
+    local list = targets()
+    return list[dv.focus or homeFocus(list)]
 end
 
 local function moveFocus(d)
-    local n = #targets()
+    local list = targets()
+    local n = #list
     if n == 0 then return end
-    dv.focus = ((dv.focus - 1 + d) % n) + 1
+    dv.focus = (((dv.focus or homeFocus(list)) - 1 + d) % n) + 1
 end
 
 function dv.keypressed(key)
@@ -714,7 +1134,8 @@ function dv.keypressed(key)
     if not run() then return end
     if key == "left" or key == "a" or key == "up" or key == "w" then moveFocus(-1)
     elseif key == "right" or key == "d" or key == "down" or key == "s" then moveFocus(1)
-    elseif key == "return" or key == "space" or key == "kpenter" then press(targets()[dv.focus]) end
+    elseif key == "return" or key == "space" or key == "kpenter" then press(focused())
+    elseif key == "escape" and not dv.act0 then openSystemMenu() end
 end
 
 function dv.gamepadpressed(joystick, button)
@@ -722,7 +1143,8 @@ function dv.gamepadpressed(joystick, button)
     if not run() then return end
     if button == "dpleft" or button == "dpup" then moveFocus(-1)
     elseif button == "dpright" or button == "dpdown" then moveFocus(1)
-    elseif button == "a" then press(targets()[dv.focus]) end
+    elseif button == "a" then press(focused())
+    elseif button == "start" and not dv.act0 then openSystemMenu() end
 end
 
 function dv.cursorKind(_, x, y)

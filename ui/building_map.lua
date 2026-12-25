@@ -35,7 +35,12 @@ function BuildingMap.new(buildings, opts)
     -- reports (a shop holding wares the player has not looked at) is cleared inside a panel this same
     -- map is still sitting behind -- closing the shop should take the dot with it.
     self.badge = opts.badge
-    self.font = opts.font or Theme.display(18)
+    self.font = opts.nameFont or opts.font or Theme.display(18)
+    -- A card may carry one line under its name (the rooms behind the door) and one card may be FEATURED
+    -- (the Rift): both are the host's to answer, so this widget learns no building by name.
+    self.lineFont = opts.lineFont or Theme.body(16)
+    self.subtitle = opts.subtitle
+    self.feature = opts.feature
     self.axisThreshold = opts.axisThreshold or DEFAULTS.axisThreshold
     self.axisActive = false
     self.selected = self:firstSelectable() or 1
@@ -108,43 +113,50 @@ function BuildingMap:update(dt)
 end
 
 function BuildingMap:draw()
-    love.graphics.setFont(self.font)
     for i, b in ipairs(self.buildings) do
         local active = (i == self.selected) and not b.locked
+        local featured = not b.locked and self.feature and self.feature(b)
 
-        -- Hotspot plates sit over the painted city, so they stay a touch translucent.
         if b.locked then Theme.set(Theme.slot, 0.7)
-        elseif active then Theme.set(Theme.panel, 0.85)
-        else Theme.set(Theme.panel2, 0.7) end
+        elseif featured or active then Theme.set(Theme.panel)
+        else Theme.set(Theme.panel2) end
         love.graphics.rectangle("fill", b.x, b.y, b.w, b.h, Theme.R, Theme.R)
 
-        love.graphics.setLineWidth(active and 1.5 or 1)
-        if active then Theme.set(Theme.accentAmber)
-        elseif b.locked then Theme.set(Theme.frame, 0.5)
+        love.graphics.setLineWidth(2)
+        if active or featured then Theme.set(Theme.accentAmber)
+        elseif b.locked then Theme.set(Theme.hairline)
         else Theme.set(Theme.frame) end
         love.graphics.rectangle("line", b.x, b.y, b.w, b.h, Theme.R, Theme.R)
+        if active and featured then
+            -- The featured card is gold at rest, so the cursor on it needs a second ring to be seen.
+            love.graphics.rectangle("line", b.x - 5, b.y - 5, b.w + 10, b.h + 10, Theme.R, Theme.R)
+        end
         love.graphics.setLineWidth(1)
 
-        -- A SHUT DOOR IS THREE QUESTION MARKS AND NOTHING ELSE. It read "? (prestige 4)" -- a currency
-        -- the city stopped counting and, for the shops, not even the gate being asked. It then carried a
-        -- sentence naming the deed, which was right while each door wanted a different one. Every shut
-        -- shop wants the same thing now (go down, walk the floors, the work is lying on one of them), so
-        -- a per-card sentence was seven copies of one instruction, and naming the house in it gave away
-        -- the shop the card exists to withhold.
         local label = b.locked and "???" or b.name
-        Theme.set(active and Theme.accentAmber or (b.locked and Theme.muted or Theme.ink))
-        love.graphics.printf(label, b.x, b.y + b.h / 2 - 10, b.w, "center")
+        local line = (not b.locked and self.subtitle) and self.subtitle(b) or nil
+        if line == "" then line = nil end
+        local nameH = self.font:getHeight()
+        local blockH = nameH + (line and (8 + self.lineFont:getHeight()) or 0)
+        local ty = b.y + b.h / 2 - blockH / 2
+        local align = featured and "center" or "left"
+        local px, pw = b.x + 28, b.w - 56
+        love.graphics.setFont(self.font)
+        Theme.set((featured and Theme.accentAmber) or (b.locked and Theme.muted) or Theme.ink)
+        love.graphics.printf(Theme.ellipsize(label, self.font, pw), px, ty, pw, align)
+        if line then
+            love.graphics.setFont(self.lineFont)
+            Theme.set(featured and Theme.ink or Theme.muted)
+            love.graphics.printf(Theme.ellipsize(line, self.lineFont, pw), px, ty + nameH + 8, pw, align)
+        end
 
-        -- The unseen dot rides the corner of the plate itself, so the city tells you which door to
-        -- walk through before you have opened any of them. A locked building never carries one.
         if not b.locked and self.badge and self.badge(b) then
-            Glyphs.unseenDot(b.x + b.w - 10, b.y + 10, 5)
+            Glyphs.unseenDot(b.x + b.w - 26, b.y + 26, 8)
         end
     end
     love.graphics.setColor(1, 1, 1)
 end
 
--- Mouse hover selects the hovered building so all input methods stay in sync.
 function BuildingMap:mousemoved(x, y)
     for i, b in ipairs(self.buildings) do
         if not b.locked and isInside(b, x, y) then

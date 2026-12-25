@@ -80,6 +80,7 @@ local Sound = require("models.sound")
 local Theme = require("ui.theme")
 local CountMeter = require("ui.count_meter") -- Iselle's tally; parked, kept wired -- see the draw
 local Descent = require("models.descent")    -- ...and what it reads, plus the mark that reveals it
+local Tray = require("ui.tray")              -- the company along the foot; see hub.enter
 
 -- The WINDOWS' words, and the PLAZA's. The city asks the second bag for exactly one line -- the first
 -- morning's `ward_card` (see the header) -- and the Ward panel fetches its own two row bubbles from it.
@@ -88,7 +89,19 @@ local CITY = "conversation_tutorial_city"
 
 local hub = {}
 
-local titleFont = Theme.display(28)
+local titleFont = Theme.display(34)
+local tripFont = Theme.body(24)
+local goldFont = Theme.display(28)
+
+-- THE CITY'S FRAME (the author's minimal-UI canvas, 2026-12-24): a 72-tall top bar -- the menu in the
+-- top-left corner, "The City" and the trip count, the purse at the right -- the nine cards under it, each
+-- naming the rooms behind its door, and the company's tray along the foot.
+local TOPBAR_H = 72
+local MENU = { x = 0, y = 0, w = 72, h = 72 }
+
+-- What a room is called on a card ("Shelf · Forge"). The desk's own lines say more; a card says which
+-- doors are there.
+local ROOM_LABEL = require("ui.panels.house").ROOM_LABEL
 
 -- THE RIFT'S PLATE CARRIES ONE NUMBER, and which number it is has changed with the premise.
 --
@@ -215,6 +228,18 @@ local function buildMap()
         if not b.locked then openDoors[b.id] = true end
     end
     map = BuildingMap.new(list, mapOpts)
+    -- THE NINE CARDS FILL THE SPACE BETWEEN THE BAR AND THE TRAY. Each card's authored rect only says
+    -- where it stands on the 3x3 board (Building.GRID.city); the cells are cut here from what is left.
+    local top, bottom = TOPBAR_H + 24, Scale.HEIGHT - Tray.H - 20
+    local gap = 20
+    local cw = (Scale.WIDTH - 48 - 2 * gap) / 3
+    local ch = (bottom - top - 2 * gap) / 3
+    for _, b in ipairs(map.buildings) do
+        local cx, cy = b.x + b.w / 2, b.y + b.h / 2
+        local col = cx < Scale.WIDTH / 3 and 0 or (cx < Scale.WIDTH * 2 / 3 and 1 or 2)
+        local row = cy < 270 and 0 or (cy < 460 and 1 or 2)
+        b.x, b.y, b.w, b.h = 24 + col * (cw + gap), top + row * (ch + gap), cw, ch
+    end
 end
 
 -- HAS THE CITY GROWN SINCE THE BOARD WAS LAID OUT, and if so lay it out again.
@@ -343,7 +368,7 @@ end
 --
 -- `onClose` is handed in for the same reason: a plain door's panel closes back to the city, and a room's
 -- closes back to the desk it was chosen from.
-local function newPanel(moduleName, vendorId, title, onClose)
+local function newPanel(moduleName, vendorId, title, onClose, embedded)
     moduleName = moduleName or "placeholder"
     local ok, PanelModule = pcall(require, "ui.panels." .. moduleName)
     if not ok then
@@ -355,6 +380,8 @@ local function newPanel(moduleName, vendorId, title, onClose)
         prestige = hub.player and hub.player.prestige or 1,
         player = hub.player, -- forwarded so a launched quest knows the active party
         vendor = vendorId, -- the counter behind this room; nil for a panel that keeps none
+        -- Inside a house sheet (ui/panels/house.lua) a shop leaves its bar to the house.
+        embedded = embedded,
         -- The Armory (Loadout) shelf gets a weapon-type / discipline filter over the stash; other
         -- buildings' panels ignore the field.
         filters = (moduleName == "party") and armoryFilters(hub.player) or nil,
@@ -380,8 +407,10 @@ local function newPanel(moduleName, vendorId, title, onClose)
         -- Written here rather than inside the hall for the reason introAdvance gives one screen down: a
         -- panel that reached up into whatever launched it would be a seam built for one room. What the
         -- hall does is hand over a panel object and say nothing about where it goes.
-        onReveal = function(panel) activePanel = panel end,
-        onRevealClosed = function() activePanel = opened end,
+        -- WHATEVER WAS ON SCREEN GOES BACK, not the hall itself: inside a house sheet the hall is a
+        -- room of the sheet, and putting the bare hall back would drop the house around it.
+        onReveal = function(panel) opened._underReveal = activePanel; activePanel = panel end,
+        onRevealClosed = function() activePanel = opened._underReveal or opened; opened._underReveal = nil end,
         -- WHERE THE CROSSING HAPPENS. The reveal tears open the descent's own card rather than
         -- floating in the middle of the screen, and only this state knows where that card is drawn --
         -- the panel is handed a getter rather than a rect, because the map is rebuilt on every hub
@@ -419,6 +448,20 @@ local function newPanel(moduleName, vendorId, title, onClose)
     -- Tactics one there is what puts the Armory's red dot below out, on the same ledger
     -- (Descent.tacticsTaught); the Roll's window lights no door, since nothing about the city grew.
     return opened
+end
+
+-- THE ARMORY FROM THE TRAY: a chip opens the company on that body (the author's canvas: "Tap a chip to
+-- open the company Sheet on that person"), and the Bench button opens it on the first. The same panel
+-- the Armory's card opens, so the tray is a second door onto one room, not a second room.
+function hub.openArmory(char)
+    if activePanel then return end
+    local def = Building.defs.armory
+    activePanel = newPanel("party", nil, def and def.name or "Armory", dismissPanel)
+    if char and activePanel.chars and activePanel.focusChar then
+        for i, c in ipairs(activePanel.chars) do
+            if c == char or c.id == char.id then activePanel:focusChar(i) break end
+        end
+    end
 end
 
 -- Open a plain door: one that is a whole screen, or one panel and nothing else. The Rift and the Armory
@@ -472,11 +515,13 @@ end
 -- room, and a flag for "has it been read" would be a second thing that can disagree with the stage.
 local function teachInjuries(go)
     if mendingDone() then return go() end
+    -- Whatever it covers comes back under it: the house sheet it was opened from.
+    local under = activePanel
     activePanel = TutorialNote.new({
         title = Locale.line(NOTES, "injury_title"),
         body = Locale.line(NOTES, "injury_body"),
         onClose = function()
-            activePanel = nil
+            activePanel = under
             go()
         end,
     })
@@ -488,23 +533,27 @@ end
 --
 -- A field on `hub` rather than a local, because onVisitTrainer above needs it and is written first.
 function hub.openCounter(building)
-    Counter.open(hub.player, building, function(room, onClosed)
-        -- Closing a room rings the same cancel cue every panel in the city does (dismissPanel), but it
-        -- does NOT go through dismissPanel: that is the way out to the plaza, and this is the way back
-        -- to the desk. Same sound, different destination.
-        local function show()
-            activePanel = newPanel(room.panel, room.vendor, nil, function()
-                Sound.play("ui.cancel")
-                activePanel = nil
-                onClosed()
-            end)
-        end
-        -- ONE BEAT IN THE DOORWAY OF THE MENDING, on the one morning it is coached: the rule, before
-        -- the rows it is about (see teachInjuries, which no-ops the moment nobody is owed one). Asked of
-        -- the ROOM rather than of the house, because the lesson is about the injury and not about the
-        -- Cathedral -- the day a second door sets a bone this still fires in the right place.
-        if room.panel == "ward" and coachingMend() then return teachInjuries(show) end
-        show()
+    -- THE HOUSE SHEET (2026-12-24): the house's name and a tab per room across the top, the room under
+    -- them (ui/panels/house.lua). The greeting, the house's one-time scene and the first morning's hold
+    -- are models/counter.lua's, exactly as they were for the desk (Counter.visit).
+    local House = require("ui.panels.house")
+    Counter.visit(hub.player, building, function(visit)
+        local sheet = House.new({
+            visit = visit,
+            title = building.name,
+            player = hub.player,
+            makeRoom = function(room, onClose, embedded)
+                return newPanel(room.panel, room.vendor, nil, onClose, embedded)
+            end,
+            -- ONE BEAT IN THE DOORWAY OF THE MENDING, on the one morning it is coached: the rule, before
+            -- the rows it is about (see teachInjuries). The sheet stays underneath and comes back.
+            beforeRoom = function(room, go)
+                if room.panel == "ward" and coachingMend() then return teachInjuries(go) end
+                go()
+            end,
+        })
+        activePanel = sheet
+        sheet:start()
     end, function()
         -- Walked out. The city is already underneath; nothing to switch back to.
         activePanel = nil
@@ -710,6 +759,25 @@ function hub.enter()
     -- getting richer (Building.list).
     mapOpts = {
         onActivate = openPanel,
+        nameFont = Theme.display(36),
+        lineFont = Theme.body(24),
+        -- The card's one line: the rooms behind a house's door, the Armory's job, the Rift's record.
+        subtitle = function(b)
+            if b.id == "the_gate" then
+                local Delve = require("models.delve")
+                return ("Stairs beaten: %d of %d"):format(math.min(hub.player.deepestStair or 0, Delve.FLOORS),
+                    Delve.FLOORS)
+            end
+            if b.panel == "party" then return "The company and the stash" end
+            local def = Building.defs[b.id]
+            local names = {}
+            for _, offer in ipairs(Offer.list(hub.player, def)) do
+                if offer.open and ROOM_LABEL[offer.answer] then names[#names + 1] = ROOM_LABEL[offer.answer] end
+            end
+            return table.concat(names, " · ")
+        end,
+        -- The Rift is the one card the city is FOR: gold, in the middle.
+        feature = function(b) return b.id == "the_gate" end,
         -- A DOOR WITH SOMETHING BEHIND IT WEARS THE RED DOT, and the question is asked of the rooms
         -- rather than of the card: a plate is the OR over what is waiting inside (models/offer.lua's
         -- Offer.anyNews), and the desk behind it marks the one line that news belongs to. Two readers,
@@ -755,7 +823,23 @@ function hub.enter()
     -- Here as well as at the arrival's close, because the first morning survives walking out of the
     -- city and back in: the player may leave the mending for a trip to the Gate and come home to it.
     focusMendCard()
-    burger = BurgerButton.new(BURGER_X, BURGER_Y)
+    burger = BurgerButton.new(MENU.x, MENU.y)
+    burger.w, burger.h = MENU.w, MENU.h
+    -- THE COMPANY ALONG THE FOOT. A chip opens the Armory on that body; Bench names who stays home.
+    hub.tray = Tray.new({
+        members = function() return Descent.party(hub.player.descentRun, hub.player) end,
+        tag = function(_, char)
+            local n = Injury.count(hub.player, char.id)
+            if n > 0 then return n == 1 and "Injured" or ("Injured x" .. n), Theme.accentWeapon end
+            return nil
+        end,
+        onChip = function(_, char) hub.openArmory(char) end,
+        right = (function()
+            local bench = #(hub.player.roster or {}) - #Descent.party(hub.player.descentRun, hub.player)
+            return bench > 0 and ("Bench " .. bench) or nil
+        end)(),
+        onRight = function() hub.openArmory() end,
+    })
 
     -- A PICK STILL OWED IS MADE BEFORE ANYTHING ELSE: a save quit with the Roll held open, or the
     -- prologue skip (which owes it too), comes back into the city to the same forced panel.
@@ -872,9 +956,32 @@ function hub.draw()
         love.graphics.setColor(1, 1, 1)
     end
 
+    -- THE TOP BAR: the menu, the city and the trip, the purse.
+    Theme.set(Theme.panel)
+    love.graphics.rectangle("fill", 0, 0, screenW, TOPBAR_H)
+    Theme.set(Theme.frame)
+    love.graphics.line(0, TOPBAR_H - 0.5, screenW, TOPBAR_H - 0.5)
+    Theme.set(Theme.hairline)
+    love.graphics.line(MENU.w + 0.5, 0, MENU.w + 0.5, TOPBAR_H)
+    if burger and burger.hovered then
+        Theme.set(Theme.panel2)
+        love.graphics.rectangle("fill", MENU.x, MENU.y, MENU.w, MENU.h)
+    end
+    Theme.set(Theme.ink)
+    for i = 0, 2 do love.graphics.rectangle("fill", MENU.x + 21, MENU.y + 24 + i * 11, 30, 3, 1, 1) end
     love.graphics.setFont(titleFont)
+    love.graphics.print("The City", MENU.w + 16, TOPBAR_H / 2 - titleFont:getHeight() / 2)
+    local trips = Player.tripsHome(hub.player)
+    if trips > 0 then
+        love.graphics.setFont(tripFont)
+        Theme.set(Theme.muted)
+        love.graphics.print("· Trip " .. trips .. " home", MENU.w + 16 + titleFont:getWidth("The City") + 14,
+            TOPBAR_H / 2 - tripFont:getHeight() / 2)
+    end
+    love.graphics.setFont(goldFont)
     Theme.set(Theme.accentAmber)
-    love.graphics.printf("The City", 0, 24, screenW, "center")
+    local gold = tostring(hub.player.gold or 0) .. " gold"
+    love.graphics.print(gold, screenW - 24 - goldFont:getWidth(gold), TOPBAR_H / 2 - goldFont:getHeight() / 2)
 
     -- NO CLOCK UNDER THE TITLE, AND THAT IS THE SECOND TIME THIS LINE HAS COME OFF THE SCREEN.
     --
@@ -901,7 +1008,7 @@ function hub.draw()
     if notice then
         love.graphics.setFont(Theme.body(14))
         Theme.set(Theme.accentAmber)
-        love.graphics.printf(notice, screenW / 2 - 450, 72, 900, "center")
+        love.graphics.printf(notice, screenW / 2 - 450, TOPBAR_H + 2, 900, "center")
         love.graphics.setColor(1, 1, 1)
     end
 
@@ -922,22 +1029,9 @@ function hub.draw()
     -- SILENT UNTIL THERE IS ONE. A company on its first trip has been nowhere yet.
     -- (2026-12-22) The Rift's card again, and its plate counts the condensed rift's eight floors
     -- (models/delve.lua); the record is kept on the old fifteen-floor axis and read back here.
-    local deepest = require("models.delve").floorOfTier(Descent.deepest(hub.player))
-    if deepest > 0 then
-        local gate = Building.GRID.city.gate
-        -- The meter's own phrase font and slot, so the plate reads at the size it always did
-        -- (ui/count_meter.lua drew its band phrase at Theme.body(13) on this line).
-        love.graphics.setFont(Theme.body(13))
-        Theme.set(Theme.muted)
-        love.graphics.printf("Deepest: floor " .. deepest .. " of " .. require("models.delve").FLOORS,
-            gate.x, 384, gate.w, "center")
-        love.graphics.setColor(1, 1, 1)
-    end
-
-    -- Drawn under any open panel (which dims the city), so the burger does not float over its own menu.
-    -- ...nor under a scene: a counter scene prints its place name in the same top-left corner, and the
-    -- burger does nothing while a conversation holds the input anyway.
-    if not activePanel and not Conversation.active then burger:draw() end
+    -- (The Rift's record is the card's own line now -- mapOpts.subtitle -- and the menu is drawn with the
+    -- top bar above.)
+    if hub.tray then hub.tray:draw() end
 
     -- THE ONE THING THE PLAZA SAYS: where Rowan's injury gets answered, on the morning she is still
     -- carrying it (see the header, and coachingMend for what spends the morning). Same widget the Gate's
@@ -985,6 +1079,7 @@ function hub.mousemoved(x, y, dx, dy)
     else
         burger:mousemoved(x, y)
         map:mousemoved(x, y)
+        if hub.tray then hub.tray:mousemoved(x, y) end
     end
 end
 
@@ -995,6 +1090,7 @@ function hub:cursorKind(x, y)
         return activePanel.cursorKind and activePanel:cursorKind(x, y) or "arrow"
     end
     if burger:contains(x, y) then return "hand" end
+    if hub.tray and hub.tray:isHot(x, y) then return "hand" end
     return map:mouseOverBuilding(x, y) and "hand" or "arrow"
 end
 
@@ -1003,6 +1099,8 @@ function hub.mousepressed(x, y, button)
         activePanel:mousepressed(x, y, button)
     elseif burger:mousepressed(x, y, button) then
         openSystemMenu()
+    elseif hub.tray and hub.tray:mousepressed(x, y, button) then
+        return
     else
         map:mousepressed(x, y, button)
     end
