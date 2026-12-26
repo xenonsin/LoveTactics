@@ -32,12 +32,17 @@ function CloseButton.new(boxRight, boxTop)
     return self
 end
 
+-- `hidden` takes the button off the screen and out of the pointer's way while the panel keeps every
+-- call to it: a room hosted in a house sheet (ui/panels/house.lua) has the sheet's Back top-left, and
+-- a second way out in the other corner is one too many.
 function CloseButton:contains(px, py)
+    if self.hidden then return false end
     return px >= self.x and px <= self.x + self.w
         and py >= self.y and py <= self.y + self.h
 end
 
 function CloseButton:draw()
+    if self.hidden then return end
     if self.hovered then love.graphics.setColor(0.52, 0.24, 0.24) else Theme.set(Theme.panel2) end
     love.graphics.rectangle("fill", self.x, self.y, self.w, self.h, Theme.R, Theme.R)
     if self.hovered then love.graphics.setColor(0.78, 0.44, 0.44) else Theme.set(Theme.frame) end

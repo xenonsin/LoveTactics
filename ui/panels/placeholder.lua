@@ -57,7 +57,8 @@ function Placeholder:draw()
     love.graphics.printf("Coming soon.", self.boxX, self.boxY + 110, BOX_W, "center")
     Theme.set(Theme.muted)
     -- Show the glyph for the device last used: pad button only in gamepad mode, keyboard/mouse otherwise.
-    local hint = InputMode.pick("B to close", "Tap X to close", "Click X, or Esc to close")
+    local hint = (self.closeButton.hidden and InputMode.pick("B to leave", "Tap Back to leave", "Back, or Esc to leave")
+        or InputMode.pick("B to close", "Tap X to close", "Click X, or Esc to close"))
     love.graphics.printf(hint, self.boxX, self.boxY + BOX_H - 40, BOX_W, "center")
 
     self.closeButton:draw()
@@ -82,7 +83,10 @@ end
 function Placeholder:mousepressed(x, y, button)
     if button ~= 1 then return end
     -- The close button, or any click outside the panel box, dismisses the modal.
-    if self.closeButton:mousepressed(x, y, button) or not isInsideBox(self, x, y) then
+    -- Inside a house sheet the X is hidden and a press outside the box is not a way out either:
+    -- Back is (ui/panels/house.lua).
+    if self.closeButton:mousepressed(x, y, button)
+        or (not self.closeButton.hidden and not isInsideBox(self, x, y)) then
         self:close()
     end
 end

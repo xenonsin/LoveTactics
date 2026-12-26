@@ -125,7 +125,11 @@ function House:openTab(i)
         local function go()
             self.room = self.makeRoom(tab.room, function() self:requestLeave() end, tab.room.panel == "shop")
             if self.room and self.room.setMode and tab.mode then self.room:setMode(tab.mode) end
-            if self.room then self.room.onCycleTab = function(delta) self:cycleTab(delta) end end
+            if self.room then
+                self.room.onCycleTab = function(delta) self:cycleTab(delta) end
+                -- Back is the way out of the house; the room's own X would be a second one.
+                if self.room.closeButton then self.room.closeButton.hidden = true end
+            end
         end
         if self.beforeRoom then self.beforeRoom(tab.room, go) else go() end
     elseif tab.mode and self.room.setMode then

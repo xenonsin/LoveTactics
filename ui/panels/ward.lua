@@ -295,7 +295,8 @@ function Ward:draw()
     if not self:railed() then
         Theme.set(Theme.muted)
         love.graphics.setFont(self.bodyFont)
-        love.graphics.printf(InputMode.pick("B to close", "Tap X to close", "Click X, or Esc to close"),
+        love.graphics.printf((self.closeButton.hidden and InputMode.pick("B to leave", "Tap Back to leave", "Back, or Esc to leave")
+        or InputMode.pick("B to close", "Tap X to close", "Click X, or Esc to close")),
             self.colX, self.boxY + BOX_H - 34, self.colW, "center")
 
         self.closeButton:draw()
@@ -359,7 +360,10 @@ function Ward:mousepressed(x, y, button)
         if self.menu then self.menu:mousepressed(x, y, button) end
         return
     end
-    if self.closeButton:mousepressed(x, y, button) or not isInsideBox(self, x, y) then
+    -- Inside a house sheet the X is hidden and a press outside the box is not a way out either:
+    -- Back is (ui/panels/house.lua).
+    if self.closeButton:mousepressed(x, y, button)
+        or (not self.closeButton.hidden and not isInsideBox(self, x, y)) then
         self:close()
         return
     end
