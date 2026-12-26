@@ -136,7 +136,13 @@ local GUTTER_BOTTOM = 12 -- between the box and the bottom of the screen
 -- its source cell. Bought art is authored AT its display size (cells cluster at 16/32/48/64), so 64 is
 -- the only tile that takes 16, 32 and 64 at whole multiples -- see BattleMap's bodyScale. The 8x8 board
 -- is 512px, and the gutter under it (gutterRect) pays the 32px.
-local BOARD_TILE = 64
+--
+-- 64 -> 75 (the author's minimal-UI canvas, "Battle -- step 1", 2026-12-25: "I like how the minimal
+-- battle map takes up most of the height"). The board is 600 of the 608 between the columns and 83% of
+-- the screen's height where 512 was 71%, which on a phone is a 41px tile where it was 35. Art now lands
+-- at a fractional multiple of its cell -- the handheld space has drawn at 67 all along, so BattleMap's
+-- scaling already copes -- and the trade is taken knowingly: a tap target beats a whole multiple.
+local BOARD_TILE = 75
 -- Fixed board top, below the 3-line HUD; everything under the board is the gutter, and the gutter is
 -- the combat log. THE NUMBER IS SOLVED FOR THE LOG, not for the header's comfort:
 --
@@ -152,7 +158,12 @@ local BOARD_TILE = 64
 -- lines themselves; the measured faces are 30 / 22 / 16 tall (display 22, display 16, body 13), which
 -- with HUD_TITLE_Y and the rows battle.objectiveY / battle.hintY measure under it sums to exactly 84
 -- and leaves 4 clear.
-local BOARD_TOP = 88
+--
+-- ...WHICH WAS THE OLD ANSWER. Step 1 traded the log's five lines for the board's height: the name and
+-- the objective share one row (battle.hudInline), the hint sits under it, and the board starts at 50.
+-- The log keeps a two-line strip (720 - 650 - 8 = 62, so floor((62 - 16) / 19) = 2), which shows the
+-- latest blow and the one before it; the LOG tab still opens the whole record.
+local BOARD_TOP = 50
 -- ...on a DESKTOP, where the short axis has room to spare. A handheld's does not, and that -- not the
 -- font size -- is what made the game unplayable on a phone.
 --
@@ -189,7 +200,7 @@ end
 -- a constant y is a row printed on top of the one before it. In the desktop band the two functions
 -- return 42 (what wins the fight -- display 16, h 22) and 68 (the control hint -- body 13, h 16),
 -- which is what they were as constants.
-local HUD_TITLE_Y = 8      -- the encounter name (or the phase's, before the bell) -- display 22, h 30
+local HUD_TITLE_Y = 2      -- the encounter name (or the phase's, before the bell) -- display 22, h 30
 local AI_DELAY = 0.35 -- seconds between enemy actions, so each move is watchable
 -- Seconds a walking unit rests on every tile it steps onto, the destination included. A move is
 -- played out one tile at a time (see startWalk) rather than teleporting, so the route a unit takes
@@ -737,12 +748,52 @@ end
 -- column, where both the fight's name and its objective are wider than the space they are printed in.
 -- These return the old constants in the desktop band (8 + 30 + 4 = 42, 42 + 22 + 4 = 68); a row that
 -- wraps pushes what is under it down by what it actually took.
+-- ONE ROW FOR THE NAME AND THE OBJECTIVE (step 1): "Wild Boar · Defeat every enemy", the name in its
+-- own face and the goal after a dot, the word "Objective:" dropped because the row says it. Only over a
+-- desktop's board, and only when the pair fits; a handheld's narrow column, or a goal too long to share
+-- the row, falls back to the stacked rows below, so nothing is ever printed off the side.
+function battle.inlineGoal()
+    return (objectiveText(battle.arena and battle.arena.objective):gsub("^Objective: ", ""))
+end
+
+function battle.hudInline(w)
+    if Scale.inHandheldSpace then return false end
+    local row = battle.objectiveRow(w)
+    local need = titleFont:getWidth(battle.encounterName()) + hudFont:getWidth("  ·  ")
+        + hudFont:getWidth(battle.inlineGoal()) + row.fitW + 2 * 29
+    return need <= w
+end
+
+function battle.drawInlineLines(x, w)
+    local name, goal, sep = battle.encounterName(), battle.inlineGoal(), "  ·  "
+    local row = battle.objectiveRow(w)
+    local nameW, sepW, goalW = titleFont:getWidth(name), hudFont:getWidth(sep), hudFont:getWidth(goal)
+    local total = nameW + sepW + goalW + row.tailW
+    local sx = x + (w - total) / 2
+    local cy = HUD_TITLE_Y + titleFont:getHeight() / 2
+    Theme.crest(sx - 20, cy, 9)
+    Theme.crest(sx + total + 20, cy, 9)
+    love.graphics.setFont(titleFont)
+    Theme.set(Theme.accentAmber)
+    love.graphics.print(name, sx, HUD_TITLE_Y)
+    love.graphics.setFont(hudFont)
+    local gy = math.floor(cy - hudFont:getHeight() / 2 + 2)
+    Theme.set(Theme.muted)
+    love.graphics.print(sep, sx + nameW, gy)
+    Theme.set(Theme.ink)
+    love.graphics.print(goal, sx + nameW + sepW, gy)
+    if row.tailW > 0 then battle.drawObjectiveTail(row, sx + nameW + sepW + goalW, gy) end
+    love.graphics.setColor(1, 1, 1)
+end
+
 function battle.objectiveY(w)
+    if battle.hudInline(w) then return HUD_TITLE_Y end
     local _, lines = titleFont:getWrap(battle.encounterName(), w)
     return HUD_TITLE_Y + math.max(1, lines and #lines or 1) * titleFont:getHeight() + 4
 end
 
 function battle.hintY(w)
+    if battle.hudInline(w) then return HUD_TITLE_Y + titleFont:getHeight() end
     return battle.objectiveY(w) + battle.objectiveRow(w).h + 4
 end
 
@@ -5238,6 +5289,12 @@ function battle.speechRect()
     local _, by, _, bh = battle.map:boardRect()
     local x = LEFT_W + GUTTER_PAD
     local y = by + bh + GUTTER_GAP
+    -- STEP 1 TOOK THE STRIP (BOARD_TILE): 50 under the board where there was 100, which holds two
+    -- lines and crushes the bust. The left column's middle is empty for the whole fight -- the menu
+    -- above it, the docked readings stacked up from its foot -- so she speaks from there instead.
+    if Scale.HEIGHT - GUTTER_BOTTOM - y < 90 then
+        return { x = GUTTER_PAD, y = 196, w = LEFT_W - 2 * GUTTER_PAD, h = 240 }
+    end
     return {
         x = x, y = y,
         w = Scale.WIDTH - PANEL_W - GUTTER_PAD - x,
@@ -7548,6 +7605,11 @@ end
 -- the fight is and what it is won by is the whole basis of where to stand, so it is on screen while
 -- that decision is being made, at the same two y's it keeps once the bell rings.
 function battle.drawEncounterLines(boardX, boardW)
+    if battle.hudInline(boardW) then
+        battle.drawInlineLines(boardX, boardW)
+        if battle.isDraft then battle.drawControlHud(boardX, boardW) end
+        return
+    end
     love.graphics.setFont(titleFont)
     local name = battle.encounterName()
     local cx, cyTitle = boardX + boardW / 2, HUD_TITLE_Y + titleFont:getHeight() / 2

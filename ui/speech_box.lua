@@ -75,7 +75,15 @@ local MAX_SIZE, MIN_SIZE, ROWS = 22, 15, 2
 
 -- Left edge of the bust's column. Everything else in the box stops short of it, so one place decides
 -- where that column is.
+--
+-- A NARROW BOX HAS NO BUST COLUMN. The battle's desktop strip under the board went to 50 tall when the
+-- board grew (states/battle.lua, BOARD_TILE), so the mentor speaks from the left column instead, 288
+-- wide -- and a 118 portrait there leaves the line three words a row. Under NARROW the column is not
+-- reserved and the bust is not drawn; the name plate still says who is talking.
+SpeechBox.NARROW = 400
+
 function SpeechBox.bustLeft(x, w)
+    if w < SpeechBox.NARROW then return x + w end
     return x + w - SpeechBox.PAD - SpeechBox.PORTRAIT_W
 end
 
@@ -167,7 +175,7 @@ function SpeechBox.draw(x, y, w, h, opts)
 
     -- The bust IN FRONT of the box: drawn behind it the opaque fill swallows everything but a sliver
     -- of head.
-    if opts.bust then
+    if opts.bust and w >= SpeechBox.NARROW then
         drawBust(opts.portrait, opts.name,
             SpeechBox.bustLeft(x, w) + SpeechBox.PORTRAIT_W / 2, y + h - 8, h + 78, h - 16, alpha)
     end

@@ -8,7 +8,9 @@
 --                     struck it out of the mock)
 --   the quest board   the houses' postings (models/rift_quest.lua), up to four taken; each one names the
 --                     burden and the boon it puts on the run and the shelf it pays toward
---   who goes down     the four plates over the roster (ui/expedition_picker.lua), along the foot
+--   the company       the tray along the foot (ui/tray.lua), the strip every other screen wears; its
+--                     right-hand Bench opens who goes down (the four plates over the roster,
+--                     ui/expedition_picker.lua) as a screen of its own over this one
 --   Go down           the confirmation. Pressing it IS saying yes; there is no second ask
 --
 -- AND NOT THE ARMORY. "Ready the company" stood here and opened the whole loadout over the stair. The
@@ -19,9 +21,8 @@
 -- A WIPE DOES NOT LAND HERE. A beaten company wakes in the city (states/delve.lua's onLoss), where the
 -- Ward and the shelves are.
 --
--- Three inputs (the project standard). Mouse: click a posting to take or drop it, drag bodies onto the
--- plates, click Go down. Keyboard / pad: arrows walk Back, the postings and Go down; Tab or a shoulder
--- hands focus to the plates and back.
+-- Three inputs (the project standard). Mouse: click a posting to take or drop it, a chip or Bench to pick
+-- who goes down, click Go down. Keyboard / pad: arrows walk Back, the postings, Go down and Bench.
 
 local State = require("states")
 local Descent = require("models.descent")
@@ -33,7 +34,9 @@ local Theme = require("ui.theme")
 local InputMode = require("input_mode")
 local VendorIcons = require("ui.vendor_icons")
 local SeedReadout = require("ui.seed_readout") -- the numbers behind the stair, in a dev build only
-local Picker = require("ui.expedition_picker") -- four plates over the company; who goes down
+local Picker = require("ui.expedition_picker") -- four plates over the company; who goes down (the Bench)
+local Tray = require("ui.tray")                -- the company along the foot, as in town and in the rift
+local Injury = require("models.injury")
 local CoachBubble = require("ui.coach_bubble") -- the first visit's one instruction, pinned to Go down
 local TutorialNote = require("ui.panels.tutorial_note")
 local Locale = require("models.locale")
@@ -172,21 +175,82 @@ end
 -- Layout
 -- ---------------------------------------------------------------------------
 
--- Measured off the picker, which is the only thing that knows how tall the company is: it sits on the
--- screen's foot and everything above it takes what is left.
+-- THE BENCH: who goes down, as a screen of its own over the Gate (Back top-left, the plates over the
+-- roster under it). The picker owns no state, so closing it needs no commit: the plates ARE the run.
+local Bench = {}
+Bench.__index = Bench
+
+function Bench.new(onClose)
+    local self = setmetatable({}, Bench)
+    self.onClose = onClose
+    self.picker = Picker.new({ x = PAD + 72 + 20, y = 0, cols = 9, player = gate.player, run = gate.run })
+    self.picker.y = math.floor((H - self.picker:height()) / 2)
+    return self
+end
+
+function Bench:close()
+    if self.picker.held then self.picker.held = nil return true end
+    if self.onClose then self.onClose() end
+    return true
+end
+
+function Bench:draw()
+    Theme.drawMount(W, H)
+    local mx, my = Scale.toGame(love.mouse.getPosition())
+    gate.drawBack(InputMode.isMouse() and inside(BACK, mx, my), false)
+    love.graphics.setFont(fonts.title)
+    Theme.set(Theme.ink)
+    love.graphics.print("Bench", BACK.x + BACK.w + 20, 26)
+    love.graphics.setFont(fonts.body)
+    Theme.set(Theme.muted)
+    local going = #Descent.party(gate.run, gate.player)
+    love.graphics.print(("Who goes down: %d of %d. Drag a body onto a plate, or tap it."):format(going,
+        Descent.PARTY_MAX), self.picker.x, self.picker.y - 40)
+    self.picker:draw()
+    self.picker:drawHover()
+end
+
+function Bench:mousemoved(x, y) self.picker:mousemoved(x, y) end
+function Bench:mousepressed(x, y, b)
+    if b == 1 and inside(BACK, x, y) then return self:close() end
+    return self.picker:mousepressed(x, y, b)
+end
+function Bench:mousereleased(x, y, b) return self.picker:mousereleased(x, y, b) end
+function Bench:keypressed(key)
+    if key == "escape" or key == "backspace" then return self:close() end
+    return self.picker:keypressed(key)
+end
+function Bench:gamepadpressed(j, button)
+    if button == "b" or button == "back" then return self:close() end
+    return self.picker:gamepadpressed(j, button)
+end
+function Bench:cursorKind(x, y)
+    if inside(BACK, x, y) or self.picker:slotAt(x, y) or self.picker:rosterAt(x, y) then return "hand" end
+    return "arrow"
+end
+
+local function openBench()
+    gate.panel = Bench.new(function() gate.panel = nil end)
+end
+
+-- The tray sits on the screen's foot, Go down stands on it at the right, and the board takes what is left.
 function gate:build()
-    gate.picker = Picker.new({
-        x = PAD, y = 0, cols = 9,
-        player = gate.player, run = gate.run,
-        onChange = function() gate:build() end,
+    gate.tray = Tray.new({
+        members = function() return Descent.party(gate.run, gate.player) end,
+        tag = function(_, char)
+            local n = Injury.count(gate.player, char.id)
+            if n > 0 then return n == 1 and "Injured" or ("Injured x" .. n), Theme.accentWeapon end
+            return nil
+        end,
+        onChip = function() openBench() end,
+        right = "Bench",
+        onRight = openBench,
     })
-    gate.picker.y = H - 16 - gate.picker:height()
-    local bottom = gate.picker.y - 22
-    gate.keeperRect = { x = PAD, y = 100, w = KEEPER_W, h = bottom - 100 }
-    gate.go = { kind = "go", x = W - PAD - GO_W, y = H - 16 - GO_H, w = GO_W, h = GO_H }
+    gate.go = { kind = "go", x = W - PAD - GO_W, y = gate.tray.y - 16 - GO_H, w = GO_W, h = GO_H }
+    gate.keeperRect = { x = PAD, y = 100, w = KEEPER_W, h = gate.tray.y - 16 - 100 }
     gate.gridTop = 176
+    local bottom = gate.go.y - 20
     gate.tileH = math.floor((bottom - gate.gridTop - TILE_GAP) / 2)
-    gate.focus = gate.focus or "board"
 end
 
 local function tileRect(i)
@@ -196,7 +260,7 @@ local function tileRect(i)
         w = tw, h = gate.tileH }
 end
 
--- Every target in focus order: Back, the postings, Go down.
+-- Every target in focus order: Back, the postings, Go down, Bench.
 local function targets()
     local list = { { kind = "back", x = BACK.x, y = BACK.y, w = BACK.w, h = BACK.h } }
     for i, p in ipairs(postings()) do
@@ -205,6 +269,8 @@ local function targets()
         list[#list + 1] = r
     end
     list[#list + 1] = gate.go
+    local rr = gate.tray and gate.tray:rightRect()
+    if rr then list[#list + 1] = { kind = "bench", x = rr.x, y = rr.y, w = rr.w, h = rr.h } end
     return list
 end
 
@@ -220,6 +286,7 @@ local function press(t)
     if t.kind == "back" then return toCity() end
     if t.kind == "post" then return toggle(t.posting) end
     if t.kind == "go" then return goDown() end
+    if t.kind == "bench" then return openBench() end
 end
 
 -- ---------------------------------------------------------------------------
@@ -279,7 +346,7 @@ local function focusRing(r)
     love.graphics.setLineWidth(1)
 end
 
-local function drawBack(hot, focused)
+function gate.drawBack(hot, focused)
     local b = BACK
     Theme.set(Theme.panel)
     love.graphics.rectangle("fill", b.x, b.y, b.w, b.h, Theme.R, Theme.R)
@@ -373,13 +440,15 @@ function gate.draw()
     local mx, my = Scale.toGame(love.mouse.getPosition())
     local mouse = InputMode.isMouse() and not gate.panel
     local list = targets()
-    local cursor = gate.cursor or #list
+    local goIndex = #list
+    for i, t in ipairs(list) do if t.kind == "go" then goIndex = i end end
+    local cursor = gate.cursor or goIndex
     local function state(t, i)
-        return mouse and inside(t, mx, my), (not InputMode.isMouse()) and gate.focus == "board" and cursor == i
+        return mouse and inside(t, mx, my), (not InputMode.isMouse()) and cursor == i
     end
 
     -- The top bar: Back, the screen's name, the record and the purse.
-    drawBack(state(list[1], 1))
+    gate.drawBack(state(list[1], 1))
     love.graphics.setFont(fonts.title)
     Theme.set(Theme.ink)
     love.graphics.print(gate.posting and (gate.posting.name or "The Quest") or "The Gate", BACK.x + BACK.w + 20, 26)
@@ -418,36 +487,20 @@ function gate.draw()
         if t.kind == "post" then drawPosting(t, state(t, i)) end
     end
 
-    -- The company along the foot, and Go down beside it.
-    if #(p.roster or {}) == 0 then
-        love.graphics.setFont(fonts.body)
-        Theme.set(Theme.muted)
-        love.graphics.print("Nobody.", PAD, gate.picker.y)
-    else
-        gate.picker:draw()
-        if not InputMode.isMouse() and gate.focus == "picker" then
-            local ph = gate.picker:height()
-            focusRing({ x = gate.picker.x, y = gate.picker.y, w = 9 * 88 - 12, h = ph })
-        end
+    -- The company along the foot, and Go down standing on it.
+    gate.tray:draw()
+    if list[#list].kind == "bench" then
+        local _, f = state(list[#list], #list)
+        if f then focusRing(list[#list]) end
     end
-    local going = #Descent.party(gate.run, gate.player)
-    love.graphics.setFont(fonts.body)
-    Theme.set(Theme.ink)
-    local summary
-    if boardOn() then
-        local n = #RiftQuest.taken(gate.player)
-        summary = n == 0 and "No quests taken" or ("Taking " .. n .. " quest" .. (n == 1 and "" or "s"))
-    end
+    -- No summary beside Go down: the tray shows who is going, and the board's head counts the quests.
     local g = gate.go
-    if summary then love.graphics.printf(summary, g.x - 120, g.y - 62, g.w + 120, "right") end
-    Theme.set(Theme.muted)
-    love.graphics.printf(("%d of %d going down"):format(going, Descent.PARTY_MAX), g.x - 120, g.y - 34, g.w + 120, "right")
-    drawGo(state(g, #list))
+    drawGo(state(g, goIndex))
 
     if gate.message then
         love.graphics.setFont(fonts.body)
         Theme.set(Theme.accentAmber)
-        love.graphics.printf(gate.message, BOARD_X, g.y - 100, BOARD_W, "right")
+        love.graphics.printf(gate.message, BOARD_X, g.y - 18 - fonts.body:getHeight(), BOARD_W, "right")
     end
 
     -- THE FIRST VISIT'S ONE INSTRUCTION, pinned to Go down and spent by the deed (descend).
@@ -456,7 +509,6 @@ function gate.draw()
         CoachBubble.draw(text, { x = g.x, y = g.y, w = g.w, h = g.h }, { prefer = "left", key = key })
     end
 
-    if not gate.panel then gate.picker:drawHover() end
     love.graphics.setColor(1, 1, 1)
     if gate.panel then gate.panel:draw() end
     SeedReadout.draw(gate.player, gate.run)
@@ -473,34 +525,35 @@ end
 
 function gate.mousemoved(x, y, dx, dy)
     if gate.panel then return route("mousemoved", x, y, dx, dy) end
-    gate.picker:mousemoved(x, y)
+    gate.tray:mousemoved(x, y)
 end
 
 function gate.mousepressed(x, y, b)
     if gate.panel then return route("mousepressed", x, y, b) end
-    if gate.picker:mousepressed(x, y, b) then return true end
-    if b == 1 then press(targetAt(x, y)) end
+    if b == 1 then
+        local t = targetAt(x, y)
+        if t then return press(t) end
+    end
+    if gate.tray:mousepressed(x, y, b) then return true end
 end
 
 function gate.mousereleased(x, y, b)
     if gate.panel then return route("mousereleased", x, y, b) end
-    return gate.picker:mousereleased(x, y, b)
 end
 
 function gate.wheelmoved(dx, dy) return route("wheelmoved", dx, dy) end
 
 function gate:cursorKind(x, y)
     if gate.panel then return gate.panel.cursorKind and gate.panel:cursorKind(x, y) or "arrow" end
-    return targetAt(x, y) and "hand" or "arrow"
-end
-
-local function toggleFocus()
-    gate.focus = (gate.focus == "picker") and "board" or "picker"
-    return true
+    return (targetAt(x, y) or gate.tray:isHot(x, y)) and "hand" or "arrow"
 end
 
 local function moveCursor(d)
-    local n = #targets()
+    local list = targets()
+    local n = #list
+    if not gate.cursor then
+        for i, t in ipairs(list) do if t.kind == "go" then gate.cursor = i end end
+    end
     gate.cursor = (((gate.cursor or n) - 1 + d) % n) + 1
 end
 
@@ -509,34 +562,35 @@ function gate.textinput(t)
 end
 
 local function leave()
-    -- A held body is put down before the screen is left, or Escape would mean two things at once.
-    if gate.picker and gate.picker.held then gate.picker.held = nil return true end
     return toCity()
+end
+
+local function pressCursor()
+    local list = targets()
+    local i = gate.cursor
+    if not i then for j, t in ipairs(list) do if t.kind == "go" then i = j end end end
+    press(list[i or #list])
 end
 
 function gate.keypressed(key)
     if gate.panel then return route("keypressed", key) end
     if key == "escape" then return leave() end
-    if key == "tab" then return toggleFocus() end
-    if gate.focus == "picker" then return gate.picker:keypressed(key) end
+    if key == "tab" then return openBench() end
     if key == "left" or key == "up" or key == "a" or key == "w" then moveCursor(-1)
     elseif key == "right" or key == "down" or key == "d" or key == "s" then moveCursor(1)
     elseif key == "return" or key == "space" or key == "kpenter" then
-        local list = targets()
-        press(list[gate.cursor or #list])
+        pressCursor()
     end
 end
 
 function gate.gamepadpressed(joystick, button)
     if gate.panel then return route("gamepadpressed", joystick, button) end
-    if button == "leftshoulder" or button == "rightshoulder" then return toggleFocus() end
+    if button == "x" then return openBench() end
     if button == "b" then return leave() end
-    if gate.focus == "picker" then return gate.picker:gamepadpressed(joystick, button) end
     if button == "dpleft" or button == "dpup" then moveCursor(-1)
     elseif button == "dpright" or button == "dpdown" then moveCursor(1)
     elseif button == "a" then
-        local list = targets()
-        press(list[gate.cursor or #list])
+        pressCursor()
     end
 end
 

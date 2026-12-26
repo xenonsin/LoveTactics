@@ -130,11 +130,20 @@ return {
                 assert(b.hintY(188) > b.hintY(608),
                     "the hint sits at the same row whether the objective wrapped or not -- it is "
                     .. "being printed through the line above it")
+                -- The name's row starts at 2 (HUD_TITLE_Y). Over a desktop board the objective may share
+                -- that row (battle.hudInline, the minimal-UI pass's step 1); then it is the HINT that
+                -- has to clear the name's block. Stacked, the objective has to clear it itself.
                 for _, w in ipairs(WIDTHS) do
-                    assert(b.hintY(w) >= b.objectiveY(w) + b.objectiveRow(w).h,
-                        "the hint's row is inside the objective's block at " .. w)
-                    assert(b.objectiveY(w) >= 8 + face:getHeight(),
-                        "the objective's row is inside the name's block at " .. w)
+                    if b.hudInline(w) then
+                        assert(b.objectiveY(w) == 2, "an inline objective left the name's row at " .. w)
+                        assert(b.hintY(w) >= 2 + face:getHeight(),
+                            "the hint's row is inside the name-and-objective row at " .. w)
+                    else
+                        assert(b.hintY(w) >= b.objectiveY(w) + b.objectiveRow(w).h,
+                            "the hint's row is inside the objective's block at " .. w)
+                        assert(b.objectiveY(w) >= 2 + face:getHeight(),
+                            "the objective's row is inside the name's block at " .. w)
+                    end
                 end
                 -- ...and the name's own block is measured too: a long name wraps and pushes the
                 -- objective down rather than having the objective printed across it.
