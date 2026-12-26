@@ -432,7 +432,15 @@ end
 function Dialogue:sourceSegments()
     if not self.sourcePath then return nil end
     local name = self.sourcePath:match("([^/]+)$") or self.sourcePath
-    return { { glyph = "F2", label = name, color = Theme.cursor } }
+    -- A NARROW BOX (a lesson's opening, speaking from the battle's left column) has no room for the
+    -- file name beside Advance and Skip: the name gives way to a bare "edit", so the pills never
+    -- print over each other. The key still opens the same file.
+    local room = (self.overScene and (self:sideBustLeft() - SIDE_PAD - self.boxX) or (self.boxW - 24)) - 28
+    local full = { { glyph = "F2", label = name, color = Theme.cursor } }
+    if ButtonPrompt.width(full) + 24 + ButtonPrompt.width(self:hintSegments()) > room then
+        return { { glyph = "F2", label = "edit", color = Theme.cursor } }
+    end
+    return full
 end
 
 -- Its clickable rect, measured off the same row the hints are drawn on. Padded a little vertically
