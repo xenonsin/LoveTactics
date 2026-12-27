@@ -418,7 +418,9 @@ end
 -- EQUIP_GATE_PARKED is true this is canCarry alone -- anyone wears anything again. The requirement is
 -- still computed (Character.levelRequirement) for whoever wants to read it.
 -- UN-PARKED 2026-12-22 with classes: a piece above rung 0 needs its wearer at that class level again.
-Character.EQUIP_GATE_PARKED = false
+-- PARKED AGAIN 2026-12-26 (the author): finding a piece in the rift and being refused it by a class
+-- requirement felt bad, so every body wears every item. Classes stay live; only this gate is down.
+Character.EQUIP_GATE_PARKED = true
 
 function Character.canEquip(char, item)
     local ok, why = Character.canCarry(char, item)

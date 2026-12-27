@@ -19,7 +19,7 @@ return {
     type = "utility",
     tags = { "charm", "magical" },
     class = "spellbreaker",
-    unlockLevel = 9,
+    unlockLevel = 10,
     traits = { "trait_spell_eater" },
     -- anti-magic as absorption -- the item is the resistance
     bonus = { magicDefense = 3 },

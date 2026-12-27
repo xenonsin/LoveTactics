@@ -32,8 +32,8 @@ return {
     type = "ability",
     tags = { "arcane", "utility" },
     class = "mage",
-    price = 520,
-    unlockLevel = 10,
+    price = 565,
+    unlockLevel = 11,
     activeAbility = {
         target = "enemy",
         range = 3,

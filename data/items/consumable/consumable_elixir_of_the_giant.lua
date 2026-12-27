@@ -13,8 +13,8 @@ return {
     type = "consumable",
     tags = { "ice" }, -- no "magical": the cold is chemistry
     class = "alchemist",
-    price = 140,
-    unlockLevel = 6,
+    price = 100,
+    unlockLevel = 4,
     activeAbility = {
         target = "enemy",
         range = 3,

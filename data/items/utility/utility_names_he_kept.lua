@@ -28,7 +28,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "knight",
-    unlockLevel = 2,
+    unlockLevel = 3,
     bonus = { defense = Curve.ramp(1, 11),
               stamina = Curve.ramp(3, 13) },
 }

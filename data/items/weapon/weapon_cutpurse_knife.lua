@@ -21,7 +21,7 @@ return {
     type = "weapon",
     tags = { "dagger", "pierce", "physical", "guile", "melee" },
     class = "rogue",
-    unlockLevel = 12,
+    unlockLevel = 13,
     activeAbility = {
         target = "enemy",
         range = 1,

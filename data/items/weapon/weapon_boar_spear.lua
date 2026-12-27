@@ -21,7 +21,7 @@ return {
     tags = { "spear", "pierce", "physical", "melee" },
     hands = 2, -- a two-handed polearm, as every spear is
     class = "knight",
-    unlockLevel = 14,
+    unlockLevel = 15,
     activeAbility = {
         target = "tile",
         allowOccupied = true,

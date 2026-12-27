@@ -27,7 +27,7 @@ return {
     type = "weapon",
     tags = { "wand", "magical", "lightning", "ranged" },
     class = "mage",
-    unlockLevel = 5,
+    unlockLevel = 6,
     activeAbility = {
         target = "enemy",
         range = 3,

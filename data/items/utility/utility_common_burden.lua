@@ -18,6 +18,6 @@ return {
     type = "utility",
     tags = { "charm", "dark", "morale" },
     class = "shaman",
-    unlockLevel = 4,
+    unlockLevel = 6,
     traits = { "trait_common_burden" },
 }

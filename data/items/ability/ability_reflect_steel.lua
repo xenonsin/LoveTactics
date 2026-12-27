@@ -20,8 +20,8 @@ return {
     type = "ability",
     tags = { "holy", "protective" },
     class = "priest",
-    price = 390,
-    unlockLevel = 7,
+    price = 345,
+    unlockLevel = 6,
     activeAbility = {
         target = "ally", -- includes the caster (a unit is its own ally)
         support = true,

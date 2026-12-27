@@ -16,7 +16,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "knight",
-    unlockLevel = 3,
+    unlockLevel = 6,
     traits = { "trait_rampart_buckle" },
     traitParams = { barrier = Curve.ramp(3, 13) },
     bonus = { magicDefense = Curve.ramp(1, 11) },

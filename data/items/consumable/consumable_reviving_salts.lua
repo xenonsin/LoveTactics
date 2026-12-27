@@ -24,7 +24,7 @@ return {
     type = "consumable",
     tags = { "salts", "restorative" },
     class = "alchemist",
-    price = 225,
+    price = 65,
     unlockLevel = 2, -- a standing item (2026-10-15): the Necromancer deed is \"revive allies 15 times\", and a gate on the one revive a company can carry would price a need
     activeAbility = {
         target = "tile",

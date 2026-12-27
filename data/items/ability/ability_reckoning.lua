@@ -31,8 +31,8 @@ return {
     type = "ability",
     tags = { "holy", "impact" },
     class = "crusader",
-    price = 345,
-    unlockLevel = 6,
+    price = 475,
+    unlockLevel = 9,
     -- Shallower than either crusader charm on purpose: the spender opens the pool, the charms deepen it
     -- (Combat.chargeDef merges -- highest max wins, `from` unions).
     charge = { key = "zeal", from = { "kill", "healDone" }, max = 5 },
@@ -41,7 +41,7 @@ return {
         range = 1,
         speed = 5,
         cost = { stat = "stamina", amount = 8 },
-        damage = Curve.ramp(10, 20),
+        damage = Curve.ramp(12, 22),
         unlock = {
             when = function(unit) return require("models.combat").chargePool(unit, "zeal") >= 1 end,
             text = "Bank Zeal by felling and healing",

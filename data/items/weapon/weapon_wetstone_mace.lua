@@ -22,7 +22,7 @@ return {
     type = "weapon",
     tags = { "mace", "impact", "physical", "lightning", "melee" },
     class = "knight",
-    unlockLevel = 10,
+    unlockLevel = 12,
     activeAbility = {
         target = "enemy",
         range = 1,

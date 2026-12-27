@@ -24,6 +24,6 @@ return {
     type = "utility",
     tags = { "charm", "fire" },
     class = "champion",
-    unlockLevel = 6,
+    unlockLevel = 8,
     traits = { "trait_coalsong" },
 }

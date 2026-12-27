@@ -20,7 +20,7 @@ return {
     tags = { "greatsword", "slash", "physical", "melee" },
     hands = 2,
     class = "fighter",
-    unlockLevel = 14,
+    unlockLevel = 15,
     activeAbility = {
         target = "tile",
         allowOccupied = true,

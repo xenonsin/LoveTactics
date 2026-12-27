@@ -137,7 +137,10 @@ The codebase is organized into layers loaded via `require()`. See
   **climbing out only at a stair**, so a run ends at a stair or a wipe and both count. A floor reads at tier
   2N on the old 15-floor axis (`Delve.tierOf`), so danger, drop band and the 0-15 ladder are unchanged.
   **Relics, Experience and classes are un-parked** (`Relic.PARKED`, `Experience.PARKED`,
-  `Class.CHANGE_PARKED`, `Class.TECHNIQUE_PARKED`, `Character.EQUIP_GATE_PARKED` all false), so the
+  `Class.TECHNIQUE_PARKED` all false; **since 2026-12-26 changing class, the equip gate and a shelf's class
+  gates are parked again -- `Class.CHANGE_PARKED`, `Character.EQUIP_GATE_PARKED`, `Vendor.CLASS_GATE_PARKED`
+  all true: a body keeps its class, every body wears every item, and only a house's completed quests open
+  its shelf; the class-unlock deeds became deed goals on the house quests**), so the
   paragraphs below on the board, the hunts and "a level is a quest won" describe PARKED systems. The
   generals speak Hades-style off `data/boss_lines/` (`models/boss_lines.lua`): the circle's scene first,
   then a line per meeting; the author writes them, and every slot is a `[Placeholder: ...]` until then.

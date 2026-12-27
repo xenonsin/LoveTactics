@@ -23,7 +23,7 @@ return {
     type = "armor",
     tags = { "cloth", "ice" },
     class = "alchemist",
-    unlockLevel = 3,
+    unlockLevel = 2,
     bonus = {
         magicDefense = Curve.ramp(3, 13),
         statusResist = 3,

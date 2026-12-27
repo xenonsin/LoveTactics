@@ -26,7 +26,7 @@ return {
     type = "utility",
     tags = { "charm", "ward" },
     class = "alchemist",
-    unlockLevel = 4,
+    unlockLevel = 3,
     traits = { "trait_jealous_resin" },
     -- a coating that refuses to let go of anything
     bonus = { defense = 2 },

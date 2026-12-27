@@ -24,7 +24,7 @@ return {
     type = "weapon",
     tags = { "censer", "impact", "physical", "light", "melee" },
     class = "priest",
-    unlockLevel = 7,
+    unlockLevel = 8,
     incense = {
         hazard = "hazard_witchlight",
         radius = 1,

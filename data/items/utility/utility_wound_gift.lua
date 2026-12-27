@@ -13,7 +13,7 @@ return {
     type = "utility",
     tags = { "trinket" },
     class = "barbarian",
-    unlockLevel = 4,
+    unlockLevel = 9,
     aura = {
         appliesTo = { "ability" },
         bloodPay = true,

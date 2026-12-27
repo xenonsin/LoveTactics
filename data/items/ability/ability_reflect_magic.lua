@@ -20,8 +20,8 @@ return {
     type = "ability",
     tags = { "arcane", "protective" },
     class = "mage",
-    price = 475,
-    unlockLevel = 9,
+    price = 520,
+    unlockLevel = 10,
     activeAbility = {
         target = "ally", -- includes the caster (a unit is its own ally)
         support = true,

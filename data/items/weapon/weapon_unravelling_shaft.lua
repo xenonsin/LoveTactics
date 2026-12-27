@@ -35,7 +35,7 @@ return {
     tags = { "bow", "pierce", "physical", "ranged" },
     hands = 2,
     class = "hunter",
-    unlockLevel = 12,
+    unlockLevel = 11,
     activeAbility = {
         target = "tile",       -- the square, not the body: the ground is what is being bought
         allowOccupied = true,  -- and a square somebody is standing on is still a square (see above)

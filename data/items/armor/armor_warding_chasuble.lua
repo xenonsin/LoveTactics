@@ -14,7 +14,7 @@ return {
     type = "utility",
     tags = { "holy" },
     class = "priest",
-    unlockLevel = 12,
+    unlockLevel = 6,
     traits = { "trait_brimming" },
     bonus = { magicDefense = 2 },
 }

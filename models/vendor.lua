@@ -161,6 +161,10 @@ end
 -- (IT TOOK AN `id` FIRST, and does not now. The id was only ever there to look the item up in the
 -- `found` set; with that gate gone the parameter read nothing, and a parameter nothing reads is how a
 -- caller comes to pass the wrong thing in it and never find out.)
+-- While true, no shelf greys a ware for its CLASS (unlocked or grown): a house's completed quests are
+-- the only thing that opens its rack (Quest.shelfRung). Parked 2026-12-26 by the author.
+Vendor.CLASS_GATE_PARKED = true
+
 function Vendor.lockReason(item, rung, unlocked, levels, id)
     if not item then return nil end
     -- TWO NUMBERS THAT USED TO BE ONE, and they still have to part -- but they part the other way round
@@ -210,6 +214,9 @@ function Vendor.lockReason(item, rung, unlocked, levels, id)
     if disciplineLevel and ((levels and levels[class] or 0) < disciplineLevel) then
         classLocked = true
     end
+    -- CLASS GATES ON A SHELF ARE PARKED (2026-12-26, the author): class levels do not decide what a
+    -- shelf stocks; the house's completed quests do, through the rung gate below alone.
+    if Vendor.CLASS_GATE_PARKED then classLocked = false end
     -- THE THIRD REFUSAL IS GONE, and it is worth saying what it was. A found ware used to be shut until
     -- the company had CARRIED ONE OUT -- `lockReason = "undiscovered"`, a named silhouette with the
     -- depth it falls at where its price would go -- on the argument that a house should be a record of

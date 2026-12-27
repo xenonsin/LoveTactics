@@ -25,7 +25,7 @@ return {
     tags = { "longbow", "pierce", "physical", "ranged" },
     hands = 2, -- two-handed, like every bow
     class = "hunter",
-    unlockLevel = 3,
+    unlockLevel = 4,
     activeAbility = {
         description = "Increase damage by 25% per extra tick held, up to three.",
         target = "enemy",

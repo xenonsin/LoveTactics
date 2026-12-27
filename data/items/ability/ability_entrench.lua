@@ -11,8 +11,8 @@ return {
     type = "ability",
     tags = { "physical" },
     class = "knight",
-    price = 300,
-    unlockLevel = 6,
+    price = 210,
+    unlockLevel = 3,
     activeAbility = {
         target = "self",
         range = 0,

@@ -25,6 +25,6 @@ return {
     type = "utility",
     tags = { "charm", "dark" },
     class = "assassin",
-    unlockLevel = 6,
+    unlockLevel = 8,
     traits = { "trait_the_offered_place" },
 }

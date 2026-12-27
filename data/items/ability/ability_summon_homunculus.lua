@@ -11,8 +11,8 @@ return {
     type = "ability",
     tags = { "summon", "poison" },
     class = "alchemist",
-    price = 695,
-    unlockLevel = 14,
+    price = 610,
+    unlockLevel = 12,
     activeAbility = {
         -- THE AI CAN LAY THIS NOW (2026-10-09): its mark is open ground, which the planner never offered a
         -- cast until `aiAims` names the cells worth trying (models/ai_aims.lua), and a plant that lands no

@@ -24,7 +24,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "barbarian", -- deeper cut of the shelf: buyable only once the barbarian gate is cleared
-    unlockLevel = 5,
+    unlockLevel = 7,
     traits = { "trait_blood_fever" },
     -- THE BARBARIAN'S BLOOD PRICE (docs/engines.md, 2026-11-18): the strap counts only the bodies its
     -- bearer put down, so it scales with the kills a build makes rather than with how badly the fight goes.

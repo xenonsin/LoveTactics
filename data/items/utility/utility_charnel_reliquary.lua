@@ -19,7 +19,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "necromancer", -- deeper cut of the shelf: buyable only once the necromancer gate is cleared
-    unlockLevel = 8,
+    unlockLevel = 12,
     -- THE NECROMANCER'S MULTIPLIER (docs/engines.md, 2026-11-18): every corpse is worth more to the burst.
     traits = { "trait_deaths_dividend", "trait_charnel_tithe" },
     -- it banks Power per body; the reliquary itself only wards

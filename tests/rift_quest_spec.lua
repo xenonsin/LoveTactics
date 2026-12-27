@@ -66,7 +66,8 @@ return {
                     assert(#board == RiftQuest.BOARD_SIZE, "four postings")
                     for _, q in ipairs(board) do
                         assert(RiftQuest.BURDENS[q.burden.id] and RiftQuest.BOONS[q.boon.id], "a burden and a boon")
-                        assert(q.goal.kind == "fight" or q.goal.kind == "guardian" or q.goal.kind == "elites",
+                        assert(q.goal.kind == "fight" or q.goal.kind == "guardian" or q.goal.kind == "elites"
+                            or q.goal.kind == "deed",
                             "a goal of the approved kinds")
                         assert(#q.title <= RiftQuest.TITLE_MAX, "title too long: " .. q.title)
                         assert(q.title:match("^Floor %d"), "the title leads with the floor: " .. q.title)
@@ -298,6 +299,52 @@ return {
             assert(#back.questBoard.postings == #board, "the board")
             assert(back.questBoard.postings[2].taken == true, "taken stays taken")
             assert(back.questBoard.postings[2].title == board[2].title, "re-dressed")
+        end)
+    end },
+
+    { name = "a deed goal asks the house's own class deeds, counts the company's tally from its floor, and saves", fn = function()
+        -- 2026-12-26: changing class is parked, so the deeds that unlocked a class are a house's quest goals.
+        local Class = require("models.class")
+        for _, house in ipairs(RiftQuest.HOUSES) do
+            local deeds = RiftQuest.deedsFor(house)
+            assert(#deeds >= 2, house .. " has fewer than two deeds to ask")
+            for _, d in ipairs(deeds) do
+                assert(RiftQuest.DEED_TEXT[d.deed] and d.count >= 1, house .. " deals an unworded deed " .. d.deed)
+                local t = RiftQuest.titleOf({ kind = "deed", floor = 8, deed = d.deed, count = d.count })
+                assert(#t <= RiftQuest.TITLE_MAX, "title too long: " .. t)
+            end
+        end
+        local melee = RiftQuest.deedsFor("colosseum")[1]
+        assert(melee.deed == "killMelee", "the Colosseum leads with its own class's deed")
+        assert(melee.count == math.ceil(Class.requirements.fighter.count * RiftQuest.DEED_SHARE), "a run asks the share")
+
+        local p = company()
+        local q = posting("d1", "colosseum", { kind = "deed", floor = 2, deed = "killMelee", count = 3 }, "hp", "gold")
+        local run = { floor = 1, quests = { { posting = q, met = false, elites = 0, deeds = 0 } } }
+        RiftQuest.noteWin(run, { kind = "fight" }, "fight", { killMelee = 5 })
+        assert(run.quests[1].deeds == 0, "a deed above the goal's floor does not count")
+        run.floor = 2
+        RiftQuest.noteWin(run, { kind = "fight" }, "fight", { killMelee = 2, killSpell = 4 })
+        assert(not run.quests[1].met and RiftQuest.progressText(run.quests[1]) == "2 of 3", "counted, not met")
+        RiftQuest.noteWin(run, { kind = "fight" }, "fight", { killMelee = 1 })
+        assert(run.quests[1].met, "met at the count")
+
+        p.questBoard = { trip = 0, postings = { q } }
+        local back = RiftQuest.restoreBoard(RiftQuest.snapshotBoard(p.questBoard))
+        assert(back.postings[1].goal.deed == "killMelee" and back.postings[1].goal.count == 3, "a deed goal survives a save")
+    end },
+
+    { name = "about half the board's postings are deed goals", fn = function()
+        withAllOpen(function()
+            local deeds, total = 0, 0
+            for seed = 1, 60 do
+                local p = company(seed)
+                for _, posting in ipairs(RiftQuest.board(p)) do
+                    total = total + 1
+                    if posting.goal.kind == "deed" then deeds = deeds + 1 end
+                end
+            end
+            assert(deeds > total * 0.3 and deeds < total * 0.7, ("deeds %d of %d"):format(deeds, total))
         end)
     end },
 }

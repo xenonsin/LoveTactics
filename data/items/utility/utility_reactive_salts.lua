@@ -9,7 +9,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "bombardier",
-    unlockLevel = 5,
+    unlockLevel = 7,
     traits = { "trait_reactive_blasts" },
     bonus = { skill = 1 },
 }

@@ -13,8 +13,8 @@ return {
     type = "ability",
     tags = { "lightning", "magical" },
     class = "mage",
-    price = 695,
-    unlockLevel = 14,
+    price = 170,
+    unlockLevel = 2,
     charge = { key = "storm", from = { "turnTaken" }, max = 3 },
     activeAbility = {
         target = "self",

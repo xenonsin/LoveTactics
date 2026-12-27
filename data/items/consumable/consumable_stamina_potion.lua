@@ -15,7 +15,7 @@ return {
     type = "consumable",
     tags = { "potion", "restorative" },
     class = "alchemist",
-    price = 30,
+    price = 65,
     unlockLevel = 2,
     activeAbility = {
         target = "ally", -- includes the user (a unit is its own ally)

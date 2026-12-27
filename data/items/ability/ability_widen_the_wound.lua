@@ -9,8 +9,8 @@ return {
     type = "ability",
     tags = { "physical" },
     class = "rogue",
-    price = 240,
-    unlockLevel = 7,
+    price = 210,
+    unlockLevel = 3,
     activeAbility = {
         target = "enemy",
         range = 1,

@@ -12,7 +12,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "mage",
-    unlockLevel = 3,
+    unlockLevel = 4,
     maxBonus = { mana = Curve.ramp(12) },
     -- a deeper pool is more castings
     bonus = { magicDamage = 1 },

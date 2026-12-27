@@ -12,8 +12,8 @@ return {
     type = "ability",
     tags = { "impact", "physical" },
     class = "fighter",
-    price = 610,
-    unlockLevel = 12,
+    price = 565,
+    unlockLevel = 11,
     activeAbility = {
         target = "enemy",
         range = 1,

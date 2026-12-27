@@ -14,7 +14,7 @@ return {
     tags = { "trinket" },
     class = "barbarian",
     grade = 0.90,
-    unlockLevel = 12,
+    unlockLevel = 13,
     charge = { key = "blood", from = { "selfWound" }, max = 4 },
     traits = { "trait_sanguine_font" },
     bonus = { damage = 1 },

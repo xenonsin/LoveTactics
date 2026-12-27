@@ -34,7 +34,7 @@ return {
     -- something a house BREWS, and envy's shelf is the throwables and the ground they leave behind.
     -- The counter-to-your-own-trick reading is a nice line; the mixing bench is the item.
     class = "alchemist",
-    price = 30,
+    price = 65,
     unlockLevel = 2,
     maxStack = 3,
     activeAbility = {

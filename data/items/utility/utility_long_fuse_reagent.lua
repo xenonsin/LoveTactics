@@ -14,7 +14,7 @@ return {
     type = "utility",
     tags = { "arcane" },
     class = "alchemist",
-    unlockLevel = 8,
+    unlockLevel = 9,
     aura = {
         appliesTo = { "consumable" }, -- only the throwables it sits beside
         rangeBonus = { 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2 },               -- added to the neighbor consumable's ability range

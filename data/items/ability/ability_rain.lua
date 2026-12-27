@@ -10,8 +10,8 @@ return {
     sprite = "assets/items/ability_rain.png",
     type = "ability",
     class = "mage",
-    price = 345,
-    unlockLevel = 6,
+    price = 390,
+    unlockLevel = 7,
     tags = { "water", "magical" },
     activeAbility = {
         target = "tile",

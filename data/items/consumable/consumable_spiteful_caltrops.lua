@@ -19,8 +19,8 @@ return {
     type = "consumable",
     tags = { "caltrop" },
     class = "rogue",
-    price = 225,
-    unlockLevel = 11,
+    price = 210,
+    unlockLevel = 10,
     activeAbility = {
         target = "tile",
         allowOccupied = true,

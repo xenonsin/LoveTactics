@@ -17,8 +17,8 @@ return {
     type = "ability",
     tags = { "impact", "physical", "melee" },
     class = "knight",
-    price = 345,
-    unlockLevel = 6,
+    price = 430,
+    unlockLevel = 8,
     activeAbility = {
         target = "enemy",
         range = 1,

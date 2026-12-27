@@ -26,7 +26,7 @@ return {
     type = "utility",
     tags = { "arcane" },
     class = "mage",
-    unlockLevel = 2,
+    unlockLevel = 3,
     traits = { "trait_gleaning" },
     activeAbility = {
         target = "tile",

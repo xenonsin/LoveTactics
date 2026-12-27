@@ -13,7 +13,7 @@ return {
     type = "utility",
     tags = { "arcane" },
     class = "mage",
-    unlockLevel = 6,
+    unlockLevel = 8,
     bonus = { magicDamage = Curve.ramp(10), magicDefense = Curve.ramp(5, 15) },
     resist = { magical = 4 },
 }

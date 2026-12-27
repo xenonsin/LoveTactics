@@ -22,7 +22,7 @@ return {
     type = "utility",
     tags = { "charm", "control" },
     class = "warden",
-    unlockLevel = 8,
+    unlockLevel = 10,
     traits = { "trait_wardens_writ" },
     -- hazards that Halt are ground held
     bonus = { defense = 2 },

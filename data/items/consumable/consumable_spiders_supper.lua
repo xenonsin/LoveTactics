@@ -13,8 +13,8 @@ return {
     type = "consumable",
     tags = { "poison", "coating" },
     class = "poisoner",
-    price = 180,
-    unlockLevel = 4,
+    price = 245,
+    unlockLevel = 12,
     maxStack = 4,
     aura = {
         appliesTo = { "weapon" },

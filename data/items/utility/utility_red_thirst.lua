@@ -28,7 +28,7 @@ return {
     type = "utility",
     tags = { "dark" },
     class = "barbarian", -- deeper cut of the shelf: buyable only once the barbarian gate is cleared
-    unlockLevel = 1,
+    unlockLevel = 2,
     activeAbility = {
         target = "self",
         range = 0,

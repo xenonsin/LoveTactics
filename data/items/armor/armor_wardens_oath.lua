@@ -11,7 +11,7 @@ return {
     type = "armor",
     tags = { "plate" },
     class = "sentinel", -- the Intercept mechanic itself -- soak the blow aimed at the ally beside you
-    unlockLevel = 4,
+    unlockLevel = 10,
     -- THE SENTINEL'S RAMPART (docs/engines.md, 2026-11-18): a blow taken for an ally banks as barrier.
     traits = { "trait_oathward", "trait_guard_barrier" },
     bonus = { defense = Curve.ramp(6, 16), movement = -1 },

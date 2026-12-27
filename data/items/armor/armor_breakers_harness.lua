@@ -19,7 +19,7 @@ return {
     type = "armor",
     tags = { "heavy" },
     class = "vanguard",
-    unlockLevel = 9,
+    unlockLevel = 11,
     bonus = { defense = Curve.ramp(6, 16), movement = -2 },
     traits = { "trait_breakers_harness" },
 }

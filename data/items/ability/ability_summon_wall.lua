@@ -13,8 +13,8 @@ return {
     type = "ability",
     tags = { "holy", "illusion" },
     class = "priest",
-    price = 610,
-    unlockLevel = 12,
+    price = 565,
+    unlockLevel = 11,
     activeAbility = {
         target = "tile",
         range = 4,

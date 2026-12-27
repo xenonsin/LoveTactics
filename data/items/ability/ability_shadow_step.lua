@@ -16,15 +16,15 @@ return {
     type = "ability",
     tags = { "guile", "physical" },
     class = "rogue",
-    price = 610,
-    unlockLevel = 12,
+    price = 565,
+    unlockLevel = 11,
     activeAbility = {
         target = "enemy",
         range = 4,
         requiresSight = true,
         speed = 4,
         cost = { stat = "stamina", amount = 4 },
-        damage = Curve.ramp(15, 25),
+        damage = Curve.ramp(13, 23),
         effect = function(fx)
             local t = fx.target
             if not t then return end

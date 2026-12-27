@@ -9,7 +9,7 @@ return {
     type = "utility",
     tags = { "trinket" },
     class = "barbarian",
-    unlockLevel = 6,
+    unlockLevel = 7,
     traits = { "trait_scab" },
     bonus = { defense = 1 },
 }

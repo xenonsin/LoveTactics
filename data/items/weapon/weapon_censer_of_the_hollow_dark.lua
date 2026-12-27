@@ -29,7 +29,7 @@ return {
     type = "weapon",
     tags = { "censer", "impact", "physical", "dark", "melee" },
     class = "priest",
-    unlockLevel = 8,
+    unlockLevel = 9,
     incense = {
         hazard = "hazard_darkness",
         radius = 1,

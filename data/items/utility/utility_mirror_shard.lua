@@ -12,7 +12,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "ninja",
-    unlockLevel = 7,
+    unlockLevel = 2,
     mirrorsRight = true,
     bonus = { luck = 1 },
 }

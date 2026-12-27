@@ -20,7 +20,7 @@ return {
     type = "weapon",
     tags = { "wand", "magical", "acid", "ranged" },
     class = "alchemist",
-    unlockLevel = 0, -- pinned: Ren's signature, worn from the day she joins (Grade.SLOT_PINS)
+    unlockLevel = 0,
     activeAbility = {
         target = "enemy",
         range = 3,

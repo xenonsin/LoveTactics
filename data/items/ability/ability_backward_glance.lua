@@ -32,8 +32,8 @@ return {
     type = "ability",
     tags = { "arcane" },
     class = "knight",
-    price = 210,
-    unlockLevel = 3,
+    price = 345,
+    unlockLevel = 6,
     activeAbility = {
         target = "enemy",
         range = 6, -- long: the whole value is reaching the piece that just committed to a move

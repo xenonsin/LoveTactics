@@ -27,7 +27,7 @@ return {
     type = "weapon",
     tags = { "staff", "magical", "arcane", "melee" },
     class = "mage",
-    unlockLevel = 9,
+    unlockLevel = 10,
     waitBehavior = {
         kind = "focus",
         -- Roughly double a plain staff's 8-18, which is the sale.

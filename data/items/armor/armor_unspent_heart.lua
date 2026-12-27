@@ -29,7 +29,7 @@ return {
     type = "armor",
     tags = { "heavy" },
     class = "barbarian", -- deeper cut of the shelf: buyable only once the barbarian gate is cleared
-    unlockLevel = 8,
+    unlockLevel = 10,
     traits = { "trait_unspent_heart" },
     bonus = {
         health = Curve.ramp(10, 30),

@@ -14,7 +14,7 @@ return {
     type = "utility",
     tags = { "trinket" },
     class = "mammonite",
-    unlockLevel = 5,
+    unlockLevel = 3,
     traits = { "trait_shed_plate" },
     traitParams = { plateStatus = "status_gilt_plate", plates = 2, shedAs = "reclaim" },
 }

@@ -29,8 +29,8 @@ return {
     type = "ability",
     tags = { "fire", "magical" },
     class = "mage",
-    price = 390,
-    unlockLevel = 7,
+    price = 430,
+    unlockLevel = 8,
     activeAbility = {
         target = "tile",
         allowOccupied = true,

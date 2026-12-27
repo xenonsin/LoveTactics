@@ -16,7 +16,7 @@ return {
     type = "armor",
     tags = { "cloth", "holy" },
     class = "priest",
-    unlockLevel = 12,
+    unlockLevel = 13,
     aura = {
         appliesTo = { "ability", "weapon", "consumable" },
         healSplash = 0.5,

@@ -13,7 +13,7 @@ return {
     type = "utility",
     tags = { "arcane", "sigil" },
     class = "elementalist", -- deeper cut of the shelf: buyable only once the elementalist gate is cleared
-    unlockLevel = 6,
+    unlockLevel = 2,
     relay = true,
     bonus = { speed = 2 },
 }

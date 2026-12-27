@@ -11,8 +11,8 @@ return {
     type = "ability",
     tags = { "holy", "restorative" },
     class = "priest",
-    price = 345,
-    unlockLevel = 6,
+    price = 300,
+    unlockLevel = 5,
     activeAbility = {
         target = "tile",
         allowOccupied = true,

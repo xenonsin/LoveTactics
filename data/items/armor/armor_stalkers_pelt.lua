@@ -21,7 +21,7 @@ return {
     type = "armor",
     tags = { "hide" },
     class = "druid", -- deeper cut of the shelf: buyable only once the druid gate is cleared
-    unlockLevel = 9,
+    unlockLevel = 11,
     traits = { "trait_keen_senses" },
     bonus = { defense = Curve.ramp(4, 14), movement = -1 },
     resist = { physical = 1 },

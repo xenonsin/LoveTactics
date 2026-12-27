@@ -25,7 +25,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "champion",
-    unlockLevel = 3,
+    unlockLevel = 4,
     traits = { "trait_still_standing" },
     charge = { key = "defiance", from = { "hitTaken", "allyStruck" }, max = 8 },
     -- it banks guard from the crowd already, so this is the other school

@@ -10,7 +10,7 @@ return {
     type = "utility",
     tags = { "earth" },
     class = "bulwark",
-    unlockLevel = 5,
+    unlockLevel = 4,
     traits = { "trait_shed_plate" },
     traitParams = { plateStatus = "status_shale_plate", plates = 3, shedAs = "rubble" },
 }

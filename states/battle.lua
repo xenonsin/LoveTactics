@@ -900,8 +900,11 @@ local function finishBattle(result)
 
     -- CLASS DEEDS (models/class.lua): a won fight's tallies that some class unlock asks for are copied
     -- onto the company's bodies. A win only -- a wipe does not teach a class.
+    battle.lastTally = nil
     if result == "win" and battle.player then
         require("models.class").bankDeeds(battle.combat, battle.player)
+        -- The same tallies, summed for the company, for a rift quest's deed goal (Delve.won reads it).
+        battle.lastTally = require("models.class").companyTally(battle.combat, battle.player)
     end
 
     -- What the win pays: rolled by models/encounter_battle.lua, so a fight walked off without the

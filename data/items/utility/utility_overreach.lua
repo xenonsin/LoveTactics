@@ -13,7 +13,7 @@ return {
     tags = { "charm" },
     class = "monk",
     grade = 0.90,
-    unlockLevel = 12,
+    unlockLevel = 13,
     traits = { "trait_hollow_idol" },
     bonus = { speed = 1 },
 }

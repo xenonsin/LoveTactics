@@ -24,7 +24,7 @@ return {
     type = "weapon",
     tags = { "staff", "magical", "dark", "melee" },
     class = "shaman",
-    unlockLevel = 8,
+    unlockLevel = 9,
     waitBehavior = {
         kind = "focus",
         mana = Curve.ramp(7, 18),

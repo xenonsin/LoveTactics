@@ -29,8 +29,8 @@ return {
     type = "ability",
     tags = { "holy", "magical" },
     class = "priest",
-    price = 475,
-    unlockLevel = 9,
+    price = 390,
+    unlockLevel = 7,
     activeAbility = {
         target = "ally", -- includes the caster: a priest may keep their own wound
         range = 4,

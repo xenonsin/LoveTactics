@@ -10,8 +10,8 @@ return {
     type = "ability",
     tags = { "holy" },
     class = "paladin", -- knight x priest; the Ward-aura mechanic's first stock
-    price = 565,
-    unlockLevel = 11,
+    price = 520,
+    unlockLevel = 10,
     activeAbility = {
         target = "tile",
         allowOccupied = true,

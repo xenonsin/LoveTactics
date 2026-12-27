@@ -23,6 +23,6 @@ return {
     type = "utility",
     tags = { "charm", "wind" },
     class = "skirmisher",
-    unlockLevel = 8,
+    unlockLevel = 10,
     traits = { "trait_stooping_blow" },
 }

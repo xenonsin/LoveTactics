@@ -15,7 +15,7 @@ return {
     type = "ability",
     tags = { "impact", "physical" },
     class = "knight",
-    unlockLevel = 3,
+    unlockLevel = 1,
     activeAbility = {
         target = "enemy",
         range = 1,

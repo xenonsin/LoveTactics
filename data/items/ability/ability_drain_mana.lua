@@ -12,8 +12,8 @@ return {
     type = "ability",
     tags = { "guile", "utility" },
     class = "rogue",
-    price = 345,
-    unlockLevel = 6,
+    price = 300,
+    unlockLevel = 5,
     activeAbility = {
         target = "enemy",
         range = 3,

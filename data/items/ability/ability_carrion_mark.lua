@@ -10,7 +10,7 @@ return {
     type = "ability",
     tags = { "physical" },
     class = "hunter",
-    price = 180,
+    price = 390,
     unlockLevel = 7,
     activeAbility = {
         target = "enemy",

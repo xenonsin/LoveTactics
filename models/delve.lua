@@ -652,7 +652,7 @@ end
 
 -- A won fight: the spoils into the bag, the fallen down until a Camp, the win counted (so the trip
 -- counts), and the bench's level-ups noted for the stair.
-function Delve.won(player, run, spoils, fallen)
+function Delve.won(player, run, spoils, fallen, tally)
     local d = player and player.descentRun
     local Experience = require("models.experience")
     -- Resolved BEFORE the grant, which resolves the roster too and would leave nothing to report.
@@ -662,9 +662,10 @@ function Delve.won(player, run, spoils, fallen)
     end
     QuestRun.grant(player, Delve.view(run), spoils)
     require("models.gate").markWon(d)
-    -- The run's quests read the win: the marked fight's errand, an elite room toward the elites goal.
+    -- The run's quests read the win: the marked fight's errand, an elite room toward the elites goal, and
+    -- the company's deeds (`tally`, Class.companyTally) toward a deed goal.
     local room = run.room
-    if room then RiftQuest.noteWin(run, room, room.kind) end
+    if room then RiftQuest.noteWin(run, room, room.kind, tally) end
     Delve.markDowned(run, fallen)
     -- THE BETWEEN-FIGHT HALF: the relics and the gear that act on a cleared fight (the Deep Larder feeds,
     -- a Tithe takes its cut), fired as the overworld fired them, relics first. `notes` collects what

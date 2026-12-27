@@ -16,7 +16,7 @@ return {
     type = "ability",
     tags = { "utility" },
     class = "hunter",
-    price = 170,
+    price = 80,
     unlockLevel = 0, -- pinned: Act 0 hands it over, and the hunter's unlock gift (Grade.SLOT_PINS)
     activeAbility = {
         target = "enemy",

@@ -14,8 +14,8 @@ return {
     type = "ability",
     tags = { "physical" },
     class = "barbarian",
-    price = 240,
-    unlockLevel = 7,
+    price = 255,
+    unlockLevel = 4,
     activeAbility = {
         target = "self",
         range = 0,

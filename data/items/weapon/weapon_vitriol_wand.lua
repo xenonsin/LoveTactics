@@ -20,7 +20,7 @@ return {
     type = "weapon",
     tags = { "wand", "magical", "acid", "ranged" },
     class = "alchemist",
-    unlockLevel = 13,
+    unlockLevel = 14,
     activeAbility = {
         target = "enemy",
         range = 3,

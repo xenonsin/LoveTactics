@@ -6,7 +6,8 @@
 -- WHAT A QUEST PAYS is a rung on its house's shelf: a house's shelf rung IS the number of its quests
 -- completed (Quest.shelfRung reads RiftQuest.completed), replacing the class level that opened rows before
 -- (the author: "instead of rows gating by class level, it's quest completion total"). The forge's ceiling for
--- a root house's gear reads the same count. Wearing a piece still needs the class level (approved s-equip).
+-- a root house's gear reads the same count. Wearing a piece asks nothing since 2026-12-26 (the equip gate is
+-- parked), and no shelf greys a ware for its class (Vendor.CLASS_GATE_PARKED).
 --
 -- THE RULES, all approved as written:
 --   * a met goal COUNTS ONLY WHEN THE COMPANY CLIMBS OUT AT A STAIR; a wipe loses every carried quest
@@ -77,8 +78,56 @@ RiftQuest.LEAN = {
     undercroft    = { burdens = { "dmg", "elite" },    boons = { "gold", "merch" } },
 }
 
--- The goals (approved g-goal-fight, g-goal-guard, g-goal-elite).
-RiftQuest.GOALS = { "fight", "guardian", "elites" }
+-- The goals (approved g-goal-fight, g-goal-guard, g-goal-elite). A DEED goal (2026-12-26, the author: "the
+-- house quests should have goals similar to the class changing goals") asks the company to do the house's
+-- own kind of thing on the run -- the deeds data/class_requirements.lua used to ask for a class change, now
+-- that changing class is parked. Listed three times so about half of all postings are deeds.
+RiftQuest.GOALS = { "deed", "deed", "deed", "fight", "guardian", "elites" }
+
+-- A deed goal asks this share of what the class unlock asked (that was a career; this is one run),
+-- counted from the goal's floor down, over the whole company.
+RiftQuest.DEED_SHARE = 0.5
+
+-- The short line each deed reads as on a posting (the title leads "Floor N+: " and stops at TITLE_MAX).
+-- A deed with no line here is never dealt. Keyed by Combat.tally event name (data/class_requirements.lua).
+RiftQuest.DEED_TEXT = {
+    killMelee = "%d melee kills", killFlanked = "%d flanked kills", killWounded = "%d kills when hurt",
+    tauntDrawn = "%d taunts drawn", slammed = "%d slams", guarded = "%d blows guarded",
+    hitControlled = "%d stun/root hits", disarmApplied = "%d disarms", killExecute = "%d executions",
+    goldEarned = "%d gold earned",
+    killSpell = "%d spell kills", weaknessHit = "%d weak spots hit", revived = "%d revives",
+    summoned = "%d summons cast",
+    healGiven = "%d HP healed", killUndead = "%d undead felled", unarmedHit = "%d unarmed blows",
+    killRanged = "%d ranged kills", charmBeast = "%d beasts charmed", healBeast = "%d beast heals",
+    rootApplied = "%d roots",
+    consumed = "%d consumables", areaTriple = "%d triple blasts", poisonApplied = "%d poisonings",
+}
+
+-- The deeds a house may ask for: its own class's and every subclass grown straight out of it (a crossing
+-- needs two houses' kit at once, so it is left to neither). In a fixed order, so a seed deals the same.
+function RiftQuest.deedsFor(house)
+    local ok, Vendor = pcall(require, "models.vendor")
+    local def = ok and Vendor.get(house)
+    local root = def and def.class
+    if not root then return {} end
+    local Class = require("models.class")
+    local classes = { root }
+    local subs = {}
+    for id in pairs(Class.defs) do
+        local parents = Class.parents(id)
+        if #parents == 1 and parents[1] == root and id ~= root then subs[#subs + 1] = id end
+    end
+    table.sort(subs)
+    for _, id in ipairs(subs) do classes[#classes + 1] = id end
+    local out = {}
+    for _, id in ipairs(classes) do
+        local req = Class.requirements[id]
+        if req and RiftQuest.DEED_TEXT[req.deed] then
+            out[#out + 1] = { deed = req.deed, count = math.max(1, math.ceil(req.count * RiftQuest.DEED_SHARE)) }
+        end
+    end
+    return out
+end
 
 -- The marked fight's win: kill-all, or one of the rolled shapes the dressing can build against any
 -- ordinary roster (models/dressing.lua). Protect and rescue need a charge on the board, which an ordinary
@@ -156,6 +205,10 @@ function RiftQuest.titleOf(goal)
             goal.floor)
     elseif goal.kind == "guardian" then
         t = S("riftquest.title.guardian", "Floor %d: beat the guardian", goal.floor)
+    elseif goal.kind == "deed" then
+        local what = S("riftquest.deed." .. (goal.deed or ""), RiftQuest.DEED_TEXT[goal.deed] or "%d deeds",
+            goal.count or 1)
+        t = S("riftquest.title.deed", "Floor %d+: %s", goal.floor, what)
     else
         t = S("riftquest.title.elites", "Floor %d+: win %d elites", goal.floor, goal.count or RiftQuest.ELITE_GOAL)
     end
@@ -219,8 +272,13 @@ function RiftQuest.deal(rng, house, floorCap, slotId)
     local burden = (leaning and lean.burdens) and pickFrom(rng, lean.burdens) or pickFrom(rng, RiftQuest.BURDEN_ORDER)
     local boon = (leaning and lean.boons) and pickFrom(rng, lean.boons) or pickFrom(rng, RiftQuest.BOON_ORDER)
     local kind = pickFrom(rng, RiftQuest.GOALS)
+    local deeds = kind == "deed" and RiftQuest.deedsFor(house) or nil
+    if deeds and #deeds == 0 then kind = "elites" end
     local goal = { kind = kind, floor = rng(math.max(1, floorCap)) }
-    if kind == "fight" then
+    if kind == "deed" then
+        local d = pickFrom(rng, deeds)
+        goal.deed, goal.count = d.deed, d.count
+    elseif kind == "fight" then
         goal.objective = pickFrom(rng, RiftQuest.FIGHT_SHAPES)
     elseif kind == "elites" then
         goal.count = RiftQuest.ELITE_GOAL
@@ -302,7 +360,7 @@ function RiftQuest.carry(player, run)
     for _, p in ipairs(RiftQuest.board(player)) do
         if p.taken then
             p.taken = false
-            quests[#quests + 1] = { posting = p, met = false, elites = 0 }
+            quests[#quests + 1] = { posting = p, met = false, elites = 0, deeds = 0 }
         else
             keep[#keep + 1] = p
         end
@@ -406,16 +464,32 @@ function RiftQuest.noteDealt(run, doors, takenIndex)
     end
 end
 
--- A won fight on the run: the marked fight's errand is met, and an elite room counts toward the elites goal.
-function RiftQuest.noteWin(run, node, kind)
+-- A won fight on the run: the marked fight's errand is met, an elite room counts toward the elites goal, and
+-- `tally` (the company's Combat.tally for the fight, Class.companyTally) feeds the deed goals.
+function RiftQuest.noteWin(run, node, kind, tally)
     for _, q in ipairs(RiftQuest.active(run)) do
         local g = q.posting.goal
         if g.kind == "fight" and node and node.riftQuest == q.posting.id then q.met = true end
+        if g.kind == "deed" and tally and (run.floor or 1) >= (g.floor or 1) then
+            q.deeds = (q.deeds or 0) + (tally[g.deed] or 0)
+            if q.deeds >= (g.count or 1) then q.met = true end
+        end
         if g.kind == "elites" and kind == "elite" and (run.floor or 1) >= (g.floor or 1) then
             q.elites = (q.elites or 0) + 1
             if q.elites >= (g.count or RiftQuest.ELITE_GOAL) then q.met = true end
         end
     end
+end
+
+-- Where an unmet quest stands, as "3 of 8", or nil for a goal that is all-or-nothing.
+function RiftQuest.progressText(q)
+    local g = q and q.posting and q.posting.goal
+    if not g then return nil end
+    if g.kind == "deed" then return ("%d of %d"):format(math.min(q.deeds or 0, g.count or 1), g.count or 1) end
+    if g.kind == "elites" then
+        return ("%d of %d"):format(math.min(q.elites or 0, g.count or RiftQuest.ELITE_GOAL), g.count or RiftQuest.ELITE_GOAL)
+    end
+    return nil
 end
 
 -- A guardian is down on `floor`: a guardian goal there is met, and the deepest stair is recorded.
@@ -482,8 +556,9 @@ local function cleanPosting(p)
     if not (RiftQuest.BURDENS[p.burden.id] and RiftQuest.BOONS[p.boon.id] and RiftQuest.LEAN[p.house]) then
         return nil
     end
+    if p.goal.kind == "deed" and not RiftQuest.DEED_TEXT[p.goal.deed or ""] then return nil end
     local goal = { kind = p.goal.kind, floor = tonumber(p.goal.floor) or 1, objective = p.goal.objective,
-        count = tonumber(p.goal.count) }
+        count = tonumber(p.goal.count), deed = p.goal.deed }
     return RiftQuest.dress({ id = tostring(p.id), house = p.house, goal = goal,
         burden = { id = p.burden.id }, boon = { id = p.boon.id }, taken = p.taken == true })
 end
@@ -517,6 +592,7 @@ function RiftQuest.restoreRun(run)
         local c = cleanPosting(q.posting)
         if c then
             out[#out + 1] = { posting = c, met = q.met == true, elites = tonumber(q.elites) or 0,
+                deeds = tonumber(q.deeds) or nil,
                 doorTaken = q.doorTaken == true or nil, dealtBefore = q.dealtBefore == true or nil }
         end
     end

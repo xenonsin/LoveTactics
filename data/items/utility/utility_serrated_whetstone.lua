@@ -14,7 +14,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "rogue",
-    unlockLevel = 7,
+    unlockLevel = 6,
     aura = {
         appliesTo = { "weapon" },
         anyTags = { "dagger", "sword" },

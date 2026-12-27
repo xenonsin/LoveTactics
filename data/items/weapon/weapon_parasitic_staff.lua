@@ -15,7 +15,7 @@ return {
     -- than late. Pricing it also puts it in the spoils pool (models/spoils.lua), which is where an
     -- ordinary field staff should be findable.
     class = "mage",
-    unlockLevel = 11,
+    unlockLevel = 12,
     -- Every staff swaps Wait into Focus (docs/weapons.md). This one is the family taken further: it
     -- also siphons mana on the HIT below, so it can refill while still attacking -- Focus is its floor,
     -- not its only recourse. It focuses deeper than a plain staff, befitting the rarer weapon.

@@ -27,7 +27,7 @@ return {
     type = "armor",
     tags = { "heavy", "plate" },
     class = "fighter",
-    unlockLevel = 7,
+    unlockLevel = 8,
     traits = { "trait_last_stand" },
     bonus = { defense = Curve.ramp(4, 14), movement = -2 },
     resist = { physical = 3 },

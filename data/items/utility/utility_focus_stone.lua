@@ -11,7 +11,7 @@ return {
     type = "utility",
     tags = { "arcane" },
     class = "mage",
-    unlockLevel = 11,
+    unlockLevel = 7,
     traits = { "trait_static_focus" },
     bonus = { magicDamage = 1 },
 }

@@ -16,8 +16,8 @@ return {
     type = "consumable",
     tags = { "potion", "elixir", "restorative" },
     class = "alchemist",
-    price = 120,
-    unlockLevel = 5,
+    price = 140,
+    unlockLevel = 6,
     activeAbility = {
         target = "ally",
         range = 1,

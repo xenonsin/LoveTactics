@@ -25,8 +25,8 @@ return {
     type = "ability",
     tags = { "arcane" },
     class = "rogue",
-    price = 520,
-    unlockLevel = 10,
+    price = 430,
+    unlockLevel = 8,
     activeAbility = {
         target = "self",
         range = 0,

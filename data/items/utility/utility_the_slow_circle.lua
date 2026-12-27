@@ -24,6 +24,6 @@ return {
     type = "utility",
     tags = { "charm", "dark" },
     class = "sentinel",
-    unlockLevel = 7,
+    unlockLevel = 9,
     traits = { "trait_the_slow_circle" },
 }

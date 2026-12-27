@@ -279,7 +279,7 @@ local function fight(node, as)
     local opts = Delve.battleOpts(r, battleNode, player, {
         onWin = function(spoils)
             local Battle = require("states.battle")
-            Delve.won(player, r, spoils, Battle.fallen)
+            Delve.won(player, r, spoils, Battle.fallen, Battle.lastTally)
             require("models.injury").inflict(player, Battle.fallen or {})
             if guardian then
                 local crown = Delve.guardianDown(player, r)
@@ -998,8 +998,10 @@ local function drawStairQuests(r, y)
                 120, y, W - 240, "center")
         else
             Theme.set(Theme.muted)
-            local still = (p.goal.floor or 1) > r.floor or (p.goal.kind == "elites")
-            love.graphics.printf(("%s: %s, for %s. %s"):format(still and "Open" or "Missed", p.title, p.houseName,
+            local still = (p.goal.floor or 1) > r.floor or p.goal.kind == "elites" or p.goal.kind == "deed"
+            local where = RiftQuest.progressText(q)
+            local title = where and (p.title .. " (" .. where .. ")") or p.title
+            love.graphics.printf(("%s: %s, for %s. %s"):format(still and "Open" or "Missed", title, p.houseName,
                 still and "Climbing out drops it." or "It is dropped when you climb out."), 120, y, W - 240, "center")
         end
         y = y + 28

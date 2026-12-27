@@ -15,8 +15,8 @@ return {
     type = "ability",
     tags = { "arcane" },
     class = "mage",
-    price = 430,
-    unlockLevel = 8,
+    price = 475,
+    unlockLevel = 9,
     moveBehavior = {
         mode = "teleport",
         movement = 5, -- teleport reach while armed (vs. the caster's walking movement)

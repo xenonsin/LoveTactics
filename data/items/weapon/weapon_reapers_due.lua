@@ -21,7 +21,7 @@ return {
     type = "weapon",
     tags = { "axe", "slash", "physical", "melee" },
     class = "fighter",
-    unlockLevel = 12,
+    unlockLevel = 13,
     activeAbility = {
         target = "tile",
         allowOccupied = true,

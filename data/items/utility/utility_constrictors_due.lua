@@ -27,6 +27,6 @@ return {
     type = "utility",
     tags = { "charm", "dark" },
     class = "warden",
-    unlockLevel = 5,
+    unlockLevel = 7,
     traits = { "trait_constrictors_due" },
 }

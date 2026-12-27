@@ -12,8 +12,8 @@ return {
     type = "ability",
     tags = { "holy", "magical" },
     class = "crusader",
-    price = 420,
-    unlockLevel = 8,
+    price = 300,
+    unlockLevel = 5,
     -- Banks its own Radiance too, so it works without a Reliquary: the bearer's heals fill it.
     charge = { key = "radiance", from = { "overheal" }, max = 20 },
     activeAbility = {

@@ -210,16 +210,24 @@ end
 -- What is on the counter
 -- ---------------------------------------------------------------------------
 
--- The rung the player has reached in `item`'s own class or discipline -- the roster's best holder, for
--- the same reason every company-facing reading of the ladder takes the best: specializing one body is
--- what opens the deep end, and spreading the same tally over four does not.
+-- The rung the player has reached on `item`'s own ladder: the QUESTS COMPLETED for the house that
+-- shelves its class (2026-12-26, the author: class levels do not decide what a shelf stocks, quests
+-- do). The same count that house's own counter opens on (Quest.shelfRung), so the market and the house
+-- agree. A crossing shelved by two parents reads the better of them.
 --
--- A classless ware -- creature kit that slipped onto a price -- answers the cap, so it is never locked
--- behind a ladder it does not sit on.
+-- A classless ware, or one no house shelves -- creature kit that slipped onto a price -- answers the
+-- cap, so it is never locked behind a ladder nobody can climb.
 function Market.rungFor(player, item)
     local key = item and item.class
     if not key then return Class.CLASS_LEVEL_CAP end
-    return Class.rosterLevel(player, key)
+    local RiftQuest = require("models.rift_quest")
+    local best
+    for id, def in pairs(Vendor.defs) do
+        if def.class and not def.sellsAll and Vendor.shelves(def, key) then
+            best = math.max(best or 0, RiftQuest.completed(player, id))
+        end
+    end
+    return best or Class.CLASS_LEVEL_CAP
 end
 
 -- A stable, seedless shuffle key for `id` on `day`. Deliberately arithmetic rather than math.random:

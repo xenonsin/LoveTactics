@@ -9,7 +9,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "warlord", -- deeper cut of the shelf: buyable only once the warlord gate is cleared
-    unlockLevel = 8,
+    unlockLevel = 10,
     traits = { "trait_last_stand" },
     -- a barrier that arrives when the fight has already gone badly
     bonus = { defense = 2 },

@@ -19,8 +19,8 @@ return {
     type = "consumable",
     tags = { "mark" },
     class = "hunter",
-    price = 140,
-    unlockLevel = 6,
+    price = 175,
+    unlockLevel = 8,
     activeAbility = {
         target = "tile",
         allowOccupied = true,

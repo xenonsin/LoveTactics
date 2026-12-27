@@ -30,8 +30,8 @@ return {
     type = "ability",
     tags = { "pierce", "physical" },
     class = "alchemist",
-    price = 520,
-    unlockLevel = 10,
+    price = 475,
+    unlockLevel = 9,
     activeAbility = {
         target = "enemy",
         range = 5,

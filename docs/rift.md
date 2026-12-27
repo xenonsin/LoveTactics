@@ -66,8 +66,15 @@ Relics are back (`Relic.PARKED = false`):
 
 - **Experience is back** (`Experience.PARKED = false`). It uses the flat cost and the award scaled by
   level gap, and levels can land mid-fight. "1 + quests won" is retired.
-- **Classes are fully back**: the Classes tab, changing class, technique and the class-level equip gate
-  (`Class.CHANGE_PARKED`, `Class.TECHNIQUE_PARKED` and `Character.EQUIP_GATE_PARKED`, all false).
+- **Technique is back** (`Class.TECHNIQUE_PARKED = false`). **Three class gates are parked again
+  (2026-12-26, the author):**
+  - **Changing class** (`Class.CHANGE_PARKED = true`): a body keeps its class. The deeds that unlocked a
+    class (`data/class_requirements.lua`) are the houses' quest goals now (see Quests).
+  - **The equip gate** (`Character.EQUIP_GATE_PARKED = true`): finding a piece and being refused it by a
+    class requirement felt bad, so every body wears every item. Race items still keep to their race.
+  - **Class gates on a shelf** (`Vendor.CLASS_GATE_PARKED = true`): class levels do not decide what a
+    shelf stocks. A house's completed quests are its rung, and the market reads the count of the house
+    that shelves each ware (`Market.rungFor`).
 - Body levels persist across runs. The rift resets; the company doesn't.
 
 ## Quests
@@ -85,6 +92,10 @@ The houses post work that changes the next run (the author's review, `rift_quest
     the stair. Its win is kill-all, or a shape the dressing can build: hold, assassinate, survive or reach.
   - Beat floor N's guardian.
   - Win two Elite rooms in one run, on floor N or deeper.
+  - **Do the house's deed** (2026-12-26, about half of all postings): one of the deeds that used to
+    unlock the house's class or a subclass grown straight from it, e.g. "Floor 2+: 8 melee kills" for
+    the Colosseum. It asks half the unlock's count (`RiftQuest.DEED_SHARE`), summed over the company's
+    won fights on floor N or deeper (`Class.companyTally`). The stair shows how far along it is.
 
   A goal's floor is dealt from 1 to one past the deepest stair ever beaten.
 - **Burdens**:

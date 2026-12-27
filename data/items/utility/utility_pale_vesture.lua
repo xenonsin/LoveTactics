@@ -28,7 +28,7 @@ return {
     type = "utility",
     tags = { "arcane" },
     class = "mage",
-    unlockLevel = 8,
+    unlockLevel = 12,
     activeAbility = {
         target = "self",
         range = 0,

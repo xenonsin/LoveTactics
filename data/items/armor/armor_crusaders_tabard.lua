@@ -21,7 +21,7 @@ return {
     type = "armor",
     tags = { "medium", "holy" },
     class = "crusader",
-    unlockLevel = 4,
+    unlockLevel = 5,
     charge = { key = "zeal", from = { "kill", "healDone" }, max = 8 },
     bonus = { defense = Curve.ramp(4, 14), movement = -1 },
     traits = { "trait_zealots_mercy" },

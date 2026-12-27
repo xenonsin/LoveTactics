@@ -19,7 +19,7 @@ return {
     type = "consumable",
     tags = { "physical" },
     class = "fighter",
-    price = 30,
+    price = 65,
     unlockLevel = 2,
     maxStack = 12, -- ammunition: a fuller stack than the default 9
     activeAbility = {

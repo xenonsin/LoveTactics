@@ -28,7 +28,7 @@ return {
     type = "weapon",
     tags = { "wand", "dark", "magical" }, -- magical: routes through magicDamage / magicDefense
     class = "necromancer",
-    unlockLevel = 3,
+    unlockLevel = 4,
     activeAbility = {
         target = "enemy",
         range = 5,

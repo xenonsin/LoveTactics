@@ -20,7 +20,7 @@ return {
     type = "weapon",
     tags = { "staff", "magical", "melee" }, -- magical: routes through magicDamage / magicDefense
     class = "priest",
-    unlockLevel = 0, -- pinned: Xin's signature, worn from the day she joins at Priest 0 (Grade.SLOT_PINS)
+    unlockLevel = 0,
     -- The `mana` climbs with the forge; `speed` deliberately does not (an upgrade never buys back tempo
     -- -- see models/item.lua's WAIT_BEHAVIOR_MAGNITUDES), and neither does `covers`, which counts a
     -- SHARE rather than a size: what the neighbour draws is always less than what the bearer keeps, and

@@ -29,7 +29,7 @@ return {
     tags = { "bow", "pierce", "physical", "ranged" },
     hands = 2, -- every bow is two-handed (docs/weapons.md)
     class = "hunter",
-    unlockLevel = 10,
+    unlockLevel = 9,
     -- The whole of the extra. Weapon-borne, so Trait.mayCounter binds it to this bow's band and this
     -- bow's dead zone -- a dagger sharing the grid lends it nothing, and it lends the dagger nothing.
     traits = { "trait_ranged_counter" },

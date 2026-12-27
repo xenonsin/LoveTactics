@@ -23,7 +23,7 @@ return {
     tags = { "bow", "pierce", "physical", "ranged" },
     hands = 2, -- every bow is two-handed
     class = "hunter",
-    unlockLevel = 11,
+    unlockLevel = 10,
     activeAbility = {
         target = "enemy",
         range = 3,

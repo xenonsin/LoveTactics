@@ -13,8 +13,8 @@ return {
     type = "ability",
     tags = { "impact", "physical" },
     class = "fighter",
-    price = 650,
-    unlockLevel = 13,
+    price = 610,
+    unlockLevel = 12,
     activeAbility = {
         target = "tile",   -- an empty tile to land on (not allowOccupied: you cannot land on a unit)
         range = 4,

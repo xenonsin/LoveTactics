@@ -11,8 +11,8 @@ return {
     type = "ability",
     tags = { "physical" },
     class = "barbarian", -- deeper cut of the shelf: buyable only once the barbarian gate is cleared
-    price = 695,
-    unlockLevel = 14,
+    price = 740,
+    unlockLevel = 15,
     activeAbility = {
         target = "self",
         range = 0,

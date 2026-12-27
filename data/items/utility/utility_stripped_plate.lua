@@ -20,7 +20,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "vanguard",
-    unlockLevel = 5,
+    unlockLevel = 8,
     traits = { "trait_stripped_plate" },
     -- you wear what you Sundered off somebody else
     bonus = { defense = 2 },

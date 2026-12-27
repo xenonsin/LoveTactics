@@ -23,7 +23,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "herbalist",
-    unlockLevel = 5,
+    unlockLevel = 7,
     traits = { "trait_cullers_kit" },
     -- culling is precise work, and the Lodge is the aiming house
     bonus = { skill = 2 },

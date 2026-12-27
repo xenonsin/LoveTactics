@@ -31,7 +31,7 @@ return {
     type = "utility",
     tags = { "boots", "fire" },
     class = "elementalist", -- element as terrain: the mage's own blaze laid behind every step
-    unlockLevel = 6,
+    unlockLevel = 8,
     trail = { hazard = "hazard_fire", duration = 8 },
     -- footwear; the fire is what it leaves
     bonus = { movement = 1 },

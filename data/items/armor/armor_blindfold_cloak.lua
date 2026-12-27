@@ -25,7 +25,7 @@ return {
     type = "armor",
     tags = { "cloth", "dark" },
     class = "hunter",
-    unlockLevel = 5,
+    unlockLevel = 6,
     incense = { hazard = "hazard_darkness", radius = 1 },
     bonus = { defense = Curve.ramp(2, 12), movement = -1 },
 }

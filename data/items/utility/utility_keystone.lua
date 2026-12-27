@@ -12,7 +12,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "warlord",
-    unlockLevel = 7,
+    unlockLevel = 8,
     aura = {
         appliesTo = { "ability", "weapon", "consumable" },
         onlyCentre = true,

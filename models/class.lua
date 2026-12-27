@@ -25,7 +25,9 @@ Class.defs = Registry.load("data/classes", "data.classes")
 -- this false and the Classes tab, the forced first pick and declared growth come back as they were.
 -- UN-PARKED 2026-12-22 (the author: "unpark classes", all the way): the Classes tab, the first pick and
 -- declared growth are back.
-Class.CHANGE_PARKED = false
+-- PARKED AGAIN 2026-12-26 (the author): a body keeps its class. The goals that used to unlock a class
+-- (data/class_requirements.lua) move onto the houses' rift quests instead.
+Class.CHANGE_PARKED = true
 
 -- TECHNIQUE IS PARKED TOO (2026-12-18, the author): no action banks technique (Combat's bank), the
 -- forge bills gold where it billed technique (Forge.due), and no readout names it. What technique USED
@@ -763,6 +765,25 @@ function Class.bankDeeds(combat, player)
         end
     end
     return banked
+end
+
+-- THE COMPANY'S DEEDS IN ONE WON FIGHT, summed over the roster's own bodies (summons excluded, as
+-- bankDeeds excludes them): { deedKey = n }. What a rift quest's deed goal counts (RiftQuest.noteWin).
+-- Empty for a fight that teaches nothing (Act 0's noClassCredit).
+function Class.companyTally(combat, player)
+    local out = {}
+    if not (combat and player and player.roster) or combat.noClassCredit then return out end
+    local onRoster = {}
+    for _, char in ipairs(player.roster) do onRoster[char] = true end
+    for _, unit in ipairs(combat.units or {}) do
+        if unit.char and onRoster[unit.char] and not unit.summoned and unit.tally then
+            for key in pairs(Class.deedKeys()) do
+                local n = unit.tally[key]
+                if n and n > 0 then out[key] = (out[key] or 0) + n end
+            end
+        end
+    end
+    return out
 end
 
 -- WHAT STANDING IN A CLASS BUYS ON TOP OF ITS GROWTH, while it is the declared class and only then: a

@@ -13,8 +13,8 @@ return {
     type = "ability",
     tags = { "water", "magical" },
     class = "mage",
-    price = 650,
-    unlockLevel = 13,
+    price = 695,
+    unlockLevel = 14,
     activeAbility = {
         target = "enemy",
         range = 3,

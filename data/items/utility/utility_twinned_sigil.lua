@@ -26,7 +26,7 @@ return {
     type = "utility",
     tags = { "arcane", "sigil" },
     class = "elementalist", -- deeper cut of the shelf: buyable only once the elementalist gate is cleared
-    unlockLevel = 7,
+    unlockLevel = 9,
     aura = {
         appliesTo = { "ability", "weapon" },
         requiresTags = { "magical" },

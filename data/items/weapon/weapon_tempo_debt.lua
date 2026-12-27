@@ -28,7 +28,7 @@ return {
     tags = { "hammer", "impact", "physical", "melee" },
     hands = 2,
     class = "fighter",
-    unlockLevel = 9,
+    unlockLevel = 10,
     activeAbility = {
         target = "enemy",
         range = 1,

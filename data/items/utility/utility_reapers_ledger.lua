@@ -10,7 +10,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "hunter",
-    unlockLevel = 7,
+    unlockLevel = 6,
     traits = { "trait_reapers_ledger" },
     bonus = { skill = 1 },
 }

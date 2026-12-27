@@ -26,8 +26,8 @@ return {
     type = "ability",
     tags = { "ice", "magical" },
     class = "mage",
-    price = 390,
-    unlockLevel = 7,
+    price = 430,
+    unlockLevel = 8,
     activeAbility = {
         target = "enemy",
         range = 5,

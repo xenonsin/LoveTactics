@@ -14,8 +14,8 @@ return {
     type = "ability",
     tags = { "holy", "restorative" },
     class = "priest",
-    price = 695,
-    unlockLevel = 14,
+    price = 650,
+    unlockLevel = 13,
     activeAbility = {
         target = "tile",
         support = true, -- friendly cast: preview green

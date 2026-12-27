@@ -19,7 +19,7 @@ return {
     type = "utility",
     tags = { "arcane" },
     class = "mage",
-    unlockLevel = 6,
+    unlockLevel = 9,
     charge = { key = "storm", from = { "turnTaken" }, max = 3 },
     traits = { "trait_storm_vessel" },
     aura = {

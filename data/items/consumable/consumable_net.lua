@@ -11,7 +11,7 @@ return {
     type = "consumable",
     tags = { "snare" },
     class = "hunter",
-    price = 30,
+    price = 65,
     unlockLevel = 2,
     activeAbility = {
         target = "enemy",

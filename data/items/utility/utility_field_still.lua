@@ -20,7 +20,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "warbrewer",
-    unlockLevel = 5,
+    unlockLevel = 7,
     traits = { "trait_field_still" },
     -- something brewing in the grid every turn
     bonus = { magicDefense = 1 },

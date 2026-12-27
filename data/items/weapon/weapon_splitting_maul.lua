@@ -24,7 +24,7 @@ return {
     tags = { "axe", "slash", "physical", "melee" },
     hands = 2, -- a maul takes both hands: the binding is worth the free slot
     class = "fighter",
-    unlockLevel = 10,
+    unlockLevel = 11,
     activeAbility = {
         target = "tile",
         allowOccupied = true,

@@ -11,7 +11,7 @@ return {
     type = "utility",
     tags = { "arcane" },
     class = "mage",
-    unlockLevel = 9,
+    unlockLevel = 4,
     deepens = { key = "storm", max = 5, id = "utility_resonance_prism" },
     bonus = { magicDefense = 1 },
 }

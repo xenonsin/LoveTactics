@@ -22,8 +22,8 @@ return {
     type = "ability",
     tags = { "holy" },
     class = "paladin",
-    price = 255,
-    unlockLevel = 4,
+    price = 390,
+    unlockLevel = 7,
     activeAbility = {
         target = "self",
         range = 0,

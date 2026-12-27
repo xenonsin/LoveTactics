@@ -35,6 +35,6 @@ return {
     type = "utility",
     tags = { "charm", "wind" },
     class = "bulwark",
-    unlockLevel = 5,
+    unlockLevel = 7,
     traits = { "trait_nothing_to_hold" },
 }

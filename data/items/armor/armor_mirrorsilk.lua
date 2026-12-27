@@ -26,7 +26,7 @@ return {
     type = "armor",
     tags = { "cloth", "arcane" },
     class = "spellbreaker", -- knight x mage; the same deflection worn rather than carried
-    unlockLevel = 9,
+    unlockLevel = 11,
     traits = { "trait_counter_magic" },
     bonus = { magicDefense = Curve.ramp(3, 13), movement = -1 },
     resist = { magical = 3 },

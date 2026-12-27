@@ -17,6 +17,6 @@ return {
     type = "utility",
     tags = { "charm", "dark" },
     class = "shaman",
-    unlockLevel = 10,
+    unlockLevel = 11,
     traits = { "trait_gathered_weight" },
 }

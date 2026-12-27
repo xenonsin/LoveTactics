@@ -10,8 +10,8 @@ return {
     type = "ability",
     tags = { "holy" },
     class = "paladin",
-    price = 420,
-    unlockLevel = 8,
+    price = 255,
+    unlockLevel = 4,
     -- Banks its own Radiance too, so it works without a Reliquary: the bearer's heals fill it.
     charge = { key = "radiance", from = { "overheal" }, max = 20 },
     -- THE PALADIN'S RAMPART (round 2): carrying it shares the bearer's barrier with the allies beside it.

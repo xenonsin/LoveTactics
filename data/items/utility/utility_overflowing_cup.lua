@@ -9,7 +9,7 @@ return {
     type = "utility",
     tags = { "holy" },
     class = "monk",
-    unlockLevel = 8,
+    unlockLevel = 5,
     charge = { key = "chi", from = { "overhealBurst" } },
     traits = { "trait_overflowing_cup" },
     bonus = { speed = 1 },

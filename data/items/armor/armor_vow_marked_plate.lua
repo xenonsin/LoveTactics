@@ -22,7 +22,7 @@ return {
     type = "armor",
     tags = { "heavy", "holy" },
     class = "paladin",
-    unlockLevel = 9,
+    unlockLevel = 11,
     bonus = { defense = Curve.ramp(6, 16), movement = -2 },
     traits = { "trait_vow_marked" },
 }

@@ -31,7 +31,7 @@ return {
     type = "weapon",
     tags = { "censer", "impact", "physical", "melee" },
     class = "priest",
-    unlockLevel = 11,
+    unlockLevel = 12,
     incense = {
         hazard = "hazard_gagging_storm",
         radius = 1,

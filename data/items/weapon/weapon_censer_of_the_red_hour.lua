@@ -24,7 +24,7 @@ return {
     type = "weapon",
     tags = { "censer", "impact", "physical", "melee" },
     class = "priest",
-    unlockLevel = 9,
+    unlockLevel = 10,
     incense = {
         hazard = "hazard_bloodsong",
         radius = 1,
@@ -35,7 +35,7 @@ return {
         range = 1,
         speed = 4,
         cost = { stat = "stamina", amount = 6 },
-        damage = Curve.ramp(9, 19),
+        damage = Curve.ramp(11, 21),
         effect = function(fx)
             fx.damage(fx.target)
         end,

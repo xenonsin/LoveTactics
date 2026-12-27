@@ -21,7 +21,7 @@ return {
     hands = 1,
     traits = { "trait_unclosing_parry" },
     class = "knight",
-    unlockLevel = 9,
+    unlockLevel = 10,
     activeAbility = {
         target = "enemy",
         range = 1,

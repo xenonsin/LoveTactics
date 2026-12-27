@@ -11,7 +11,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "fighter",
-    unlockLevel = 5,
+    unlockLevel = 6,
     traits = { "trait_afterimage" },
     traitParams = { barrier = Curve.ramp(2, 12) },
     bonus = { defense = Curve.ramp(1, 11) },

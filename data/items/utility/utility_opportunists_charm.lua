@@ -13,7 +13,7 @@ return {
     type = "utility",
     tags = { "charm" },
     class = "poacher",
-    unlockLevel = 5,
+    unlockLevel = 7,
     traits = { "trait_hemophage" },
     bonus = { luck = 3 },
 }

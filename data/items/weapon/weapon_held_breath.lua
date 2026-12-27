@@ -28,7 +28,7 @@ return {
     tags = { "longbow", "pierce", "physical", "ranged" },
     hands = 2,
     class = "hunter",
-    unlockLevel = 2,
+    unlockLevel = 4,
     activeAbility = {
         target = "enemy",
         range = 5,
