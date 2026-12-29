@@ -79,11 +79,16 @@ Balance.REFERENCE = {
 -- before it acted: real traces of the wood showed hawks and wolves dropping to a single blow and two
 -- stair bosses won without the company losing a point. The bands say what a fight should take; the
 -- scale is what makes the bodies take it.
+--
+-- AND LOWERED AGAIN BY RANK (2026-12-28) when Growth.ENEMY_HEALTH_SCALE_BY_TIER split the raise: each band is
+-- the original (chaff 1-2, line 2-4, elite 4-8, boss 6-14) times its own rung's scale -- chaff 1.0, line 1.15,
+-- elite 1.3, boss still 1.5 -- because the author asked for shorter fights without trivial bosses. The boss band
+-- did not move.
 Balance.TTK = {
-    chaff = { min = 1, max = 3 },  -- tier 0-1: it is meant to fall to a blow or two
-    line = { min = 3, max = 6 },   -- tier 2: the rank the protagonist stands in
-    elite = { min = 6, max = 12 }, -- tier 3: a fight's centrepiece
-    boss = { min = 9, max = 21 },  -- tier 4: a general, a Lord
+    chaff = { min = 1, max = 2 },      -- tier 0-1: it is meant to fall to a blow or two (1-2 x 1.0)
+    line = { min = 2.3, max = 4.6 },   -- tier 2: the rank the protagonist stands in (2-4 x 1.15)
+    elite = { min = 5.2, max = 10.4 }, -- tier 3: a fight's centrepiece (4-8 x 1.3)
+    boss = { min = 9, max = 21 },      -- tier 4: a general, a Lord (6-14 x 1.5, unchanged)
 }
 
 -- THE SAME STATEMENT, COMING THE OTHER WAY: hits from ONE body of this rank to fell the reference.

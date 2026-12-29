@@ -108,6 +108,11 @@ Hits from **one** reference attacker to fell a body, keyed by the blueprint's ow
 | 3    | elite | 4–8   | a fight's centrepiece                        |
 | 4    | boss  | 6–14  | a quest's ending                             |
 
+These are the base bands. `Balance.TTK` holds each one times its rung's health scale
+(`Growth.ENEMY_HEALTH_SCALE_BY_TIER`): chaff 1–2 (×1.0), line 2.3–4.6 (×1.15), elite 5.2–10.4 (×1.3), boss
+9–21 (×1.5). Until 2026-12-28 every rung was ×1.5. The split gave back the chaff's and the line's share of
+that raise for shorter fights, and left the boss band where it was.
+
 Snappy on purpose: a four-strong field is a handful of exchanges rather than an attrition sink, and
 a mistake costs a body rather than a few percent.
 

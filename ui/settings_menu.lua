@@ -27,6 +27,7 @@ local ON, OFF = "On", "Off"
 -- setting, it is a disabled one, and the word says so at a glance down the column.
 local function rangeLabel(value, def)
     if value == nil then value = def.default end
+    if def.unit then return value .. def.unit end -- a range with a unit of its own has no Off
     if value <= (def.min or 0) then return OFF end
     return value .. "%"
 end

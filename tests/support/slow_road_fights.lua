@@ -292,13 +292,10 @@ return {
     -- THE CROWN'S BESTIARY, SLICE A
     -- The fifth roll: an ordinary undead stop the Fireball's miss carries over the budget.
     encounter_the_bone_orchard = 56,
-    -- (2026-10-25) The defending knight now walks out to answer threats to any party member
-    -- (models/ai.lua AI.knightGuard, e6cddba3) instead of holding the avatar's ring: one unit-turn
-    -- longer here, 22 -> 23. Recorded at 24 on Keno's call -- the knight is doing its job.
-    encounter_crown_the_tribunal = 37,
-    encounter_sloth_the_heave = 41, -- the same knight change, 22 -> 23; recorded on the same call
-    -- The sixth roll's three new rows (above).
+    -- The sixth roll's new rows (above).
     encounter_crown_the_lower_court = 72,
-    encounter_pride_the_court = 34,
-    encounter_the_reed_choir = 34,
+    -- RETIRED 2026-12-28, when Growth.ENEMY_HEALTH_SCALE_BY_TIER gave back part of the chaff's and the line's
+    -- health: the Crown's Tribunal (37 -> 25), Sloth's Heave (41 -> 25), Pride's Court (34 -> 19) and the Reed
+    -- Choir (34 -> 26). The first two were on the backlog for the defending knight walking out to answer
+    -- threats (2026-10-25, AI.knightGuard, e6cddba3), recorded on Keno's call -- the knight is doing its job.
 }

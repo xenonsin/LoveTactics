@@ -130,7 +130,7 @@ The codebase is organized into layers loaded via `require()`. See
   **THE RIFT IS BACK, CONDENSED (2026-12-22)** -- see [docs/rift.md](docs/rift.md). The Rift's card is on the
   plaza again and the Quest Board's is parked (its blueprint deleted; the hunts park with it). The Gate's stair
   opens a **delve** (`models/delve.lua`, `states/delve.lua`): **8 floors** (seven circles and the Crown), each
-  **five rooms picked by doors** (2-3 doors naming the room behind them, one step visible, a fight behind
+  **three rooms picked by doors** (five until 2026-12-28; 2-3 doors naming the room behind them, one step visible, a fight behind
   one of them every time) and then the circle's general. Rooms: fight, elite (pays a relic; the mini boss
   is one of them), chest (trapped / mimic), merchant, shrine (Altar / Weeping Stone), camp (half heal,
   re-equip, potions; once a floor), "?", and the run's companion as a "Stranger". The run resets every time;

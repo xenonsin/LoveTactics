@@ -65,6 +65,19 @@ Settings.defs = {
         min = 0, max = 100, step = 10,
     },
     {
+        key = "battle_speed",
+        name = "Battle speed",
+        -- 2x by default (2026-12-28): a fight's wall time was mostly spent WATCHING the other side, and the
+        -- author asked for shorter fights. The player's own turns are never sped -- they set that pace by
+        -- taking them. The fight's own cycler (F, right stick, the button beside Auto) steps this same key.
+        description = "How fast enemy turns play out -- walks, blows and pauses -- and your own while Auto "
+            .. "is on. Your turns wait for you either way.",
+        default = 2,
+        kind = "range",
+        min = 1, max = 3, step = 1,
+        unit = "x", -- read as 1x/2x/3x, and the floor is a speed rather than Off
+    },
+    {
         key = "tooltip_keywords",
         name = "Keywords in tooltips",
         -- Says what stays behind when it is off, because that is the part a player would otherwise

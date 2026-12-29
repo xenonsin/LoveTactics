@@ -495,6 +495,26 @@ local function autoAllowed()
     return not battle.tutorial and require("models.descent").autoUnlocked(battle.player)
 end
 
+-- THE PLAYBACK SPEED IS NOT AUTO'S ANY MORE (2026-12-28). It scales every turn the AI plays -- every
+-- enemy turn always, and the company's own while Auto is on -- because a fight's wall time was mostly
+-- spent WATCHING: about 14 of a fight's ~33 turns are the other side's (tools/delve_sim.lua). So the
+-- cycler stands whenever the fight is not a lesson, Auto unlocked or not, and its gear is a standing
+-- preference (Settings "battle_speed", default 2x) rather than a per-session field. A lesson plays at
+-- 1x and hides the cycler: its beats are timed to be read.
+-- (Fields on `battle`, not locals: this chunk sits at Lua's 200-local ceiling.)
+function battle.speedAllowed()
+    return not battle.tutorial
+end
+
+-- Is the AI playing the turn on the board right now -- the turn the playback speed scales? An enemy's
+-- (or any body the player does not drive), or any turn at all while Auto is on. Never a story beat.
+function battle.aiPlaying()
+    if battle.script or battle.tutorial then return false end
+    if battle.autoAll then return true end
+    local cur = battle.current
+    return cur ~= nil and not battle.over and not Combat.isPlayerControlled(cur)
+end
+
 -- Whether a point is over one of the drawer's entries (never the hamburger itself, which is handled
 -- on its own as the toggle). False while the menu is closed: closed, those rects belong to the
 -- docked tooltip column. Shared by mousepressed -- which folds the drawer away on any click that
@@ -511,7 +531,7 @@ local function overMenuEntry(x, y)
     return pointIn(forfeitButton, x, y) or pointIn(logButton, x, y) or pointIn(rangesButton, x, y)
         or pointIn(battle.turnLeftButton, x, y) or pointIn(battle.turnRightButton, x, y)
         or (autoAllowed() and pointIn(autoButton, x, y)) or pointIn(settingsButton, x, y)
-        or (autoAllowed() and battle.autoAll and pointIn(speedButton, x, y))
+        or (battle.speedAllowed() and pointIn(speedButton, x, y))
         or false
         or (Debug.enabled and pointIn(winButton, x, y))
 end
@@ -538,7 +558,7 @@ local function hoveredMenuButton(x, y)
     if pointIn(battle.turnRightButton, x, y) then return "turnright" end
     if autoAllowed() and pointIn(autoButton, x, y) then return "auto" end
     if pointIn(settingsButton, x, y) then return "settings" end
-    if autoAllowed() and battle.autoAll and pointIn(speedButton, x, y) then return "speed" end
+    if battle.speedAllowed() and pointIn(speedButton, x, y) then return "speed" end
     if Debug.enabled and pointIn(winButton, x, y) then return "win" end
     return nil
 end
@@ -549,6 +569,7 @@ local function closeSettings()
     battle.settingsMenu = nil
     battle.settingsClose = nil
     battle.settings = nil
+    battle.autoSpeed = Settings.get("battle_speed") or battle.autoSpeed -- the list can step the speed too
 end
 
 -- Raise the settings list as a modal over the paused fight. A centred panel sized to the option list,
@@ -4067,6 +4088,14 @@ local function previewOrConfirmWait()
     local current = battle.current
     if battle.over or busy() or not current or not Combat.isPlayerControlled(current) then return end
     if tutorialRefuses("wait") then return end -- a lesson forbidding wait nudges rather than previewing
+    -- ONE PRESS ONCE THE BODY HAS MOVED (2026-12-28, shorter fights). The preview guards the turn's first
+    -- press, where a stray Space would throw the whole turn away; after a walk the turn is already
+    -- committed, and holding is what most of those turns end in -- the mouse's Wait button never asked twice.
+    if Combat.hasMoved(battle.combat) and not battle.tutorial then
+        battle.waitPreview = false
+        waitTurn()
+        return
+    end
     if battle.waitPreview then
         battle.waitPreview = false
         waitTurn()
@@ -5717,7 +5746,11 @@ local function openDeployPhase(opts)
             require("models.relic").deployNotice(opts.player, battle.combat)),
         onCommit = function(deployed, front, placed, auto, speed)
             if autoAllowed() then battle.autoAll = auto and true or false end
-            battle.autoSpeed = speed or battle.autoSpeed
+            if speed and speed ~= battle.autoSpeed then
+                battle.autoSpeed = speed
+                Settings.set("battle_speed", speed)
+                Settings.save()
+            end
             commitDeploy(opts, deployed, front, placed)
         end,
     })
@@ -6123,7 +6156,7 @@ function battle.enter(self, opts)
     battle.deployPotions = nil
     -- Auto-battle playback speed carries across fights as a preference (like autoAll itself), so a
     -- player who likes 3x keeps it -- but seed it the first time so battle.update's multiply is safe.
-    battle.autoSpeed = battle.autoSpeed or 1
+    battle.autoSpeed = Settings.get("battle_speed") or 1
     -- Timed reinforcements (objective.waves): each wave's firing state (count + next tick) rides on the
     -- combat, because the win conditions read it too (Combat.allWavesArrived). Cleared per battle so a
     -- replayed fight starts with every wave still pending; the context beside it is what a wave's
@@ -6480,7 +6513,7 @@ function battle.update(dt)
     -- (think-pauses, walks, hit animations, fx), so 2x/3x is a true fast-forward of the fight, not just
     -- a shorter AI delay. Only while autoAll -- the player's own turns always play at 1x. Multiplied
     -- after the hit-stop scale so a killing blow still freezes (0 * speed == 0).
-    if battle.autoAll and not battle.summary then dt = dt * (battle.autoSpeed or 1) end
+    if not battle.summary and battle.aiPlaying() then dt = dt * (battle.autoSpeed or 1) end
 
     -- The victory/defeat overlay animates over the frozen board (map/fx still tick below so the frame
     -- keeps breathing behind it).
@@ -7565,8 +7598,8 @@ function battle.drawHud()
         battle.drawMenuEntry(autoButton, autoOn and "Auto ✓" or "Auto", autoOn, { 0.42, 0.80, 0.82 })
     end
 
-    -- Playback-speed cycler, paired to the right of Auto and only while Auto is on.
-    if autoOn and autoAllowed() then
+    -- Playback-speed cycler, paired to the right of Auto: the pace of every turn the AI plays.
+    if battle.speedAllowed() then
         battle.drawMenuEntry(speedButton, tostring(battle.autoSpeed or 1) .. "x", true, { 0.42, 0.80, 0.82 })
     end
 
@@ -7791,6 +7824,8 @@ local function cycleAutoSpeed()
     local idx = 1
     for i, v in ipairs(SPEED_STEPS) do if v == cur then idx = i break end end
     battle.autoSpeed = SPEED_STEPS[idx % #SPEED_STEPS + 1]
+    Settings.set("battle_speed", battle.autoSpeed)
+    Settings.save()
 end
 
 function battle.keypressed(key)
@@ -7839,7 +7874,7 @@ function battle.keypressed(key)
     if battle.summary then battle.summary:keypressed(key); return end
     -- Speed cycler (F): handled BEFORE reclaimAutoTurn so fast-forwarding the AI does not count as
     -- taking the turn back. Only while auto is running -- otherwise F falls through as an ordinary key.
-    if key == "f" and battle.autoAll then cycleAutoSpeed(); return end
+    if key == "f" and battle.speedAllowed() then cycleAutoSpeed(); return end
     reclaimAutoTurn()
     if key == "f5" then
         Arena.save(battle.arena, (battle.arena.biome or "arena") .. "_" .. os.time())
@@ -7949,7 +7984,7 @@ function battle.gamepadpressed(joystick, button)
     if battle.summary then battle.summary:gamepadpressed(joystick, button); return end
     -- Right-stick click cycles the auto playback speed while auto is running -- handled before the
     -- reclaim so it fast-forwards rather than seizing the turn (mirrors the F key / speed button).
-    if button == "rightstick" and battle.autoAll then cycleAutoSpeed(); return end
+    if button == "rightstick" and battle.speedAllowed() then cycleAutoSpeed(); return end
     reclaimAutoTurn()
     if button == "leftshoulder" then
         -- While aiming: the bumpers step the aim through the valid targets (LB back, RB forward).
@@ -8267,7 +8302,7 @@ function battle.mousepressed(x, y, button)
     if battle.summary then battle.summary:mousepressed(x, y, button); return end
     -- Speed cycler, handled before reclaimAutoTurn so a click on it fast-forwards the AI instead of
     -- handing the turn back. Only live while the drawer is open AND auto is running (its own draw gate).
-    if battle.menuOpen and battle.autoAll and button == 1 and pointIn(speedButton, x, y) then
+    if battle.menuOpen and battle.speedAllowed() and button == 1 and pointIn(speedButton, x, y) then
         cycleAutoSpeed()
         return
     end

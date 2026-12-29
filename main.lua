@@ -217,6 +217,17 @@ function love.load(args)
         return
     end
 
+    -- Delve simulator: `& "E:\LOVE\lovec.exe" . delve-sim [runs=5] [saves=4] [seed=S] [doors=smart|seek|avoid]
+    -- [quests=N] [maxFloor=N] [verbose]` -- the condensed rift (docs/rift.md) played end to end from a fresh
+    -- save: the real door screen, every fight auto-battled with the dice live, the Ward between runs.
+    -- See tools/delve_sim.
+    if args and args[1] == "delve-sim" then
+        io.stdout:setvbuf("no")
+        require("tools.delve_sim").run({ select(2, unpack(args)) })
+        love.event.quit(0)
+        return
+    end
+
     -- Board ledger: `& "E:\LOVE\lovec.exe" . board-report [n] [all | biome=ID] [tiers]`
     -- Rolls n overworld boards and reports what the generator laid down -- whether a fight can even
     -- happen on the ground it was seated on, boons per fight, how many ended up guarded, rest density,

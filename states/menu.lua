@@ -365,6 +365,15 @@ local function buildMenu()
         action = function() State.switch(require("states.rogue")) end,
     }
 
+    -- QUICK DELVE: the condensed rift at level 1 in starting kits, saving nothing -- the bench the run's
+    -- loop is tested on (states/quick_delve.lua). A dev build's row until the loop is settled.
+    if DEBUG then
+        items[#items + 1] = {
+            label = "Quick Delve",
+            action = function() State.switch(require("states.quick_delve")) end,
+        }
+    end
+
     -- THE DESCENT IS THE POST-GAME, and this is the door. It appears once the campaign has actually been
     -- beaten (Player.hasFinishedCampaign, banked at the `endsCampaign` seam rather than at New Game+),
     -- and not before.

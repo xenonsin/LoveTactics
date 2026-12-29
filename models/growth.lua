@@ -117,6 +117,24 @@ Growth.ENEMY_LEVEL_LAG = 0
 -- health solve it proposes includes this factor; read its health edits as grown-space, not literal.
 Growth.ENEMY_HEALTH_SCALE = 1.5
 
+-- ...AND SINCE 2026-12-28 IT IS READ BY RANK. The author asked for shorter fights "without making all fights,
+-- especially bosses, trivial". The 1.5 above answered a victory lap at a time when the ordinary stock also
+-- lagged two levels under the company (Growth.ENEMY_LEVEL_LAG, zeroed the same day), and it made every rung
+-- longer alike -- the chaff and the line, which a fight is MADE of and which take most of its turns, as much
+-- as the elite and the general a fight is ABOUT. So the scale is per `tier` now: the bodies that fill a fight
+-- give back part of the raise, an elite keeps most of it, and a boss keeps all of it (the value above, which
+-- is also the fallback for a tier this table does not name). Balance.TTK's bands moved with it, rung by
+-- rung, so the balance suite still reads "fair" as the shape of fight this table asks for. The numbers were
+-- measured with tools/delve_sim.lua.
+Growth.ENEMY_HEALTH_SCALE_BY_TIER = { [0] = 1.0, [1] = 1.0, [2] = 1.15, [3] = 1.3, [4] = Growth.ENEMY_HEALTH_SCALE }
+
+-- The health scale a spawned body of blueprint `def` carries: 1 for a body that opts out (`scaling = false`).
+function Growth.enemyHealthScale(def)
+    if def and def.scaling == false then return 1 end
+    local tier = def and def.tier
+    return (tier and Growth.ENEMY_HEALTH_SCALE_BY_TIER[tier]) or Growth.ENEMY_HEALTH_SCALE
+end
+
 -- What ordinary stock spawns at, against a world minted at `level`. The one owner of the lag's
 -- arithmetic -- tests/enemy_scaling_spec.lua kept a second copy of the old expression, which is how a
 -- unit change becomes a green suite that is lying.
@@ -487,13 +505,14 @@ function Growth.spawn(id, playerLevel, battleFloor, carried)
     -- Growth.ENEMY_HEALTH_SCALE, after the boss curve so a shallow general is scaled as the smaller
     -- version of herself and THEN given the same extra share as everything else. `scaling = false`
     -- opts out here too: those bodies' arithmetic is load-bearing (the prologue's grunt).
-    if not (def and def.scaling == false) and Growth.ENEMY_HEALTH_SCALE ~= 1 then
+    local hpScale = Growth.enemyHealthScale(def) -- by rank since 2026-12-28 (ENEMY_HEALTH_SCALE_BY_TIER)
+    if hpScale ~= 1 then
         local hp = char.stats.health
         if type(hp) == "table" then
-            hp.max = math.max(1, math.floor((hp.max or 0) * Growth.ENEMY_HEALTH_SCALE + 0.5))
+            hp.max = math.max(1, math.floor((hp.max or 0) * hpScale + 0.5))
             hp.current = hp.max
         elseif type(hp) == "number" then
-            char.stats.health = math.max(1, math.floor(hp * Growth.ENEMY_HEALTH_SCALE + 0.5))
+            char.stats.health = math.max(1, math.floor(hp * hpScale + 0.5))
         end
     end
     return char

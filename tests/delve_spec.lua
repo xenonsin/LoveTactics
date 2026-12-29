@@ -35,13 +35,22 @@ return {
         assert(Relic.PARKED == false, "relics are back")
     end },
 
-    { name = "eight floors on the old axis: circle N at its general's tier, the Crown at the bottom", fn = function()
+    { name = "eight floors on the old axis: circle N at its general's tier, floor one at tier 1, the Crown at the bottom", fn = function()
         assert(Delve.FLOORS == 8, "eight floors")
         for f = 1, 7 do
-            assert(Delve.tierOf(f) == f * 2, "floor " .. f .. " reads at tier " .. (f * 2))
-            assert(Descent.isGeneralFloor(Delve.tierOf(f)), "floor " .. f .. "'s guardian is its circle's general")
+            assert(Delve.bossTierOf(f) == f * 2, "floor " .. f .. "'s circle is read at tier " .. (f * 2))
+            assert(Descent.isGeneralFloor(Delve.bossTierOf(f)), "floor " .. f .. "'s guardian is its circle's general")
+            local want = f == 1 and 1 or f * 2
+            assert(Delve.tierOf(f) == want, "floor " .. f .. " is as hard as tier " .. want)
             assert(Delve.floorOfTier(Delve.tierOf(f)) == f, "floor " .. f .. " round-trips")
         end
+        -- Floor one is as hard as the old tier 1 and still belongs to circle one's general.
+        local run = Delve.newState(5)
+        local view = Delve.view(run)
+        assert(view.tier == 1 and view.posting.bossTier == 2, "floor one: tier 1, the general's circle")
+        local boss = Delve.guardian(run)
+        assert(boss and boss.name and #boss.composition > 0, "floor one has a guardian")
+        assert(Descent.isGeneralFloor(view.posting.bossTier), "and it is the general")
         assert(Delve.tierOf(8) == Descent.FLOORS and Delve.floorOfTier(Descent.FLOORS) == 8, "the Crown")
         assert(Delve.floorOfTier(0) == 0, "nowhere yet")
         -- The danger climbs floor to floor, on the old curve.
@@ -137,6 +146,18 @@ return {
                 Delve.clearRoom(run)
             end
             assert(camps <= 1, "seed " .. seed .. ": " .. camps .. " camps on one floor")
+        end
+    end },
+
+    { name = "floor one's general stands with a guard of two, and no other floor's guard is capped", fn = function()
+        local run = Delve.newState(7)
+        local g = Delve.guardian(run)
+        assert(#g.composition == 1 + Delve.FIRST_FLOOR_GUARD, "floor one: the general and her guard of "
+            .. Delve.FIRST_FLOOR_GUARD .. ", got " .. #g.composition)
+        assert(g.composition[1] == "character_general_gluttony", "and she is still the general")
+        for floor = 2, Delve.FLOORS do
+            run.floor = floor
+            assert(Delve.view(run).posting.guardCap == nil, "floor " .. floor .. " caps its guard")
         end
     end },
 

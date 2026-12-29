@@ -20,10 +20,14 @@ return {
         -- measured on it already carries twenty-odd points of armour the blueprint never wrote; it read
         -- eight hits against a 3-6 band, and the innate coat was the only knob that moved it. It is still
         -- the line's shield -- the plate comes from its levels and its Oath, not this literal.
-        health = 40, mana = 0, stamina = 20,
+        -- 40 / 1 -> 34 / 0 (2026-12-28): the line's band came down to 2.3-4.6 with
+        -- Growth.ENEMY_HEALTH_SCALE_BY_TIER and this body still read five hits. Measured: 34 health alone stayed
+        -- at five, and either 31 health or a bare coat made four. The coat went, so its health stays clear of the
+        -- bottom of the line's health band (31).
+        health = 34, mana = 0, stamina = 20,
         staminaRegen = 2,
         damage = 13, magicDamage = 0,
-        defense = 1, magicDefense = 4, -- 2 after the race
+        defense = 0, magicDefense = 4, -- 2 after the race
         movement = 5, -- 4 after the race; the Oath's plate takes one more
         speed = 3,
         skill = 5, luck = 4,

@@ -2131,6 +2131,8 @@ end
 -- SKIP saving, it wants to save somewhere else, and a boolean cannot say where.
 function Player.save()
     local player = Player.active
+    -- A test bench's player (models/quick_delve.lua) is never written anywhere.
+    if player and player.ephemeral then return end
     if player then Save.write(player, player.saveFile) end
 end
 

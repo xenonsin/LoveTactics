@@ -269,6 +269,9 @@ function QuestRun.boss(run)
     while n < Descent.GUARD_MAX and Descent.guardWorthOf(sin, general, run.tier, n) < target do
         n = n + 1
     end
+    -- A posting may cap the guard outright (`posting.guardCap`, the delve's floor one: Delve.FIRST_FLOOR_GUARD).
+    local cap = run.posting and run.posting.guardCap
+    if cap then n = math.max(1, math.min(n, cap)) end
     return {
         name = Descent.guardianName(sin, general) or sin.name,
         composition = Descent.guardList(sin, general, run.tier, n),

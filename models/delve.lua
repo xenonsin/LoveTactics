@@ -38,10 +38,15 @@ local Delve = {}
 Delve.ON = true
 
 Delve.FLOORS = 8   -- seven circles and the Crown (the author's note on "fifteen floors": "8 floors")
-Delve.ROOMS = 5    -- rooms before the guardian's (approved: rooms-per-floor)
+-- Rooms before the guardian's. FIVE until 2026-12-28 (approved: rooms-per-floor), cut to three when the author
+-- asked for shorter fights: a full clear was ~48 fights (six a floor), which at five to eight minutes a fight
+-- is a four-to-six hour run -- longer than an uncondensed Wizardry, never mind a roguelike's. Three rooms and
+-- the guardian is four fights a floor at most, ~32 a run, and about two a floor for a company that ducks
+-- the optional doors. The doors, the kinds and the weights are unchanged; there are only fewer steps.
+Delve.ROOMS = 3
 
 -- How many doors a step offers, and how likely each kind is behind a door that is not the guaranteed
--- fight. Fights lead so that, with the guaranteed door, about three rooms in five are fights.
+-- fight. Fights lead so that, with the guaranteed door, about three rooms in five are fights (two of three).
 Delve.DOORS_MIN, Delve.DOORS_MAX = 2, 3
 Delve.KIND_WEIGHTS = {
     { "fight", 34 }, { "elite", 14 }, { "event", 14 }, { "treasure", 12 },
@@ -69,11 +74,29 @@ Delve.MINIBOSS_CHANCE = 20
 -- The floor axis
 -- ---------------------------------------------------------------------------
 
--- The old fifteen-floor tier a delve floor reads at: circle N's general's floor, and the Crown's.
-function Delve.tierOf(floor)
+-- WHO STANDS ON A FLOOR: the old fifteen-floor tier of circle N's general, and the Crown's. The guardian,
+-- the circle (its sin, biome and name) and the mini boss are read here.
+function Delve.bossTierOf(floor)
     floor = math.max(1, math.min(Delve.FLOORS, floor or 1))
     if floor >= Delve.FLOORS then return Descent.FLOORS end
     return math.min(Descent.CIRCLE_FLOORS, floor * Descent.FLOORS_PER_CIRCLE)
+end
+
+-- HOW HARD A FLOOR IS: the old tier its danger, drop band and encounter rung are read at. The general's
+-- tier, except floor one, which reads at the old tier 1 (the author, 2026-12-27, after tools/delve_sim.lua
+-- measured tier 2 there: level-7 bodies against the level-2 company Act 0 hands over, and no company in 60
+-- runs beat the floor). Its guardian is still the circle's general (Delve.bossTierOf), fought at tier 1.
+Delve.FIRST_FLOOR_TIER = 1
+
+-- HOW MANY STAND BESIDE FLOOR ONE'S GENERAL (2026-12-28, the author: "shrink Gula's guard"). Her stair sized
+-- itself off the worth target like every other, which seated four bodies, and tools/delve_sim.lua measured no
+-- company of 60 beating her: they reached her at 13-64% health and lost even from 99%. The guard is capped
+-- at two (her lieutenant's own stock and one more); she herself is unchanged, and so is every other floor.
+Delve.FIRST_FLOOR_GUARD = 2
+function Delve.tierOf(floor)
+    floor = math.max(1, math.min(Delve.FLOORS, floor or 1))
+    if floor == 1 then return Delve.FIRST_FLOOR_TIER end
+    return Delve.bossTierOf(floor)
 end
 
 function Delve.isCrown(floor) return (floor or 1) >= Delve.FLOORS end
@@ -109,9 +132,13 @@ function Delve.view(run, opts)
             objective = sc.objective, prologue = true }, tier = tier, seed = run.seed or 1 }
     end
     local tier = Delve.tierOf(run.floor)
-    local posting = { id = "delve_" .. (run.floor or 1), tier = tier,
-        quest = opts and opts.quest or nil }
-    local sin = Descent.sinAt({ floor = tier, seed = run.seed, shuffled = false }, tier)
+    local bossTier = Delve.bossTierOf(run.floor)
+    -- `tier` is how hard the floor is; `bossTier` is whose it is (QuestRun reads the circle, the guardian
+    -- and the biome off it), so floor one keeps its general while reading at the old tier 1.
+    local posting = { id = "delve_" .. (run.floor or 1), tier = tier, bossTier = bossTier,
+        quest = opts and opts.quest or nil,
+        guardCap = (run.floor or 1) == 1 and Delve.FIRST_FLOOR_GUARD or nil }
+    local sin = Descent.sinAt({ floor = bossTier, seed = run.seed, shuffled = false }, bossTier)
     posting.name = sin and (sin.name or sin.id) or "The Hollow Crown"
     return { posting = posting, tier = tier, seed = (run.seed or 1) + (run.floor or 1) * 104729 }
 end

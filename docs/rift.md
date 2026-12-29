@@ -17,11 +17,12 @@ instead was "the Tiny Rogues thing, so other encounters can be present and not j
   walking.
 - There are **eight floors**: one for each of the seven circles, then the Crown.
 - **Every run starts at floor 1.**
-- A floor is **five rooms, then the guardian.** After each room the company sees **two or three doors**. Each
+- A floor is **three rooms, then the guardian** (five until 2026-12-28, cut for shorter runs: see "Run
+  length" below). After each room the company sees **two or three doors**. Each
   door names the kind of room behind it, and a fight's door says who stands there and how many. The
   company only ever sees one step ahead.
 - Every set of doors includes a fight. There is never more than one door of a kind in a set, so about
-  three of a floor's five rooms end up as fights.
+  two of a floor's three rooms end up as fights.
 - The guardian is the **circle's general**. The circle's **mini boss is one more elite**: it can stand
   behind an Elite door on its own floor, 20% of the time and at most once per floor
   (`Delve.MINIBOSS_CHANCE`).
@@ -33,6 +34,23 @@ instead was "the Tiny Rogues thing, so other encounters can be present and not j
   stair or in a wipe, and both count as a trip. An empty dip is impossible.
 - A wipe follows the rift's rule (`Descent.wipe`). The bag is lost, the fallen are injured, and fallen
   hires die.
+
+## Run length
+
+The author asked for shorter fights on 2026-12-28. A full clear was about 48 fights (six a floor). At
+five to eight minutes a fight that is a four-to-six hour run, longer than an uncondensed Wizardry. Three
+changes landed together:
+
+- **Three rooms a floor**, so a floor is at most four fights with the guardian and about 32 a run.
+  `Delve.ROOMS`.
+- **Enemy turns play at 2x by default.** The battle speed (Settings "Battle speed", 1x-3x, also the
+  cycler beside Auto, F, or the right stick) now scales every turn the AI plays, not only Auto's. About
+  14 of a fight's ~33 turns are the other side's. A lesson plays at 1x.
+- **The chaff and the line carry less health; elites barely less, bosses none.**
+  `Growth.ENEMY_HEALTH_SCALE_BY_TIER` splits the old flat 1.5 by rank: chaff 1.0, line 1.15, elite 1.3,
+  boss 1.5. `Balance.TTK`'s bands moved by the same factors. Measured with `tools/delve_sim.lua` on floor
+  1: ordinary fights went from 31 to 28 turns at the same ~90% win rate, and a general's health did not
+  move.
 
 ## The rooms
 
@@ -88,7 +106,7 @@ The houses post work that changes the next run (the author's review, `rift_quest
   burdens and two boons, used in about half its postings. Titles are plain and lead with the floor.
 - **Goals**:
   - Win the marked fight on floor N. It's an extra door marked with the house's sign. It waits beside
-    the dealt doors at every step until you take it, it fills one of the five rooms, and it never shuts
+    the dealt doors at every step until you take it, it fills one of the floor's rooms, and it never shuts
     the stair. Its win is kill-all, or a shape the dressing can build: hold, assassinate, survive or reach.
   - Beat floor N's guardian.
   - Win two Elite rooms in one run, on floor N or deeper.
@@ -130,6 +148,9 @@ The houses post work that changes the next run (the author's review, `rift_quest
 
 Each delve floor is read through a QuestRun-shaped view (`Delve.view`) at a tier on the old axis:
 - floor N sits at **tier 2N**, which is circle N's general's floor
+- **except floor 1, which sits at tier 1** (2026-12-27): `tools/delve_sim.lua` measured tier 2 there as
+  level-7 bodies against the level-2 company Act 0 hands over. Its guardian is still circle one's general
+  (`Delve.bossTierOf` keeps the circle; `Delve.tierOf` sets how hard)
 - the Crown sits at tier 15
 
 So the danger curve, the drop band and the **0–15 item ladder** are the parked rift's, spread across

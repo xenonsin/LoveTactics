@@ -122,13 +122,34 @@ local function fighters(ids)
     return n
 end
 
+-- Does `ids` field a body whose rule punishes walking past it -- a trait on its kit declaring `pinsAttention`
+-- (the Peacock-Basilisk's gaze Stuns any foe within 3 that ends a turn without attacking it)? Read off the
+-- blueprints' starting kit, the same place every other roster question here reads.
+local function pinsAttention(ids)
+    local Character = require("models.character")
+    local Item = require("models.item")
+    local Trait = require("models.trait")
+    for _, id in ipairs(ids or {}) do
+        local def = Character.defs[id]
+        for _, itemId in ipairs(def and def.startingItems or {}) do
+            local item = itemId and Item.defs[itemId]
+            for _, t in ipairs(item and item.traits or {}) do
+                if Trait.defs[t] and Trait.defs[t].pinsAttention then return true end
+            end
+        end
+    end
+    return false
+end
+
 -- Which rolled kinds `ids` can carry. A leader to assassinate needs one body standing above the rest; a
 -- break needs something to break; the three ground-and-clock shapes need a line of at least two to make
 -- a tide out of.
 function Dressing.compatible(kind, ids)
     if kind == "assassinate" then return Dressing.leaderOf(ids) ~= nil end
     if kind == "break" then return #Dressing.objectsOf(ids) > 0 and fighters(ids) > 0 end
-    if kind == "hold" or kind == "reach" or kind == "survive" then return fighters(ids) >= 2 end
+    -- A reach is won by walking past the line, so it is never dealt where a body punishes exactly that.
+    if kind == "reach" then return fighters(ids) >= 2 and not pinsAttention(ids) end
+    if kind == "hold" or kind == "survive" then return fighters(ids) >= 2 end
     return false
 end
 

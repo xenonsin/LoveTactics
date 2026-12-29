@@ -32,6 +32,10 @@ return {
     name = "The Gaze That Is Admired",
     description = "A foe within 3 that ends its turn without attacking it is Stunned.",
     notAReaction = true,
+    -- A body that punishes walking past it cannot stand in a fight won by walking past it: a rolled REACH
+    -- objective is never dealt onto a roster that fields it (models/dressing.lua). Measured 2026-12-28: The
+    -- Display dressed as reach was lost by a real company every time, and only the clock ever ended it.
+    pinsAttention = true,
     radius = 3,
     status = "status_stun",
     onDamaged = function(ctx) mark(ctx, ctx.attacker) end,

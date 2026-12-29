@@ -785,7 +785,7 @@ return require("tests.support.unparked")({
             Growth.resolve(grown, Growth.BOSS_REFERENCE_LEVEL)
             -- ...times Growth.ENEMY_HEALTH_SCALE, which every spawned body carries on top of its blend.
             assert(top.stats.health.max
-                == math.floor(grown.stats.health.max * Growth.ENEMY_HEALTH_SCALE + 0.5),
+                == math.floor(grown.stats.health.max * Growth.enemyHealthScale(Character.defs[id]) + 0.5),
                 "a boss at its reference level must be exactly what the blend made it (times the enemy health scale)")
             assert(plain, "and the blueprint still instantiates unscaled")
 
@@ -808,7 +808,7 @@ return require("tests.support.unparked")({
             Growth.resolve(ordinary, 1)
             local spawned = Growth.spawn("character_bandit", 1, 1)
             assert(spawned.stats.health.max
-                == math.floor(ordinary.stats.health.max * Growth.ENEMY_HEALTH_SCALE + 0.5),
+                == math.floor(ordinary.stats.health.max * Growth.enemyHealthScale(Character.defs["character_bandit"]) + 0.5),
                 "an ordinary body is spawned exactly as the blend leaves it (times the enemy health scale)")
         end,
     },
