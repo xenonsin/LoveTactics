@@ -339,6 +339,7 @@ function EncounterBattle.spoils(opts)
             -- A rift quest's boons (models/rift_quest.lua), stamped on the encounter by Delve.battleOpts.
             dropMult = encounter.dropMult,
             goldMult = encounter.goldMult,
+            haul = encounter.haul, -- the delve's guaranteed haul (Delve.HAUL, Spoils.haulCount)
             tier = encounter.tier,
             houseMaterial = opts.houseMaterial,
             salvage = salvaged, -- ...plus whatever crates were broken open on the board
@@ -411,7 +412,10 @@ function EncounterBattle.spoils(opts)
         -- general's double rate until the gold breakdown measured it at two-fifths of all income. The
         -- general's floor (Descent.isGeneralFloor) and the Crown at the bottom keep the double.
         spoils = { gold = Spoils.endPurse(EncounterBattle.stairPurseKind(opts.depth), opts.floorLevel or opts.depth),
-        loot = {}, materials = Spoils.materials({
+        -- ...except a delve's guardian, which pays a haul like any fight (`encounter.haul`, Delve.HAUL).
+        loot = encounter.haul and Spoils.haul({ haul = encounter.haul, enemyUnits = opts.enemyUnits,
+            floorLevel = opts.floorLevel, player = opts.player, kind = "elite" }) or {},
+        materials = Spoils.materials({
             kind = kind, tier = encounter.tier, houseMaterial = opts.houseMaterial,
             -- A general's chamber has crates in it like anywhere else, and the fight you came for is
             -- not the one to make an exception of -- the same argument the salvage floor above makes.

@@ -282,4 +282,43 @@ return {
             assert(#(bank.meet or {}) > 0, id .. ": something to say on a repeat meeting")
         end
     end },
+
+    { name = "a won fight pays a guaranteed haul, even off bodies that carry nothing droppable", fn = function()
+        local Spoils = require("models.spoils")
+        local Item = require("models.item")
+        assert(Spoils.haulCount(Delve.HAUL.fight, 1) == 2 and Spoils.haulCount(Delve.HAUL.fight, 9) == 4, "fight: 2..4")
+        assert(Spoils.haulCount(Delve.HAUL.elite, 3) == 4, "elite: one more")
+        assert(Spoils.haulCount(nil, 3) == nil, "no spec, no haul")
+        -- Ember newts carry only their own spit (bound): the floor's stock pays the haul instead.
+        for _, fl in ipairs({ 1, 11, 23 }) do
+            for seed = 1, 10 do
+                local units = {}
+                for k = 1, 3 do units[k] = { char = Character.instantiate("character_ember_newt") } end
+                local s = Spoils.roll({ enemyUnits = units, floorLevel = fl, kind = "combat", haul = Delve.HAUL.fight })
+                assert(#s.loot == 3, "three bodies, three pieces at floor level " .. fl .. ", got " .. #s.loot)
+                local seen = {}
+                for _, id in ipairs(s.loot) do
+                    local def = Item.defs[id]
+                    assert(def and def.class ~= "creature" and not def.bound, id .. " is a real shelf piece")
+                    assert(not seen[id], "no repeats inside one haul: " .. id)
+                    seen[id] = true
+                end
+            end
+        end
+    end },
+
+    { name = "every delve fight carries its haul: fights, elites and the guardian", fn = function()
+        local player = Player.new()
+        Delve.begin(player, 3)
+        local run = Delve.current(player)
+        for _, node in ipairs(Delve.doors(run)) do
+            if node.kind == "fight" or node.kind == "elite" or node.kind == "boss" then
+                local opts = Delve.battleOpts(run, node, player, {})
+                local want = Delve.HAUL[node.kind]
+                assert(opts and opts.encounter and opts.encounter.haul == want, node.kind .. " carries Delve.HAUL." .. node.kind)
+            end
+        end
+        local opts = Delve.battleOpts(run, { id = "delve_x_boss", kind = "boss" }, player, {})
+        assert(opts and opts.encounter.haul == Delve.HAUL.boss, "the guardian carries the boss haul")
+    end },
 }

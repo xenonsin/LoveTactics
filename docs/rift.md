@@ -159,8 +159,18 @@ eight floors with no number re-cut (approved: ladder-15, danger-curve). The dept
 
 ## Loot
 
-Every fight pays on the spot, from its bodies' own drop lists only (`Spoils.DROPS_ONLY`). The
-depth-banded draw stays off.
+**Every won fight pays a guaranteed haul** (2026-12-28, the author's pick). Under the old roll a fight paid
+one piece 55% of the time and a second 18%, and floor one's creatures carry nothing that drops, so a company
+could dodge every fight and lose nothing it could count on. Now:
+
+- A fight pays one piece per enemy body, at least 2 and at most 4. An elite pays one more, and still its
+  relic. The guardian pays 4-5. `Delve.HAUL`, read by `Spoils.haulCount`.
+- Every piece is drawn first from the bodies' own drop lists and kits at the floor's rank (`Spoils.DROPS_ONLY`
+  still decides *what*). When those run dry, the rest comes from the floor's rank stock, the chests' draw.
+- The decision is who wears what, at the loadout. A pick of one from three was rejected: four bodies have
+  to be kitted out of it.
+
+Act 0's authored floor keeps its written loot.
 
 ## Story and companions
 

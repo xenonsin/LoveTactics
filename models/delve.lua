@@ -45,6 +45,18 @@ Delve.FLOORS = 8   -- seven circles and the Crown (the author's note on "fifteen
 -- the optional doors. The doors, the kinds and the weights are unchanged; there are only fewer steps.
 Delve.ROOMS = 3
 
+-- WHAT A WON FIGHT PAYS: A GUARANTEED HAUL (2026-12-28, the author's pick). About one piece per body that
+-- stood against the company -- every one drawn from those bodies' own lists and kits at the floor's rank,
+-- so the bestiary still decides what drops -- and the choice is who wears it, at the loadout. The old roll
+-- (a 55% chance of one piece and 18% of a second) left fights optional: a company could dodge every one and
+-- lose nothing it could count on. An elite pays one more (and still its relic); the guardian pays the most.
+-- { min, max, plus }: the enemy count clamped to min..max, then plus. Spoils.haulCount reads it.
+Delve.HAUL = {
+    fight = { min = 2, max = 4 },
+    elite = { min = 2, max = 4, plus = 1 },
+    boss = { min = 4, max = 5 },
+}
+
 -- How many doors a step offers, and how likely each kind is behind a door that is not the guaranteed
 -- fight. Fights lead so that, with the guaranteed door, about three rooms in five are fights (two of three).
 Delve.DOORS_MIN, Delve.DOORS_MAX = 2, 3
@@ -666,6 +678,15 @@ function Delve.battleOpts(run, node, player, cb)
         if health ~= 1 or mods.enemyDamage ~= 1 then enc.enemyMods = { health = health, damage = mods.enemyDamage } end
         if mods.dropChance ~= 1 then enc.dropMult = mods.dropChance end
         if mods.gold ~= 1 then enc.goldMult = mods.gold end
+        opts.encounter = enc
+    end
+    -- THE HAUL (Delve.HAUL): on a copy of the encounter for the same reason as the quests' mods above.
+    if opts.encounter then
+        local spec = (node.kind == "boss") and Delve.HAUL.boss
+            or (node.kind == "elite") and Delve.HAUL.elite or Delve.HAUL.fight
+        local enc = {}
+        for k, v in pairs(opts.encounter) do enc[k] = v end
+        enc.haul = spec
         opts.encounter = enc
     end
     -- The burden and boon lines the battle shows once at the bell (approved t-show).

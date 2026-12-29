@@ -1,7 +1,7 @@
 -- The delve simulator: run with
 --
 --     & "E:\LOVE\lovec.exe" . delve-sim [runs=5] [saves=4] [seed=S] [doors=smart|seek|avoid] [quests=N]
---                                       [maxFloor=N] [verbose]
+--                                       [maxFloor=N] [nohaul] [verbose]
 --
 -- WHAT A RUN OF THE CONDENSED RIFT (docs/rift.md) ACTUALLY COSTS A FRESH SAVE, played end to end: how deep a
 -- company gets, where it dies, how many fights a floor really holds once a player picks the doors, how long
@@ -773,6 +773,8 @@ function M.report(args)
         v = a:match("^quests=(%d+)$"); if v then policy.quests = tonumber(v) end
         v = a:match("^maxFloor=(%d+)$"); if v then policy.maxFloor = tonumber(v) end
         v = a:match("^climbBelow=([%d%.]+)$"); if v then policy.climbBelow = tonumber(v) end
+        -- `nohaul`: fights pay the old chance rolls rather than Delve.HAUL, for a before/after.
+        if a == "nohaul" then Delve.HAUL = {} end
         if a == "verbose" then verbose = true end
     end
     for k, val in pairs(policy) do M.POLICY[k] = val end

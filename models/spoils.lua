@@ -983,7 +983,7 @@ local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel)
     end
 end
 
-local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, player, chanceMult)
+local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, player, chanceMult, haul)
     if override then
         local out = {}
         for _, id in ipairs(override) do
@@ -999,6 +999,36 @@ local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, play
         or slotDrawer(day, kind, enemyUnits, scale, floorLevel, player)
 
     local out = {}
+    -- A HAUL (`haul`, a count -- the delve's fights, Spoils.haulCount): that many pieces, every one of them
+    -- drawn, no chance roll at all. The draw itself is unchanged -- the bodies' lists and kits at the floor's
+    -- rank, a fresh piece before a repeat -- so the bestiary still decides WHAT drops; the haul only stops it
+    -- deciding WHETHER.
+    --
+    -- WHEN THE BODIES RUN DRY, THE FLOOR PAYS THE REST. Most creatures carry nothing that drops -- their kit is
+    -- their own organs, bound and noSteal -- so floor one's newts and wolves paid nothing at all under the
+    -- drops-only rule. A haul tops up from the floor's rank stock instead (slotDrawer, the chests' draw: the
+    -- bodies' class shelves, then anything at the rank, and a share of standing draughts), so every piece is
+    -- still a real class-shelf item at the depth's rank.
+    if haul then
+        local backstop
+        local taken = {}
+        for _ = 1, haul do
+            local id = fill()
+            if id and taken[id] then id = nil end
+            if not id then
+                backstop = backstop or slotDrawer(day, kind, enemyUnits, scale, floorLevel, player)
+                for _ = 1, 4 do
+                    id = backstop()
+                    if id and not taken[id] then break end
+                    id = nil
+                end
+            end
+            if not id then break end
+            taken[id] = true
+            out[#out + 1] = id
+        end
+        return out
+    end
     if rnd() < math.min(0.95, (elite and 0.90 or 0.55) * bump) then
         local id = fill(); if id then out[#out + 1] = id end
     end
@@ -1006,6 +1036,26 @@ local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, play
         local id = fill(); if id then out[#out + 1] = id end
     end
     return out
+end
+
+-- HOW MANY PIECES A HAUL HOLDS (2026-12-28, the author's pick of "a guaranteed haul, and the decision is
+-- who gets what"). A one-of-three pick was rejected because four bodies have to be kitted out of it; a
+-- haul scales with the fight instead -- about one piece a body that stood against you -- and the choice
+-- moves to the loadout. `spec` is { min, max, plus }: the body count clamped to min..max, plus `plus`
+-- (an elite's extra). nil spec, nil count: the old chance rolls.
+function Spoils.haulCount(spec, bodies)
+    if not spec then return nil end
+    local n = math.max(spec.min or 1, math.min(spec.max or spec.min or 1, bodies or 0))
+    return n + (spec.plus or 0)
+end
+
+-- A haul drawn outside Spoils.roll: the guardian's stair, which pays through the objective branch
+-- (models/encounter_battle.lua) rather than a fight's roll. Same draw, same rules.
+function Spoils.haul(opts)
+    opts = opts or {}
+    local n = Spoils.haulCount(opts.haul, opts.enemyUnits and #opts.enemyUnits or 0)
+    if not n then return {} end
+    return rollLoot(opts.day or 1, opts.kind or "elite", nil, opts.enemyUnits, 1, opts.floorLevel, opts.player, nil, n)
 end
 
 -- ---------------------------------------------------------------------------
@@ -1545,7 +1595,8 @@ function Spoils.roll(opts)
     local purse = authored and 0 or Spoils.endPurse(kind, opts.floorLevel or day)
     return {
         gold = (authored or rolled) + purse,
-        loot = rollLoot(day, kind, opts.loot, opts.enemyUnits, scale, opts.floorLevel, opts.player, opts.dropMult),
+        loot = rollLoot(day, kind, opts.loot, opts.enemyUnits, scale, opts.floorLevel, opts.player, opts.dropMult,
+            Spoils.haulCount(opts.haul, opts.enemyUnits and #opts.enemyUnits or 0)),
         -- The unread piece, on the rare stop that pays one. A SEPARATE field from `loot` rather than an
         -- entry in it, because the two are granted differently and by different code: loot is a list of
         -- ids that Player.grantItem instantiates in the clear, and this is a list of finds that
