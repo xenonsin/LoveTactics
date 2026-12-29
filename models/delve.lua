@@ -57,6 +57,28 @@ Delve.HAUL = {
     boss = { min = 4, max = 5 },
 }
 
+-- WHICH RANKS A FLOOR'S HAUL DRAWS (2026-12-28, the author: "drop 0 and 1, adjust the tiers to match"). Two
+-- rungs a floor, on the 0-15 ladder the old fifteen floors rode: floor one 0-1, floor two 2-3 ... the Crown
+-- 14-15. An elite reaches one rung deeper (Spoils.haulBand). It replaces the floor-level ramp for hauls,
+-- which gave floor one rung 0 alone -- ten pieces across a four-class party -- and let floor two reach back
+-- to it.
+function Delve.haulRanks(floor)
+    local cap = require("models.class").CLASS_LEVEL_CAP
+    floor = math.max(1, math.min(Delve.FLOORS, floor or 1))
+    local lo = math.min(cap, (floor - 1) * 2)
+    return lo, math.min(cap, lo + 1)
+end
+
+-- The haul spec for a room on `floor`: Delve.HAUL's count with the floor's ranks stamped on.
+function Delve.haulSpec(kind, floor)
+    local base = (kind == "boss") and Delve.HAUL.boss or (kind == "elite") and Delve.HAUL.elite or Delve.HAUL.fight
+    if not base then return nil end
+    local spec = {}
+    for k, v in pairs(base) do spec[k] = v end
+    spec.lo, spec.hi = Delve.haulRanks(floor)
+    return spec
+end
+
 -- How many doors a step offers, and how likely each kind is behind a door that is not the guaranteed
 -- fight. Fights lead so that, with the guaranteed door, about three rooms in five are fights (two of three).
 Delve.DOORS_MIN, Delve.DOORS_MAX = 2, 3
@@ -682,8 +704,7 @@ function Delve.battleOpts(run, node, player, cb)
     end
     -- THE HAUL (Delve.HAUL): on a copy of the encounter for the same reason as the quests' mods above.
     if opts.encounter then
-        local spec = (node.kind == "boss") and Delve.HAUL.boss
-            or (node.kind == "elite") and Delve.HAUL.elite or Delve.HAUL.fight
+        local spec = Delve.haulSpec(node.kind, run.floor)
         local enc = {}
         for k, v in pairs(opts.encounter) do enc[k] = v end
         enc.haul = spec

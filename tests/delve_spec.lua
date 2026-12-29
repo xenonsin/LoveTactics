@@ -283,23 +283,32 @@ return {
         end
     end },
 
-    { name = "a won fight pays a guaranteed haul, even off bodies that carry nothing droppable", fn = function()
+    { name = "a won fight pays a guaranteed haul off the bodies' lists and the party's own classes", fn = function()
         local Spoils = require("models.spoils")
         local Item = require("models.item")
         assert(Spoils.haulCount(Delve.HAUL.fight, 1) == 2 and Spoils.haulCount(Delve.HAUL.fight, 9) == 4, "fight: 2..4")
         assert(Spoils.haulCount(Delve.HAUL.elite, 3) == 4, "elite: one more")
         assert(Spoils.haulCount(nil, 3) == nil, "no spec, no haul")
-        -- Ember newts carry only their own spit (bound): the floor's stock pays the haul instead.
-        for _, fl in ipairs({ 1, 11, 23 }) do
+        -- Ember newts carry only their own spit (bound): the party's shelves pay the haul instead.
+        local player = Player.new()
+        Delve.begin(player, 4)
+        local classes = Spoils.partyClasses(player)
+        assert(next(classes), "the company has classes")
+        for floor = 1, Delve.FLOORS do
+            local lo, hi = Delve.haulRanks(floor)
+            assert(lo == (floor - 1) * 2 and hi == lo + 1, "floor " .. floor .. " draws two rungs from " .. ((floor - 1) * 2))
             for seed = 1, 10 do
                 local units = {}
                 for k = 1, 3 do units[k] = { char = Character.instantiate("character_ember_newt") } end
-                local s = Spoils.roll({ enemyUnits = units, floorLevel = fl, kind = "combat", haul = Delve.HAUL.fight })
-                assert(#s.loot == 3, "three bodies, three pieces at floor level " .. fl .. ", got " .. #s.loot)
+                local s = Spoils.roll({ enemyUnits = units, floorLevel = Delve.tierOf(floor), kind = "combat",
+                    haul = Delve.haulSpec("fight", floor), player = player })
+                assert(#s.loot == 3, "three bodies, three pieces on floor " .. floor .. ", got " .. #s.loot)
                 local seen = {}
                 for _, id in ipairs(s.loot) do
                     local def = Item.defs[id]
-                    assert(def and def.class ~= "creature" and not def.bound, id .. " is a real shelf piece")
+                    assert(def and classes[def.class], id .. " (" .. tostring(def and def.class) .. ") is on a party class's shelf")
+                    local r = Spoils.depthOf(def)
+                    assert(r >= lo and r <= hi, id .. " is rank " .. r .. ", outside floor " .. floor .. "'s " .. lo .. "-" .. hi)
                     assert(not seen[id], "no repeats inside one haul: " .. id)
                     seen[id] = true
                 end
@@ -314,11 +323,13 @@ return {
         for _, node in ipairs(Delve.doors(run)) do
             if node.kind == "fight" or node.kind == "elite" or node.kind == "boss" then
                 local opts = Delve.battleOpts(run, node, player, {})
-                local want = Delve.HAUL[node.kind]
-                assert(opts and opts.encounter and opts.encounter.haul == want, node.kind .. " carries Delve.HAUL." .. node.kind)
+                local want, got = Delve.HAUL[node.kind], opts and opts.encounter and opts.encounter.haul
+                assert(got and got.min == want.min and got.max == want.max and got.plus == want.plus,
+                    node.kind .. " carries Delve.HAUL." .. node.kind)
+                assert(got.lo == 0 and got.hi == 1, node.kind .. ": floor one draws ranks 0-1")
             end
         end
         local opts = Delve.battleOpts(run, { id = "delve_x_boss", kind = "boss" }, player, {})
-        assert(opts and opts.encounter.haul == Delve.HAUL.boss, "the guardian carries the boss haul")
+        assert(opts and opts.encounter.haul and opts.encounter.haul.min == Delve.HAUL.boss.min, "the guardian carries the boss haul")
     end },
 }

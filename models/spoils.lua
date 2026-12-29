@@ -901,10 +901,12 @@ Spoils.PRIZE_CHANCE = 0.4
 -- however a body carries it) and RANK AS RARITY (a rank is picked off the band the way slotDrawer picks
 -- one, so a body's deep piece stays the rare one -- docs/drops.md). What the company does not hold comes
 -- first; only when every listed piece is held does a body repeat itself.
-local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel)
+local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel, classes, band)
     local broken = brokenHeadsIn(enemyUnits)
     local lo, hi, centre = Spoils.rankBand({ floorLevel = floorLevel, day = day or 1, kind = kind or "combat" })
-    local gated = floorLevel ~= nil
+    -- `band` ({ lo, hi }, the delve's haul): an explicit rank window in place of the floor-level ramp.
+    if band then lo, hi, centre = band.lo, band.hi, (band.lo + band.hi) / 2 end
+    local gated = floorLevel ~= nil or band ~= nil
     local seen, listed, prize = {}, {}, {}
     -- Each body's top-ranked entry, read off the whole list before the band trims it.
     local function markPrize(drops)
@@ -953,6 +955,17 @@ local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel)
             end
         end
     end
+    -- `classes` (a set of class ids, the delve's haul): every piece on those shelves joins the pool beside the
+    -- bodies' lists, under the same rank gate. A trophy (`unstocked`) stays its own body's to drop. Sorted, so
+    -- a seeded draw does not ride `pairs` order.
+    if classes and next(classes) then
+        local ids = {}
+        for id, def in pairs(Item.defs) do
+            if classes[def.class] and not def.unstocked then ids[#ids + 1] = id end
+        end
+        table.sort(ids)
+        for _, id in ipairs(ids) do add(id, false) end
+    end
     local taken = {}
     local function poolOf(rank, fresh)
         local pool = {}
@@ -999,32 +1012,23 @@ local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, play
         or slotDrawer(day, kind, enemyUnits, scale, floorLevel, player)
 
     local out = {}
-    -- A HAUL (`haul`, a count -- the delve's fights, Spoils.haulCount): that many pieces, every one of them
+    -- A HAUL (`haul`, a spec -- the delve's fights: Spoils.haulCount, Spoils.haulBand): that many pieces, every one of them
     -- drawn, no chance roll at all. The draw itself is unchanged -- the bodies' lists and kits at the floor's
     -- rank, a fresh piece before a repeat -- so the bestiary still decides WHAT drops; the haul only stops it
     -- deciding WHETHER.
     --
-    -- WHEN THE BODIES RUN DRY, THE FLOOR PAYS THE REST. Most creatures carry nothing that drops -- their kit is
-    -- their own organs, bound and noSteal -- so floor one's newts and wolves paid nothing at all under the
-    -- drops-only rule. A haul tops up from the floor's rank stock instead (slotDrawer, the chests' draw: the
-    -- bodies' class shelves, then anything at the rank, and a share of standing draughts), so every piece is
-    -- still a real class-shelf item at the depth's rank.
+    -- THE POOL IS THE BODIES' LISTS AND THE PARTY'S OWN CLASSES, nothing else (2026-12-28, the author: "only
+    -- drop the party's class plus the monster's drop list"). Most creatures carry nothing that drops -- their
+    -- kit is their own organs, bound and noSteal -- so the party's shelves are what keeps floor one paying,
+    -- and a haul is always gear somebody in the company is built for. Same rank gate and rarity as a body's
+    -- list (dropsOnlyDrawer). A pool that runs dry pays fewer.
     if haul then
-        local backstop
-        local taken = {}
-        for _ = 1, haul do
-            local id = fill()
-            if id and taken[id] then id = nil end
-            if not id then
-                backstop = backstop or slotDrawer(day, kind, enemyUnits, scale, floorLevel, player)
-                for _ = 1, 4 do
-                    id = backstop()
-                    if id and not taken[id] then break end
-                    id = nil
-                end
-            end
+        local n = Spoils.haulCount(haul, enemyUnits and #enemyUnits or 0) or 0
+        local hauler = dropsOnlyDrawer(enemyUnits, player, nil, day, kind, floorLevel, Spoils.partyClasses(player),
+            Spoils.haulBand(haul, kind))
+        for _ = 1, n do
+            local id = hauler()
             if not id then break end
-            taken[id] = true
             out[#out + 1] = id
         end
         return out
@@ -1036,6 +1040,30 @@ local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, play
         local id = fill(); if id then out[#out + 1] = id end
     end
     return out
+end
+
+-- The classes of the company walking the run (Descent.party), as a set -- the shelves a haul draws from
+-- beside the bodies' lists. The roster when there is no run (a test's player).
+function Spoils.partyClasses(player)
+    local set = {}
+    if not player then return set end
+    local ok, party = pcall(function()
+        return require("models.descent").party(player.descentRun, player)
+    end)
+    for _, char in ipairs((ok and party) or player.roster or {}) do
+        if char.class then set[char.class] = true end
+    end
+    return set
+end
+
+-- THE RANKS A HAUL DRAWS FROM: the spec's own window ({ lo, hi }, stamped per floor by Delve.haulSpec), an
+-- elite reaching one rung deeper as it always has. nil without a window (the floor-level ramp then rules).
+function Spoils.haulBand(spec, kind)
+    if not (spec and spec.lo and spec.hi) then return nil end
+    local cap = require("models.class").CLASS_LEVEL_CAP
+    local hi = spec.hi
+    if kind == "elite" then hi = math.min(cap, hi + 1) end
+    return { lo = spec.lo, hi = hi }
 end
 
 -- HOW MANY PIECES A HAUL HOLDS (2026-12-28, the author's pick of "a guaranteed haul, and the decision is
@@ -1053,9 +1081,9 @@ end
 -- (models/encounter_battle.lua) rather than a fight's roll. Same draw, same rules.
 function Spoils.haul(opts)
     opts = opts or {}
-    local n = Spoils.haulCount(opts.haul, opts.enemyUnits and #opts.enemyUnits or 0)
-    if not n then return {} end
-    return rollLoot(opts.day or 1, opts.kind or "elite", nil, opts.enemyUnits, 1, opts.floorLevel, opts.player, nil, n)
+    if not opts.haul then return {} end
+    return rollLoot(opts.day or 1, opts.kind or "elite", nil, opts.enemyUnits, 1, opts.floorLevel, opts.player, nil,
+        opts.haul)
 end
 
 -- ---------------------------------------------------------------------------
@@ -1596,7 +1624,7 @@ function Spoils.roll(opts)
     return {
         gold = (authored or rolled) + purse,
         loot = rollLoot(day, kind, opts.loot, opts.enemyUnits, scale, opts.floorLevel, opts.player, opts.dropMult,
-            Spoils.haulCount(opts.haul, opts.enemyUnits and #opts.enemyUnits or 0)),
+            opts.haul),
         -- The unread piece, on the rare stop that pays one. A SEPARATE field from `loot` rather than an
         -- entry in it, because the two are granted differently and by different code: loot is a list of
         -- ids that Player.grantItem instantiates in the clear, and this is a list of finds that

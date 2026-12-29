@@ -165,8 +165,13 @@ could dodge every fight and lose nothing it could count on. Now:
 
 - A fight pays one piece per enemy body, at least 2 and at most 4. An elite pays one more, and still its
   relic. The guardian pays 4-5. `Delve.HAUL`, read by `Spoils.haulCount`.
-- Every piece is drawn first from the bodies' own drop lists and kits at the floor's rank (`Spoils.DROPS_ONLY`
-  still decides *what*). When those run dry, the rest comes from the floor's rank stock, the chests' draw.
+- The pool is the fighting bodies' own drop lists and kits **plus every piece on the party's own classes'
+  shelves**, and nothing else (the author, 2026-12-28), all at the floor's rank. Most creatures carry nothing
+  that drops, so the party's shelves keep floor one paying, and a haul is always gear somebody in the company
+  is built for. Trophies (`unstocked`) still come only off their own body. `Spoils.partyClasses`.
+- **Each floor draws two rungs** of the 0-15 ladder (`Delve.haulRanks`): floor 1 ranks 0-1, floor 2
+  ranks 2-3, up to the Crown at 14-15; an elite or guardian reaches one rung deeper. With a four-class party
+  that is 21-35 different pieces a floor (floor one had 10 when it drew rung 0 alone).
 - The decision is who wears what, at the loadout. A pick of one from three was rejected: four bodies have
   to be kitted out of it.
 
