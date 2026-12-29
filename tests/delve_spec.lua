@@ -73,7 +73,7 @@ return {
             "a fresh company meets Gyeom on floor one")
     end },
 
-    { name = "every set of doors holds a fight, two or three doors, no kind twice, and the guardian alone", fn = function()
+    { name = "a floor opens on one fight, mixes in the middle, offers the Camp before the guardian, and stands it alone", fn = function()
         for seed = 1, 40 do
             local p, run = delve(seed)
             local c = run.companion
@@ -83,6 +83,8 @@ return {
                     local doors = Delve.doors(run)
                     if step == Delve.ROOMS then
                         assert(#doors == 1 and doors[1].kind == "boss", "the guardian's step is one door")
+                    elseif step == Delve.ROOMS - 1 then
+                        assert(#doors == 1 and doors[1].kind == "rest", "floor " .. floor .. ": the Camp stands alone before the guardian")
                     elseif c and c.floor == floor and step == Delve.COMPANION_STEP then
                         assert(#doors == 1 and doors[1].kind == "companion" and doors[1].quest == c.quest,
                             "the Stranger stands alone, with nothing offered beside it")
@@ -90,7 +92,11 @@ return {
                         for _, n in ipairs(doors) do
                             assert(n.kind ~= "companion", "the Stranger only on its own step")
                         end
-                        assert(#doors >= Delve.DOORS_MIN and #doors <= Delve.DOORS_MAX, "two or three doors")
+                        if step == 0 then
+                            assert(#doors == 1 and doors[1].kind == "fight", "the opening room is one fight door")
+                        else
+                            assert(#doors >= Delve.DOORS_MIN and #doors <= Delve.DOORS_MAX, "two or three doors")
+                        end
                         local seen, fights = {}, 0
                         for _, n in ipairs(doors) do
                             assert(not seen[n.kind], "no kind twice in a set: " .. n.kind)
@@ -98,7 +104,7 @@ return {
                             if n.kind == "fight" then fights = fights + 1 end
                         end
                         assert(fights == 1, "a fight behind one door")
-                        if floor == 1 and step == 0 then assert(not seen.elite, "no elite in the first room") end
+                        assert(not seen.rest, "floor " .. floor .. " step " .. step .. ": no Camp before the last room")
                     end
                 end
             end
@@ -311,6 +317,27 @@ return {
                     assert(r >= lo and r <= hi, id .. " is rank " .. r .. ", outside floor " .. floor .. "'s " .. lo .. "-" .. hi)
                     assert(not seen[id], "no repeats inside one haul: " .. id)
                     seen[id] = true
+                end
+            end
+        end
+    end },
+
+    { name = "the guardian's fall heals the company in full, as Spire heals between acts", fn = function()
+        local player = Player.new()
+        Delve.begin(player, 6)
+        local run = Delve.current(player)
+        for _, char in ipairs(player.roster) do
+            for _, stat in ipairs({ "health", "mana" }) do
+                local r = char.stats[stat]
+                if type(r) == "table" and (r.max or 0) > 1 then r.current = 1 end
+            end
+        end
+        Delve.guardianDown(player, run)
+        for _, char in ipairs(player.roster) do
+            for _, stat in ipairs({ "health", "mana" }) do
+                local r = char.stats[stat]
+                if type(r) == "table" and (r.max or 0) > 1 then
+                    assert(r.current == r.max, char.id .. "'s " .. stat .. " is full at the stair: " .. r.current .. "/" .. r.max)
                 end
             end
         end

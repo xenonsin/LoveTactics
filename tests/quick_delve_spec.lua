@@ -23,6 +23,13 @@ return {
         assert(#player.roster == 4, "only the company is on the roster, got " .. #player.roster)
     end },
 
+    { name = "a quick run deals no Stranger: the whole cast was at the fire", fn = function()
+        for seed = 1, 10 do
+            local player = QuickDelve.start(IDS, seed)
+            assert(Delve.current(player).companion == nil, "seed " .. seed .. " dealt a companion")
+        end
+    end },
+
     { name = "the run starts with nothing but the kit: no gold, empty bag and stash", fn = function()
         local player = QuickDelve.start(IDS, 7)
         assert((player.gold or 0) == 0, "no purse, got " .. tostring(player.gold))

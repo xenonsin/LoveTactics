@@ -309,10 +309,26 @@ end
 -- The guardian's room is the step after the last room.
 function Delve.atGuardian(run) return (run.step or 0) >= Delve.roomsOf(run) end
 
+-- A FLOOR IS PACED LIKE A SLAY THE SPIRE ACT (2026-12-28, the author: "Merchant should never be the first you
+-- see. Copy slay the spire progression. Start with fights"). Spire's act opens on monsters only, mixes
+-- elites, events, shops and treasure in the middle, and stands a row of rest sites before the boss. On a
+-- three-room floor:
+--   "open"  the first room: ONE door, a fight. Nothing to buy or rest from before the company has fought.
+--   "mix"   the rooms between: a fight door beside the dealt kinds -- elite, "?", chest, Merchant, shrine --
+--           but never a Camp, which is saved for the end.
+--   "rest"  the room before the guardian: the floor's Camp ALONE, as Spire's row of rest sites is (the
+--           author: "Put a camp solo room before the boss"). A `noCamp` burden deals it as a mixed set.
+function Delve.phaseOf(run)
+    local step = run and run.step or 0
+    if step == 0 then return "open" end
+    if step >= Delve.roomsOf(run) - 1 then return "rest" end
+    return "mix"
+end
+
 -- DEAL THE DOORS for the next step, once, and pin them. Rules (approved: doors, fight-door, kind-camp):
 -- the first door is always a fight; no kind shows twice in one set; a Camp only while this floor's is
--- unspent; no elite before the second room of floor one; the guardian's step is one door, and so is
--- the Stranger's.
+-- unspent, and only before the guardian; the opening room is a fight alone (Delve.phaseOf); the guardian's
+-- step is one door, and so is the Stranger's.
 function Delve.doors(run)
     if run.atStair then return {} end
     if run.doors then return run.doors end
@@ -339,21 +355,33 @@ function Delve.doors(run)
     end
     local rng = rngFor(run, prefix)
     local mods = RiftQuest.mods(run)
+    local phase = Delve.phaseOf(run)
     local n = Delve.DOORS_MIN + rng(Delve.DOORS_MAX - Delve.DOORS_MIN + 1) - 1
+    if phase == "open" then n = 1 end
     local banned = { fight = true }
-    if run.campUsed[key(run.floor)] or mods.noCamp then banned.rest = true end
-    -- The first room of a run: nobody is hurt yet, so neither an elite nor a camp is on offer.
-    if run.floor == 1 and run.step == 0 then banned.elite, banned.rest = true, true end
+    local campOpen = not (run.campUsed[key(run.floor)] or mods.noCamp)
+    -- The Camp is the room before the guardian (Spire's rest row); the middle never deals one.
+    if not campOpen or phase ~= "rest" then banned.rest = true end
+    -- THE CAMP STANDS ALONE BEFORE THE GUARDIAN (the author, 2026-12-28: "Put a camp solo room before the
+    -- boss"). Only a quest burden that shuts the camps (`noCamp`) deals this room as a mixed set instead.
+    -- A carried quest's marked fight still stands beside it, since that door never shuts until taken.
+    if phase == "rest" and campOpen then
+        doors[1] = { id = prefix .. "d1", kind = "rest" }
+        for _, q in ipairs(RiftQuest.errandsOn(run)) do doors[#doors + 1] = RiftQuest.errandNode(run, q) end
+        run.doors = doors
+        return doors
+    end
     doors[1] = { id = prefix .. "d1", kind = "fight" }
-    for i = 2, n do
+    for i = #doors + 1, n do
         local kind = pickKind(rng, banned, mods.eliteWeight)
         banned[kind] = true
         doors[i] = { id = prefix .. "d" .. i, kind = kind }
     end
     -- A RIFT QUEST'S BOON: a Merchant door on every floor. It stands in the first set dealt on the floor
-    -- that has none, taking the last non-fight door's place (or a door of its own on a two-door set).
+    -- that has none, taking the last non-fight door's place (or a door of its own on a two-door set) --
+    -- never in the opening room, which is a fight alone.
     run.merchantDealt = run.merchantDealt or {}
-    if mods.merchantDoor and not run.merchantDealt[key(run.floor)] then
+    if mods.merchantDoor and phase ~= "open" and not run.merchantDealt[key(run.floor)] then
         local has = false
         for _, d in ipairs(doors) do if d.kind == "merchant" then has = true end end
         if not has then
@@ -763,13 +791,16 @@ function Delve.eliteRelic(player, run, node)
 end
 
 -- The guardian is down: the stair is up, the guardian's first fall this run offers three relics
--- (approved: relic-guardian), and the company stands back up. Returns true on the Crown (the run is won).
+-- (approved: relic-guardian), and the company stands back up, fully healed. Returns true on the Crown (the run is won).
 function Delve.guardianDown(player, run)
     local Relic = require("models.relic")
     run.atStair = true
     run.doors = nil
     run.room = nil
     Delve.standUp(run)
+    -- A FULL HEAL AT THE STAIR (2026-12-28), as Slay the Spire heals to full between acts: every body's
+    -- health and mana back to their maximum (Player.camp at a share of one, so an injury still caps it).
+    require("models.player").camp(player, 1)
     local sin = Delve.sin(run)
     RiftQuest.noteGuardian(player, run, run.floor)
     local picks = RiftQuest.mods(run).relicPicks

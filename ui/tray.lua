@@ -2,7 +2,8 @@
 -- owns (the author's minimal-UI canvas, 2026-12-24: "One tray, 96 tall, mounted at the bottom of Town,
 -- the Sheets, Delve, Pick and Reveal").
 --
---   * A chip is a face, a name, a health line and a TAG -- the one line a screen writes on a body:
+--   * A chip is a face, a name, a health line, a mana line under it (2026-12-28, the author: "Party strip
+--     should also display the mana") and a TAG -- the one line a screen writes on a body:
 --     "Injured" in town, "Can't wear" or "Strike 4 -> 10" while a ware is held at a counter. With no tag
 --     the line reads the body's health.
 --   * Pressing a chip is the screen's to decide (`onChip`): in town it opens the company on that body, at
@@ -162,19 +163,37 @@ function Tray:draw()
         if type(hp) == "table" then cur, max = hp.current or hp.max or 0, math.max(1, hp.max or 1) end
         local share = math.max(0, math.min(1, cur / max))
         Theme.set(Theme.barTrack)
-        love.graphics.rectangle("fill", tx, r.y + 36, tw, 10, 2, 2)
+        love.graphics.rectangle("fill", tx, r.y + 34, tw, 8, 2, 2)
         love.graphics.setColor(share < 0.5 and AMBER or GREEN)
-        love.graphics.rectangle("fill", tx, r.y + 36, tw * share, 10, 2, 2)
+        love.graphics.rectangle("fill", tx, r.y + 34, tw * share, 8, 2, 2)
+        -- The mana line, in the pool's own purple (ui/colors.lua), for a body that has a pool.
+        local mp = char.stats and char.stats.mana
+        local mcur, mmax
+        if type(mp) == "table" and (mp.max or 0) > 0 then
+            mcur, mmax = mp.current or mp.max, mp.max
+            Theme.set(Theme.barTrack)
+            love.graphics.rectangle("fill", tx, r.y + 45, tw, 6, 2, 2)
+            love.graphics.setColor(Colors.MANA)
+            love.graphics.rectangle("fill", tx, r.y + 45, tw * math.max(0, math.min(1, mcur / mmax)), 6, 2, 2)
+        end
         local text, color = nil, nil
         if self.tag then text, color = self.tag(i, char) end
         love.graphics.setFont(self.tagFont)
+        local ty = r.y + 52
         if text and text ~= "" then
             love.graphics.setColor(color or Theme.accentAmber)
+            love.graphics.print(Theme.ellipsize(text, self.tagFont, tw), tx, ty)
         else
-            text = ("%d/%d"):format(cur, max)
+            -- No tag: the two readings, health then mana in its colour.
+            local hpText = ("%d/%d"):format(cur, max)
             Theme.set(Theme.muted)
+            love.graphics.print(hpText, tx, ty)
+            if mcur then
+                local mx = tx + self.tagFont:getWidth(hpText) + 14
+                love.graphics.setColor(Colors.MANA)
+                love.graphics.print(Theme.ellipsize(("%d/%d"):format(mcur, mmax), self.tagFont, tx + tw - mx), mx, ty)
+            end
         end
-        love.graphics.print(Theme.ellipsize(text, self.tagFont, tw), tx, r.y + 50)
     end
 
     local rr = self:rightRect()

@@ -27,7 +27,7 @@ QuickDelve.PICK = 4 -- Descent.PARTY_MAX
 -- A fresh player that is never saved (`ephemeral`, read by Player.save). The flags a played prologue
 -- sets come from prologue.skip, so the run screens find the city they expect; its finds and gold are
 -- then thrown away and the roster rebuilt from the blueprints: the picked ids and nobody else, each at
--- level 1 in its starting kit. An unpicked companion can still be met as the run's Stranger.
+-- level 1 in its starting kit. The run deals no Stranger: the whole cast was on offer at the fire (start).
 function QuickDelve.newPlayer(ids, seed)
     local player = Player.new()
     player.seed = seed or os.time()
@@ -53,7 +53,10 @@ end
 function QuickDelve.start(ids, seed)
     seed = seed or os.time()
     local player = QuickDelve.newPlayer(ids, seed)
-    Delve.begin(player, seed, ids)
+    local d = Delve.begin(player, seed, ids)
+    -- NO STRANGER (2026-12-28, the author: "Remove the recruitment rooms since they're all unlocked at the
+    -- start"). The whole cast is on offer at the fire, so a run deals no companion to recruit.
+    if d and d.delve then d.delve.companion = nil end
     return player
 end
 

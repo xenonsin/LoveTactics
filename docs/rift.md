@@ -21,8 +21,18 @@ instead was "the Tiny Rogues thing, so other encounters can be present and not j
   length" below). After each room the company sees **two or three doors**. Each
   door names the kind of room behind it, and a fight's door says who stands there and how many. The
   company only ever sees one step ahead.
-- Every set of doors includes a fight. There is never more than one door of a kind in a set, so about
-  two of a floor's three rooms end up as fights.
+- Every set of doors includes a fight, and there is never more than one door of a kind in a set.
+- **A floor is paced like a Slay the Spire act** (2026-12-28, the author: "Merchant should never be the
+  first you see. Copy slay the spire progression. Start with fights"). `Delve.phaseOf`:
+  - **The first room is one door, a fight.** Nothing to buy or rest from before the company has fought.
+  - **The middle room** deals a fight beside the other kinds (elite, "?", chest, Merchant, shrine), never
+    a Camp. On the floor the Stranger is dealt to, the Stranger stands here alone.
+  - **The room before the guardian is the Camp, alone** (the author: "Put a camp solo room before the
+    boss"), as Spire's pre-boss row is all rest sites. A carried quest's marked fight still stands beside
+    it, since that door never shuts until taken; a `noCamp` burden deals the room as a mixed set instead.
+- **Beating the guardian heals the company in full**, health and mana (`Delve.guardianDown`), as Spire
+  heals to full between acts. An injury still caps it.
+  - A rift quest's Merchant boon never lands in the first room.
 - The guardian is the **circle's general**. The circle's **mini boss is one more elite**: it can stand
   behind an Elite door on its own floor, 20% of the time and at most once per floor
   (`Delve.MINIBOSS_CHANCE`).
