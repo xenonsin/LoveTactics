@@ -884,8 +884,39 @@ end
 --   @  where the company starts                    C  the lair (the guardian stands here)
 --   1-9, a-z  a spot, described by `spots` under that character
 --
--- No fodder rolls anywhere on it (every tile is safe ground) and no roamers: what is on an authored map
--- is what the author put there.
+-- No fodder rolls anywhere on it (every tile is safe ground): what is on an authored map is what the
+-- author put there. Two optional pieces (2026-12-30, the author: "the scripted fights [are] hidden
+-- 'random' encounters that are triggered when entering the room of the non-combat encounters. the boss
+-- should be visible"):
+--
+--   spots[ch].ambush = spec   a written fight hidden in that spot's ROOM -- the open ground ('.') joined
+--                             to the spot -- sprung the first time the leader sets foot in it
+--                             (models/field_walk.lua). The room is `f.roomOf[y][x]` = the spot's index.
+--   roamingBoss = true        the guardian is a visible roamer patrolling its clearing (a lair zone of
+--                             Field.AUTHORED_LAIR_R around `C`), as on a generated floor, rather than a
+--                             spot to press. It gives chase only inside its clearing.
+Field.AUTHORED_LAIR_R = 2.5
+
+-- The open ground ('.' / GROUND) joined to (x, y) by four-way steps, as a list of tiles.
+local function groundRoom(f, x, y)
+    local out, seen = {}, {}
+    local function k(a, b) return b * 100000 + a end
+    local stack = { { x, y } }
+    seen[k(x, y)] = true
+    while #stack > 0 do
+        local t = table.remove(stack)
+        out[#out + 1] = t
+        for _, o in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+            local nx, ny = t[1] + o[1], t[2] + o[2]
+            if not seen[k(nx, ny)] and f.tiles[ny] and f.tiles[ny][nx] == Field.T.GROUND then
+                seen[k(nx, ny)] = true
+                stack[#stack + 1] = { nx, ny }
+            end
+        end
+    end
+    return out
+end
+
 function Field.authored(layout)
     local rows = layout.rows
     local h, w = #rows, 0
@@ -909,11 +940,39 @@ function Field.authored(layout)
             if ch == "C" then f.lair = { x, y } end
             if ch ~= "@" and layout.spots and layout.spots[ch] then
                 local s = layout.spots[ch]
-                f.spots[#f.spots + 1] = { kind = s.kind, x = x, y = y, zone = 1, spec = s.spec, key = ch }
+                f.spots[#f.spots + 1] = { kind = s.kind, x = x, y = y, zone = 1, spec = s.spec, key = ch,
+                    ambush = s.ambush }
             end
         end
     end
     f.lair = f.lair or f.entry
+    -- the hidden rooms: every ground tile joined to an ambushing spot answers that spot's index
+    for i, s in ipairs(f.spots) do
+        if s.ambush then
+            f.roomOf = f.roomOf or {}
+            for _, t in ipairs(groundRoom(f, s.x, s.y)) do
+                f.roomOf[t[2]] = f.roomOf[t[2]] or {}
+                f.roomOf[t[2]][t[1]] = i
+            end
+        end
+    end
+    -- the visible guardian: a lair zone round `C`, safe ground like the rest, with the boss patrolling it
+    if layout.roamingBoss and f.lair ~= f.entry then
+        local cx, cy, R = f.lair[1], f.lair[2], Field.AUTHORED_LAIR_R
+        f.zones[2] = { id = 2, x = cx + 0.5, y = cy + 0.5, r = R, kind = "lair" }
+        f.safe[2] = true
+        for y = math.max(1, math.floor(cy - R)), math.min(h, math.ceil(cy + R)) do
+            for x = math.max(1, math.floor(cx - R)), math.min(w, math.ceil(cx + R)) do
+                if (x - cx) ^ 2 + (y - cy) ^ 2 <= R * R and Field.walkable(f, x, y) then f.zoneAt[y][x] = 2 end
+            end
+        end
+        local patrol = { { cx, cy } }
+        for _, o in ipairs({ { -2, 0 }, { 0, 1 }, { 2, 0 }, { 0, -1 } }) do
+            local px, py = cx + o[1], cy + o[2]
+            if Field.walkable(f, px, py) then patrol[#patrol + 1] = { px, py } end
+        end
+        f.roamers[1] = { kind = "boss", zone = 2, patrol = patrol }
+    end
     local ok, problems = Field.validate(f)
     if not ok then f.problems = problems end
     return f

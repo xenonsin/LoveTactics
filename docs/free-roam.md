@@ -132,9 +132,18 @@ off the save's seed (`Player.grantItem`). The Cathedral's Bless room sells one f
 ## Act 0
 
 The prologue's flight leg is a hand-drawn map (`prologue.FIELD_ROWS`, `Field.authored`). The door
-script's seven rooms and the Champion stand on it, so no route can miss an item. The bow chest is the
-nearest room to the start. There are no hidden fights and no roamers. Once the Champion falls, the stair
-is the door screen's, with Descend shut. `tests/prologue_field_spec.lua` holds it.
+script's five non-combat rooms stand on it, and the bow chest is the nearest room to the start. The two
+scripted fights are not on the map. Each is hidden in a room (`ambush` on a spot) and springs the first
+time the company steps onto that room's open ground (`f.roomOf`, `Walk.update`'s `ambush` event). The
+survivors' fight is in the wounded delver's room, and the way out's fight is in the Renewal chest's
+room. Both rooms are on the one road to the Champion, so neither fight can be walked past. The room's own
+encounter waits until after the fight. Every clearing on the map holds a room. The wood runs on a
+diagonal, from the start in the bottom right to the Champion in the top left. The camera centres on the
+leader and the corner map covers a fixed patch up and to the right of it, so on a diagonal no room or
+boss can be drawn under it. The spec measures this from every walkable tile. The Champion is a visible roamer
+(`roamingBoss`), patrolling its clearing and giving chase only inside it. There are no fodder rolls. Once
+the Champion falls, the stair is the door screen's, with Descend shut. `tests/prologue_field_spec.lua`
+holds it.
 
 ## Open
 

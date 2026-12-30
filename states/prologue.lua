@@ -463,57 +463,78 @@ function prologue.doorScript(quest)
 end
 
 -- ACT 0'S FLOOR AS A PLACE (2026-12-29, the author: "Prologue also becomes a fixed map that you can roam
--- around"). The door script's rooms, set down on one hand-drawn wood: the bow chest beside where the
--- company starts (the bow first, still: Mark Target needs it), the survivors and the shrine either side of
--- the first fork, the wounded delver and the way out past the stream, the Renewal chest in the east
--- pocket, the camp at the foot of the Champion's clearing. Every room is on the map, so no route misses an
--- item (the author's rule the waiting door kept), and the order is the player's feet. No hidden fights.
+-- around"). The door script's rooms, set down on one hand-drawn wood, and REDRAWN 2026-12-30 (the author:
+-- "no empty rooms and the minimap problem doesn't exist"):
+--
+-- EVERY CLEARING HOLDS A ROOM. The old wood had two clearings the hidden fights left behind, which a player
+-- walked into and found nothing in.
+--
+-- NOTHING ON IT CAN SIT UNDER THE CORNER MAP. The camera centres the leader and the corner map covers the
+-- band 12-20 tiles right of it and 3-9 up (ui/field_view.lua's MINIMAP), so the wood runs on a DIAGONAL --
+-- the start bottom-right, the Champion top-left -- and climbing it always puts what is ahead UP AND LEFT,
+-- never in that band. The one side pocket (the shrine) sits level with the delver's room, not below it.
+-- tests/prologue_field_spec.lua measures both from every walkable tile.
+--
+-- The walk: the start and the bow chest east of the stream (the bow first, still: Mark Target needs it);
+-- over the bridge to the wounded delver's room, where the survivors' fight is hidden; the shrine in a pocket
+-- west of it; north to the Renewal chest, where the way out's fight is hidden; the camp; the Champion.
+--
+-- THE TWO SCRIPTED FIGHTS ARE HIDDEN (2026-12-30, the author: "the scripted fights [are] hidden 'random'
+-- encounters that are triggered when entering the room of the non-combat encounters. the boss should be
+-- visible"). Neither stands on the map; each springs the first time the company steps into a room
+-- (Field.authored's `ambush`), and the room's own encounter waits for after. Both rooms are on the one road
+-- to the Champion, so neither fight can be walked past, and the Snare is in hand before the hide's fight.
+-- The Champion is a visible roamer in its clearing (`roamingBoss`), met by touch.
 --
 --   #  trees   .  ground   ,  path   ~  stream   =  bridge   @  start   C  the Champion
---   1 bow chest  2 survivors  3 shrine  4 delver  5 way out  6 Renewal chest  7 camp
+--   1 bow chest  2 shrine  4 delver (+ survivors' fight)  6 Renewal chest (+ way out's fight)  7 camp
 prologue.FIELD_ROWS = {
-    "################################################",
-    "##################################.....#########",
-    "#################################...C...########",
-    "#########.....##################.........#######",
-    "########...5...#################.........#######",
-    "########.......#################,,,,7....#######",
-    "#########..,,,,,,,,,,,,,,,,,,,,,,,......########",
-    "###########...########,##########...############",
-    "############.#########,##########,##############",
-    "############.#######.....#######,,##############",
-    "####.......,,######...4...######,###############",
-    "###.........,######.......#####,,########...####",
-    "###....3....,#######,,,,,######,#########.6.####",
-    "###.........,#########,#######,,########.....###",
-    "####.......,,#########,######~=~#######,,....###",
-    "##########,,##########,#####~~=~~######,########",
-    "##########,###########,####~~~=~~~#####,########",
-    "#########,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,########",
-    "#########,############,#####~~~~~###############",
-    "########..,###########,######~~~################",
-    "#######...,,######.........#####################",
-    "#######.1..,######....2....#####################",
-    "#######..@.,######.........#####################",
-    "########...#####################################",
-    "################################################",
+    "##############################################",
+    "###........######################~~~##########",
+    "###...C....######################~~~##########",
+    "###........######################~~~##########",
+    "###........######################~~~##########",
+    "####......,#...##################~~~##########",
+    "##########,.....#################~~~##########",
+    "###########..7..,###############~~~###########",
+    "############...#,#.....########~~~############",
+    "################,.......#######~~~############",
+    "#################.......######~~~#############",
+    "#################...6...#####~~~##############",
+    "##################.....######~~~##############",
+    "#####################,,,,,###~~~##############",
+    "#########################,###~~~##############",
+    "#########################,###~~~##############",
+    "########################......#~~#############",
+    "#############.....#####........~~#############",
+    "############..2....####........~~~############",
+    "############.......,,,,........#~~~###########",
+    "#############.....#####....4...,#~~~##########",
+    "########################......#,#~~~##########",
+    "###############################,#~~~#......###",
+    "###############################,#~~~........##",
+    "###############################,,===..1.....##",
+    "#################################~~~........##",
+    "################################~~~#.....@..##",
+    "###############################~~~###......###",
+    "##############################~~~#############",
+    "##############################################",
 }
 
 function prologue.fieldLayout(script, biome)
     local spot = function(spec) return { kind = spec.kind, spec = spec } end
+    local ambush = function(spec, fight) return { kind = spec.kind, spec = spec, ambush = fight } end
     local q = script.queue
     return {
         biome = biome or "forest",
         rows = prologue.FIELD_ROWS,
+        roamingBoss = true, -- the Champion patrols its clearing, in plain sight
         spots = {
             ["1"] = spot(script.first),
-            ["2"] = spot(q[1]),   -- the survivors
-            ["3"] = spot(q[2]),   -- the shrine
-            ["4"] = spot(q[3]),   -- the wounded delver
-            ["5"] = spot(q[4]),   -- the way out
-            ["6"] = spot(q[5]),   -- the Renewal chest
+            ["2"] = spot(q[2]),   -- the shrine
+            ["4"] = ambush(q[3], q[1]), -- the wounded delver, and the survivors' fight in her room
+            ["6"] = ambush(q[5], q[4]), -- the Renewal chest, and the way out's fight in its room
             ["7"] = spot(script.after[1]), -- the camp
-            ["C"] = { kind = "boss" },
         },
     }
 end

@@ -800,7 +800,8 @@ local function fieldStep(dt)
         end
         local node
         if e.type == "fodder" then node = FieldRun.fodderNode(r)
-        elseif e.type == "roamer" then node = FieldRun.roamerNode(r, e.index) end
+        elseif e.type == "roamer" then node = FieldRun.roamerNode(r, e.index)
+        elseif e.type == "ambush" then node = FieldRun.ambushNode(r, e.spot) end
         if node then
             dv.fieldView.stick = nil
             r.room = node

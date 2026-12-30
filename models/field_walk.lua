@@ -65,6 +65,7 @@ function Walk.new(f, opts)
     w.cleared = opts.cleared or {}
     w.picked = opts.picked or {}
     w.beaten = opts.beaten or {}
+    w.sprung = opts.sprung or {}
     w.meter = opts.meter or 0
     w.next = opts.next or rollNext(w)
     w.grace = Walk.GRACE
@@ -86,7 +87,7 @@ function Walk.snapshot(w)
     local explored = {}
     for k, v in pairs(w.explored) do explored[k] = v end
     return { at = { w.x, w.y }, cleared = w.cleared, picked = w.picked, beaten = w.beaten, meter = w.meter, next = w.next,
-        explored = explored }
+        explored = explored, sprung = w.sprung }
 end
 
 -- The coarse map of where the company has been (for the corner map): cells of 4x4 tiles.
@@ -220,7 +221,7 @@ end
 
 -- Advance the walk by dt with input (ix, iy) in -1..1 (any length; clamped to 1). Returns a list of
 -- events: { type = "fodder" } when the hidden roll comes up, { type = "roamer", index, kind } when a
--- roamer touches the company.
+-- roamer touches the company, { type = "ambush", spot } when the leader enters a room hiding a fight.
 function Walk.update(w, dt, ix, iy)
     local events = {}
     local f = w.field
@@ -258,6 +259,15 @@ function Walk.update(w, dt, ix, iy)
             w.grace = Walk.GRACE
             events[#events + 1] = { type = "fodder" }
         end
+    end
+
+    -- an authored map's hidden fights (Field.authored's `ambush`): sprung the first time the leader steps
+    -- into the room that hides one
+    local room = f.roomOf and f.roomOf[tileOf(w.y)] and f.roomOf[tileOf(w.y)][tileOf(w.x)]
+    if room and not w.sprung[room] and w.grace <= 0 then
+        w.sprung[room] = true
+        w.grace = Walk.GRACE
+        events[#events + 1] = { type = "ambush", spot = room }
     end
 
     -- the pickups (Field.scatter): taken by walking over them, once a visit

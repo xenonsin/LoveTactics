@@ -62,7 +62,7 @@ function FieldRun.walk(run)
     if not c.walk then
         local s = run.field.walk or {}
         c.walk = Walk.new(f, { seed = run.field.seed, at = s.at, cleared = s.cleared, picked = s.picked, beaten = s.beaten,
-            meter = s.meter, next = s.next, explored = s.explored })
+            meter = s.meter, next = s.next, explored = s.explored, sprung = s.sprung })
     end
     return c.walk
 end
@@ -154,6 +154,15 @@ function FieldRun.roamerNode(run, index)
     local st = run.field
     local id = ("field_%d_%d_%s%d"):format(st.floor, st.visit, ro.kind, index)
     return pinned(run, id, function() return { id = id, kind = ro.kind, roamer = index } end)
+end
+
+-- An authored room's hidden fight (Field.authored's `ambush`), sprung on entering it. No `spot` on the
+-- node: winning it must not spend the room's own encounter, which waits to be met after the fight.
+function FieldRun.ambushNode(run, index)
+    local f = FieldRun.field(run)
+    local s = f and f.spots[index]
+    if not (s and s.ambush) then return nil end
+    return pinned(run, "authored_ambush_" .. index, function() return Delve.authoredNode(s.ambush) end)
 end
 
 -- A hidden fodder fight: a fresh node each time (the roll is the encounter), counted on the run.
