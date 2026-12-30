@@ -5709,6 +5709,20 @@ local function openDeployPhase(opts)
     -- minute zero and at minute ten (ui/battle_map.lua's drawDeployZone) -- and the rest is the board
     -- itself (see deployOverlays).
     battle.map:setOverlays(deployOverlays())
+    -- THE FIRST FIGHT THE COMPANY HAS PLAINLY OUTGROWN INTRODUCES AUTO (models/auto_intro.lua). Asked
+    -- before the phase is built, because marking it is what makes autoAllowed() answer yes for the toggle
+    -- the coach line points at. A field on `battle`, not a local: this chunk sits at the local ceiling.
+    battle.autoIntro = nil
+    if not battle.tutorial and opts.player then
+        local enemies = {}
+        for _, u in ipairs(battle.enemyUnits or {}) do enemies[#enemies + 1] = u.char end
+        local AutoIntro = require("models.auto_intro")
+        if AutoIntro.due(opts.player, { tutorial = opts.tutorial, classCredit = opts.classCredit,
+                objective = battle.combat and battle.combat.objective, enemies = enemies }) then
+            AutoIntro.mark(opts.player)
+            battle.autoIntro = AutoIntro.LINE
+        end
+    end
     -- A MODE MAY BRING ITS OWN PHASE (`opts.deployPhase`, a constructor taking these same opts): the
     -- Warband's buy phase is this beat with a shop under the board (ui/warband_phase.lua). It answers
     -- the same calls this file makes on the phase, and commits through the same onCommit.
@@ -5716,6 +5730,7 @@ local function openDeployPhase(opts)
         combat = battle.combat, map = battle.map, arena = battle.arena,
         roster = opts.party or {}, player = opts.player, gutter = gutterRect(),
         column = battle.deployControlRect,
+        autoIntro = battle.autoIntro, -- the coach line beside the Auto toggle, once (models/auto_intro.lua)
         -- The Loadout screen, but only for a fight with a real player (and therefore a stash) behind
         -- it: a probe or a debug board has nothing to open. See battle.openDeployLoadout.
         onLoadout = opts.player and function() battle.openDeployLoadout(opts.player) end or nil,

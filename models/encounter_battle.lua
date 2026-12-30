@@ -95,9 +95,6 @@ function EncounterBattle.spec(opts, partyIds, seed)
         -- because a blueprint's would be re-rolled on every re-entry and this fight has to be the same
         -- fight the second time you walk up to it.
         if enc.composition then spec.composition = enc.composition end
-        -- A rift quest's burdens on the far side (models/rift_quest.lua, Delve.battleOpts): carried to the
-        -- board and stamped on the enemy units by Combat.new.
-        spec.enemyMods = enc.enemyMods
         -- THE DRESSING THE MAP STAMPED (models/dressing.lua): affixes, a rolled objective kind, a
         -- condition. Handed to the board as data; Arena.build makes each real. Never over an authored
         -- objective -- Dressing.eligible refuses to stamp one, and this refuses to read one.
@@ -113,6 +110,11 @@ function EncounterBattle.spec(opts, partyIds, seed)
             spec.condition = dressing.condition
         end
     end
+    -- A rift quest's burdens on the far side (models/rift_quest.lua, Delve.battleOpts), or Act 0's ease
+    -- (states/prologue.lua's prologue.ease): carried to the board and stamped on the enemy units by
+    -- Combat.new. OUTSIDE the objective fork on purpose: it sat inside the else until 2026-12-30, so a
+    -- guardian -- an objective -- never took the guardian-health burden Delve.battleOpts stacks for it.
+    spec.enemyMods = enc.enemyMods
     -- A fight against somebody's team rather than a roll of the encounter table: a stored build, or
     -- another player. The far side arrives as live character instances, so THEIR ids are the
     -- composition -- the arena seats exactly those bodies, in that order, and battle.enter binds the

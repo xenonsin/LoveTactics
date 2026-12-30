@@ -36,20 +36,16 @@ return {
     -- appears in is not measured against it.
     tier = 0,
     stats = {
-        health = 38, mana = 0, stamina = 8,
+        health = 50, mana = 0, stamina = 8, -- 38 until Act 0 was made stupidly easy (2026-12-30)
         staminaRegen = 1,
         damage = 4, magicDamage = 0,
         defense = 3, magicDefense = 2,
-        -- TWO, not the four nearly every body on the board walks. The board is eight tiles deep and a
-        -- `reach` objective asks the column to cross all of it, so at four the whole crossing was two
-        -- turns: the wagon took the back half on its opening move and then, the moment the last demon
-        -- fell, went from the ford to the far row in one step and ended the fight. That leaves no
-        -- stretch of road for the party to be clearing AHEAD of it, which is the only thing an escort
-        -- objective asks anyone to do. At two the crossing is four turns, the ford costs it a turn on
-        -- its own (wading is slow underfoot), and the column arrives a beat after the road opens
-        -- rather than with it. Same reading as character_survivor, which walks at two for the same
-        -- reason.
-        movement = 2,
+        -- THREE (2026-12-30). It was two, so the crossing took four turns and the column arrived a beat
+        -- after the road opened. But walkable ground costs up to 3 to enter, so a two-step body could
+        -- face a tile it could NEVER step onto, and with a web tolling the only other way round it parked
+        -- for good on a cleared board -- a softlock, since nobody steers it (measured: 2 of 30 Act 0 runs
+        -- stalled at 400 unit-turns once the endless press was cut). Three enters every walkable tile.
+        movement = 3,
         speed = 2,
         -- Accuracy (docs/accuracy.md): skill raises Hit and Crit, luck raises Avoid and blunts an
         -- attacker's crit. Authored, and never grown -- these are what this body IS.

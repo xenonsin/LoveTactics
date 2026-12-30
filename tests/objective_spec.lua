@@ -794,15 +794,16 @@ return {
         end,
     },
     {
-        -- Two halves of one fight: the column stands still while the road is not clear, and the road
-        -- does not stay clear. Authoring `waves` opts out of the trickle Arena.normalizeObjective hands
-        -- every reach objective, so this is the one place that says the replacement is still endless --
-        -- a capped tide gives the last stretch of the crossing back to the stroll.
+        -- The road's tide is FINITE now (2026-12-30, the author: Act 0 "should be stupidly easy for any
+        -- one to complete"). It was endless -- two imps every fourteen ticks, uncapped -- and this case
+        -- held it so; measured, the wagon made it a third of the time. What still has to hold is that the
+        -- list is AUTHORED, because an absent one gets the synthesized endless trickle
+        -- (Arena.normalizeObjective), which would quietly put the cut press back.
         --
         -- Where it lands is the other half. The wagon is the fight's charge, and reinforcements that
         -- walk in behind a charge are not pressure on the crossing, they are a knife nobody was given a
         -- side to stand on (the same rule tests/flight_leg_spec.lua pins for the defend stop).
-        name = "the extraction road keeps closing, and its tide never lands behind the wagon",
+        name = "the extraction road's tide is authored and finite, and never lands behind the wagon",
         fn = function()
             local Encounter = require("models.encounter")
             local Character = require("models.character")
@@ -810,9 +811,9 @@ return {
             local waves = (def.objective or {}).waves
             assert(waves and #waves > 0,
                 "the crossing authors its own tide rather than taking the synthesized one")
-            local endless = false
-            for _, w in ipairs(waves) do endless = endless or (w.every ~= nil and w.count == nil) end
-            assert(endless, "one of them recurs without a cap, or the road stops closing partway across")
+            for i, w in ipairs(waves) do
+                assert(w.every == nil, "wave " .. i .. " recurs: Act 0's crossing runs dry so a cleared road can be walked")
+            end
 
             for _, seed in ipairs({ 1, 2, 3, 4, 5 }) do
                 local a = Arena.build({ day = 1 }, {

@@ -278,19 +278,14 @@ local FLIGHT_QUEST = {
             -- states/battle.lua's specFor off the objective rather than the overworld map's `layout`.
             -- Its terrain answers the boss's three stages (the neck, the high ground, the treeline).
             layout = "demon_champion",
-            -- ONE IMP AND ONE GRUNT, not two imps. An imp has 14 health for a stated reason -- it dies
-            -- to one stroke of the starting sword (character_demon_imp_tutorial.lua argues the number) -- which
-            -- makes a pair of them beside the Champion no call on the party's attention at all: two
-            -- bodies, two strokes, and both attackers are back on the boss by round two. The grunt is
-            -- 80 health and has to be dealt with, so it holds one of the party's two swords away from
-            -- the Champion for a turn or two -- which is the same thing as giving the Champion's
-            -- wind-ups a window to resolve in. Not a THIRD attacker's worth of incoming damage against
-            -- a two-body party; a body that costs turns.
-            --
-            -- Its claws burn (weapon_rending_claws.lua), so stop 5's Salamander Hide still answers what
-            -- walks in here, which is what that gift was placed for.
+            -- ONE IMP, AND NO GRUNT (2026-12-30, the author: Act 0 "should be stupidly easy for any one to
+            -- complete"). The Cinder Boar stood here to hold one of the party's two swords off the Champion
+            -- for a turn or two; measured, its claws and their burns were the second-biggest share of what
+            -- wiped the company, in a fight the autobattler won one time in seven. The imp stays as the one
+            -- body that dies to a single stroke, and its spit still burns, so stop 5's Salamander Hide
+            -- still answers what walks in here.
             composition = function()
-                return { "character_demon_champion_tutorial", "character_demon_imp_tutorial", "character_demon_grunt_tutorial" }
+                return { "character_demon_champion_tutorial", "character_demon_imp_tutorial" }
             end,
             win = { type = "assassinate", target = "character_demon_champion_tutorial" },
             -- THE CHAMPION STANDS ON THE WAY OUT. Clearing this does not end the leg: the tile it was
@@ -539,6 +534,24 @@ function prologue.fieldLayout(script, biome)
     }
 end
 
+-- ACT 0 IS STUPIDLY EASY (2026-12-30, the author: "It should be stupidly easy for any one to complete").
+-- Measured through the autobattler with the dice live, the leg's three fights won 50%, 35% and 15% (the
+-- Champion) -- a tutorial a new player could wall on. Every enemy standing at the bell in a floor-one fight
+-- is fielded at this share of its health and deals this share of its damage, through the rift quests' own
+-- seam (enc.enemyMods, stamped by Combat.new). It is a knob here rather than a re-cut stat block because the
+-- Champion's numbers are tests/enemy_scaling_spec.lua's reference elite. Wave arrivals are not stamped
+-- (Combat.new runs once), which is why the two rescue fights' waves were thinned in the same pass.
+prologue.EASE = { health = 0.5, damage = 0.5 }
+
+function prologue.ease(opts)
+    if not opts.encounter then return opts end
+    local enc = {}
+    for k, v in pairs(opts.encounter) do enc[k] = v end
+    enc.enemyMods = { health = prologue.EASE.health, damage = prologue.EASE.damage }
+    opts.encounter = enc
+    return opts
+end
+
 function prologue.runDoors(quest)
     local p = Player.active
     Player.restore(p)
@@ -558,6 +571,7 @@ function prologue.runDoors(quest)
         opts.party = p.roster
         opts.deploy = false
         opts.classCredit = false
+        prologue.ease(opts)
         opts.xpCeiling = prologue.xpCap().ceiling
         opts.lossLabel = nil
         opts.onLoss = nil -- the defeat panel offers Try Again only, as every Act 0 fight does

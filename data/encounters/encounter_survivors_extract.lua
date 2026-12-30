@@ -76,22 +76,12 @@ return {
                 if (ctx.depth or 1) >= 2 then list[#list + 1] = "character_demon_imp_tutorial" end
                 return list
             end },
-            -- The press: two more imps into the road ahead every few turns for as long as the crossing
-            -- drags on, holding off while the board is still full (`maxAlive`) so it tops the road up
-            -- rather than piling on. Uncapped, like the default it replaces and for the default's own
-            -- reason -- a road you have to WALK across cannot be won by clearing the field -- and the
-            -- cap that was written here first is gone: it handed the last stretch back to the stroll
-            -- this whole list exists to end.
-            --
-            -- Which leaves the one thing worth checking, since the column will not roll with anything
-            -- inside four tiles and this feeds the very edge it is walking into: whether an endless
-            -- tide can hold the wagon still forever. It does not: the board is held at four demons, and
-            -- two bodies clear that faster than fourteen ticks refills it, so a firing costs the column
-            -- a turn or two of standing still rather than the road it still has to cross, and
-            -- ten headless runs finished every time -- no stall, at either the four-tile hold or the
-            -- three it used to keep.
-            { every = 14, from = "back", maxAlive = 4,
-              composition = function() return { "character_demon_imp_tutorial", "character_demon_imp_tutorial" } end },
+            -- THE PRESS IS CUT (2026-12-30, the author: Act 0 "should be stupidly easy for any one to
+            -- complete"). Two more imps every fourteen ticks, uncapped, held the road at four demons for as
+            -- long as the crossing dragged; measured through the autobattler the wagon made it a third of the
+            -- time, and the party lost almost nothing doing it -- the losses were all the wagon. One flank imp
+            -- is the whole reinforcement now. The list stays explicit so Arena.normalizeObjective does not
+            -- hand a reach its default tide.
         },
     },
 }

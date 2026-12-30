@@ -4963,8 +4963,16 @@ end
 -- Read off `tacticsTaught` ALONE rather than anded with the unlock, because the mark cannot be set
 -- without it -- the only thing that sets it is closing a window opened from a tab that only exists once
 -- the gate is open -- and an `and` here would be a second copy of that reasoning to keep in step.
+--
+-- (2026-12-30) THREE WAYS IN NOW, and the window is the deepest of them rather than the only one. The
+-- first fight the company plainly outgrows introduces Auto on the board itself, with a coach line beside
+-- the deployment screen's toggle (models/auto_intro.lua, `autoIntroduced`): that is where the question
+-- Auto answers is asked, and the line is what keeps the button from being three unexplained letters.
+-- Standing on floor two is the backstop for a company that never outgrows a fight.
 function Descent.autoUnlocked(player)
-    return Descent.tacticsTaught(player)
+    if not player then return false end
+    return Descent.tacticsTaught(player) or player.autoIntroduced == true
+        or Descent.deepest(player) >= Descent.TACTICS_DEPTH
 end
 
 -- WHETHER THE COMPANY HAS WALKED INTO THE CITY WITH A TRIP BEHIND IT -- the first half of the Tactics

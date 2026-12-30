@@ -176,6 +176,10 @@ function DeployPhase.new(opts)
     -- that carries across fights rather than a per-battle question. See states/battle.lua's autoAll.
     self.allowAuto = opts.allowAuto ~= false
     self.autoBattle = self.allowAuto and opts.autoBattle and true or false
+    -- THE FIRST TIME AUTO IS ON THIS SCREEN, a coach line stands beside the toggle saying what it does
+    -- (models/auto_intro.lua): the first fight the company has plainly outgrown. Gone once the toggle is
+    -- pressed or the bell is rung -- it has said its piece either way.
+    self.autoIntro = self.allowAuto and opts.autoIntro or nil
     -- How fast a WATCHED fight plays, cycled beside the switch that decides it is watched at all. The
     -- same preference the fight's own cycler steps (states/battle.lua's autoSpeed), seeded here and
     -- handed back on the commit: a player who armed auto has already said they are watching this one,
@@ -433,6 +437,7 @@ end
 function DeployPhase:toggleAuto()
     if not self.allowAuto then return end
     self.autoBattle = not self.autoBattle
+    self.autoIntro = nil
     -- Deliberately says nothing in the hint line: the switch reads its own state ("Auto: On") and the
     -- bell beside it reads "Begin (Auto)". A sentence there would only shout over a placement refusal,
     -- which is the one thing in that line the player cannot see any other way.
@@ -874,6 +879,16 @@ function DeployPhase:draw(bounds)
 
     self:drawHover(bounds)
     self:drawHeld()
+
+    -- The coach line on the Auto toggle, pinned to the plate it is about (see autoIntro above).
+    if self.autoIntro then
+        for _, c in ipairs(self:controls()) do
+            if c.key == "auto" then
+                local CoachBubble = require("ui.coach_bubble")
+                CoachBubble.draw(self.autoIntro, c.rect, { prefer = "right" })
+            end
+        end
+    end
 
     -- The carried portrait rides the cursor above everything else.
     if self.drag and self.drag.active and self.drag.char then

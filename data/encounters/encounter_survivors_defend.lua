@@ -77,12 +77,12 @@ return {
         -- tide here does not just press down the front -- once the party has committed forward to screen
         -- the survivors, later demons come round to flank and encircle.
         waves = {
-            -- The melee grunt held out of the opening, now closing behind the imps from the tree line.
-            { at = 6, from = "back", composition = function() return { "character_demon_grunt_tutorial" } end },
-            -- The party has stepped forward by now; this one comes in on their flank, whichever side
-            -- that is -- a single imp, because the party holding this line is two bodies (the avatar
-            -- and Rowan) and the wave's job is to pull one of them off the screen, not to break it.
-            { at = 10, from = "flank", composition = function() return { "character_demon_imp_tutorial" } end },
+            -- ONE IMP AND THE TWO BOMBLETS, AND THAT IS ALL (2026-12-30, the author: Act 0 "should be stupidly
+            -- easy for any one to complete"). The grunt that closed from the tree line at 6 and the three-imp
+            -- encirclement at 20 are cut: measured through the autobattler this stop was won half the time,
+            -- and every loss was a survivor going down while the party stood. The flank imp stays so the
+            -- party still has to step off the line once; the bomblets stay because the Champion throws them.
+            { at = 6, from = "flank", composition = function() return { "character_demon_imp_tutorial" } end },
             -- The self-destruct demons the Champion later throws at you, taught here first: they charge
             -- straight at the survivors and BURST when they die (data/characters/character_demon_bomblet_tutorial.lua).
             -- Intercept them -- pop them at range, or shove them off -- or lose to a blast. Two, so the
@@ -93,17 +93,9 @@ return {
             -- (the Shout until 2026-12-22, the Snare since) is the fight's SPOILS and lands after the win
             -- (states/prologue.lua, conversation_flight_defend's header), so this wave is answered with
             -- what the company walked in carrying: the bow, Sweep, Minor Shock and Rowan's mace.
-            { at = 14, from = "surround", composition = function(ctx)
+            { at = 10, from = "surround", composition = function(ctx)
                 local list = { "character_demon_bomblet_tutorial", "character_demon_bomblet_tutorial" }
                 if (ctx.depth or 1) >= 2 then list[#list + 1] = "character_demon_bomblet_tutorial" end
-                return list
-            end },
-            -- The encirclement closes: the late wave fans in from every open side at once. Three, not
-            -- five: it is the last thing the stop asks, and it has to be a closing press the party can
-            -- still answer while the bomblets before it are being cleaned up, not a second fight.
-            { at = 20, from = "surround", composition = function(ctx)
-                local list = { "character_demon_imp_tutorial", "character_demon_imp_tutorial", "character_demon_imp_tutorial" }
-                if (ctx.depth or 1) >= 2 then list[#list + 1] = "character_demon_grunt_tutorial" end
                 return list
             end },
         },

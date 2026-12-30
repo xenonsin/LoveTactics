@@ -875,6 +875,9 @@ function Save.snapshot(player)
         -- one: this mark is what puts the Auto button on the board (Descent.autoUnlocked), and the tab
         -- that opens the window rides on `returnedToCity` below plus `deepest`, which is already here.
         tacticsTaught = player.tacticsTaught or nil,
+        -- ...and whether the first outgrown fight has introduced Auto (models/auto_intro.lua). One-way, like
+        -- the marks around it; one of the three ways Descent.autoUnlocked opens.
+        autoIntroduced = player.autoIntroduced or nil,
         -- ...and whether this company has ever walked into the city with a trip behind it, which is the
         -- half of the Tactics gate no other field can answer (Descent.returnedToCity). Same one-way
         -- shape as the marks around it, and purely additive: an older save restores unmarked and its
@@ -1573,6 +1576,7 @@ function Save.restore(snap)
         -- wrong: the worst case is one bubble over a button that company has pressed before.
         gateCoached = snap.gateCoached == true,
         tacticsTaught = snap.tacticsTaught == true, -- ...nor read the Tactics window, same worst case
+        autoIntroduced = snap.autoIntroduced == true,
         -- ...nor come home from a trip, as far as this field knows. False is the safe read: the next hub
         -- entry re-stamps it off `expeditionsOut`, so an old save loses the tab for as long as it takes
         -- to walk into the city.
