@@ -247,8 +247,11 @@ function FieldView:draw(f, w, opts)
             end
         end
     end
-    -- the company, the last follower first so the leader draws on top
-    for k = Walk.FOLLOWERS, 0, -1 do
+    -- the company, the last follower first so the leader draws on top: one dot per body walking, so a
+    -- company of two draws the leader and one follower (opts.company; a caller that names none gets all)
+    local followers = Walk.FOLLOWERS
+    if opts.company then followers = math.max(0, math.min(Walk.FOLLOWERS, opts.company - 1)) end
+    for k = followers, 0, -1 do
         local fx, fy
         if k == 0 then fx, fy = w.x, w.y else fx, fy = Walk.follower(w, k) end
         local cx, cy = at(fx, fy)

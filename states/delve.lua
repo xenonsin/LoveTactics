@@ -1240,7 +1240,8 @@ local function drawDelve()
         -- THE FIELD: the ground fills the screen, the frame draws over it on a dark band.
         local w = FieldRun.walk(r)
         dv.fieldView:draw(FieldRun.field(r), w, {
-            action = not dv.panel and not dv.transition and FieldRun.action(r) or nil, bossDown = r.field.bossDown })
+            action = not dv.panel and not dv.transition and FieldRun.action(r) or nil, bossDown = r.field.bossDown,
+            company = #(Descent.party(dv.player.descentRun, dv.player) or {}) })
         love.graphics.setColor(0, 0, 0, 0.55)
         love.graphics.rectangle("fill", 0, 0, W, 90)
         drawTopBar(r, hotKind, focusKind)
