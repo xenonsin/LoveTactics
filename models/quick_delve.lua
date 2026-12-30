@@ -13,6 +13,7 @@
 local Player = require("models.player")
 local Character = require("models.character")
 local Delve = require("models.delve")
+local Item = require("models.item")
 
 local QuickDelve = {}
 
@@ -24,10 +25,51 @@ QuickDelve.CAST = {
 }
 QuickDelve.PICK = 4 -- Descent.PARTY_MAX
 
+-- THE STARTING KIT IS THREE PIECES (2026-12-29, the author: "the character starting items are too
+-- complicated. They should leave their signature ability plus 1 weapon and 1 class ability"). The body's
+-- signature piece (`signatureAbility`, and anything bound, which cannot leave its cell anyway), the weapon
+-- named here and the ability named here; the potions, spare armour and torches the blueprints carry for
+-- the campaign are left off, so the run's hauls are what build a body. Where a blueprint carries no ability
+-- of its own class the house's rank-0 opener stands in: Brace (knight) and Quick Brew (alchemist); Saber,
+-- whose signature is already Steady Breath, takes Charge (the author's pick, over the rank-0 Quick Jab). The campaign's kits are
+-- untouched: the prologue teaches with them.
+QuickDelve.KIT = {
+    character_rowan = { weapon = "weapon_iron_mace", ability = "ability_brace" },
+    character_xin = { weapon = "weapon_crozier", ability = "ability_heal" },
+    character_gyeom = { weapon = "weapon_wand", ability = "ability_fire_bolt" },
+    character_kaya = { weapon = "weapon_iron_longbow", ability = "ability_snare" },
+    character_clem = { weapon = "weapon_borrowed_time", ability = "ability_cheap_shot" },
+    character_ren = { weapon = "weapon_solvent_rod", ability = "ability_quick_brew" },
+    character_saber = { weapon = "weapon_first_motion", ability = "ability_charge" },
+}
+
+-- Cut `char`'s grid down to its kit (QuickDelve.KIT), adding the named weapon or ability when the
+-- blueprint did not carry it. Bound pieces stay where they are.
+function QuickDelve.trimKit(char)
+    local kit = QuickDelve.KIT[char.id]
+    if not kit then return char end
+    local def = Character.defs[char.id] or {}
+    local keep = { [kit.weapon] = true, [kit.ability] = true }
+    if def.signatureAbility then keep[def.signatureAbility] = true end
+    local have = {}
+    for _, item in ipairs(Character.eachItem(char)) do
+        local idef = Item.defs[item.id] or {}
+        if (keep[item.id] and not have[item.id]) or idef.bound or item.bound then
+            have[item.id] = true
+        else
+            Character.removeItem(char, item)
+        end
+    end
+    for _, id in ipairs({ kit.weapon, kit.ability }) do
+        if not have[id] then Character.addItem(char, Item.instantiate(id)) end
+    end
+    return char
+end
+
 -- A fresh player that is never saved (`ephemeral`, read by Player.save). The flags a played prologue
 -- sets come from prologue.skip, so the run screens find the city they expect; its finds and gold are
 -- then thrown away and the roster rebuilt from the blueprints: the picked ids and nobody else, each at
--- level 1 in its starting kit. The run deals no Stranger: the whole cast was on offer at the fire (start).
+-- level 1 in its three-piece kit (QuickDelve.KIT). The run deals no Stranger: the whole cast was on offer at the fire (start).
 function QuickDelve.newPlayer(ids, seed)
     local player = Player.new()
     player.seed = seed or os.time()
@@ -39,7 +81,7 @@ function QuickDelve.newPlayer(ids, seed)
 
     player.roster = {}
     for _, id in ipairs(ids or {}) do
-        player.roster[#player.roster + 1] = Character.instantiate(id)
+        player.roster[#player.roster + 1] = QuickDelve.trimKit(Character.instantiate(id))
     end
     -- The prologue's purse and finds: a run starts with nothing but the kit.
     -- (rawset: `gold` is a view onto the coin stack in these lists, Player.bindGold.)

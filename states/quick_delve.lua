@@ -142,7 +142,7 @@ function qd.enter(self)
     State.reroute = nil
     qd.note = nil
     cast = {}
-    for _, id in ipairs(QuickDelve.CAST) do cast[id] = Character.instantiate(id) end
+    for _, id in ipairs(QuickDelve.CAST) do cast[id] = QuickDelve.trimKit(Character.instantiate(id)) end
     if #qd.seats == 0 then
         for i = 1, QuickDelve.PICK do qd.seats[i] = QuickDelve.CAST[i] end
     end

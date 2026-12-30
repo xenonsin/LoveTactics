@@ -120,6 +120,41 @@ return {
         end)
     end },
 
+    { name = "a board shows one quest per house, and fewer quests when fewer houses are open", fn = function()
+        withAllOpen(function()
+            for seed = 1, 40 do
+                local p = company(seed)
+                local seen = {}
+                local board = RiftQuest.board(p)
+                assert(#board == RiftQuest.BOARD_SIZE, "seven open houses fill four slots")
+                for _, q in ipairs(board) do
+                    assert(not seen[q.house], q.house .. " posts twice on seed " .. seed)
+                    seen[q.house] = true
+                end
+            end
+        end)
+        local real = RiftQuest.openHouses
+        RiftQuest.openHouses = function() return { "cathedral", "colosseum" } end
+        local ok, err = pcall(function()
+            local p = company(5)
+            local board = RiftQuest.board(p)
+            assert(#board == 2, "two open houses post two quests, not four")
+            assert(board[1].house ~= board[2].house, "and not the same house twice")
+            -- A board stamped before the rule, with a house twice, is re-dealt rather than shown.
+            board[2].house = board[1].house
+            local again = RiftQuest.board(p)
+            assert(again[1].house ~= again[2].house, "an old board with a house twice is re-dealt")
+            -- A taken posting keeps its slot and its house; the other slot draws a different house.
+            assert(RiftQuest.take(p, again[1].id))
+            p.tripsCounted = (p.tripsCounted or 0) + 1
+            local next = RiftQuest.board(p)
+            assert(next[1] == again[1], "the taken posting stays")
+            assert(#next == 2 and next[2].house ~= next[1].house, "the other slot draws the other house")
+        end)
+        RiftQuest.openHouses = real
+        if not ok then error(err, 0) end
+    end },
+
     { name = "a house posts nothing until its door is open", fn = function()
         local p = company(3)
         local open = {}
@@ -241,7 +276,7 @@ return {
             posting("c", "bastion", { kind = "guardian", floor = 9 }, "guard", "relic"),
         })
         local sawMerchant = false
-        for step = 0, Delve.ROOMS - 1 do
+        for step = 0, Delve.roomsOf(run) - 1 do
             run.step, run.doors = step, nil
             for _, n in ipairs(Delve.doors(run)) do
                 assert(n.kind ~= "rest", "no Camp doors")
@@ -256,7 +291,7 @@ return {
         local campRun = runWith(company(14), { posting("k", "bastion", { kind = "guardian", floor = 9 }, "hp", "camp") })
         campRun.doors = { { id = "x", kind = "rest" } }
         assert(Delve.enter(campRun, 1).full == true, "a Camp heals fully")
-        run.step = Delve.ROOMS
+        run.step = Delve.roomsOf(run)
         run.doors = nil
         Delve.guardianDown(p, run)
         local offer = Relic.stateOf(p.descentRun).offer

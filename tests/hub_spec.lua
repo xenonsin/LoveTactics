@@ -39,7 +39,7 @@ local function playerAt(standing)
     return p
 end
 
-return require("tests.support.unparked")({
+return require("tests.support.old_town")(require("tests.support.unparked")({
     {
         name = "building registry discovers def files by filename",
         fn = function()
@@ -481,4 +481,4 @@ return require("tests.support.unparked")({
             assert(Building.defs.the_gate.locked == nil, "building blueprint mutated")
         end,
     },
-})
+}))

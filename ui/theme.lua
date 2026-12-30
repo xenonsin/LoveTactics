@@ -99,6 +99,11 @@ local BODY_PATH = "assets/fonts/ui-body.ttf" -- body: the companion sans for den
 local ITALIC_PATH = "assets/fonts/ui-italic.ttf"           -- Alegreya Italic
 local BODY_ITALIC_PATH = "assets/fonts/ui-body-italic.ttf" -- Alegreya Sans Italic
 local displayCache, bodyCache, italicCache, bodyItalicCache = {}, {}, {}, {}
+-- Forget every baked font. For a headless spec that stubs love.graphics.newFont: the caches outlive one
+-- spec, so a stub another spec baked would otherwise be handed to the next.
+function Theme.clearFontCache()
+    displayCache, bodyCache, italicCache, bodyItalicCache = {}, {}, {}, {}
+end
 local hasDisplay, hasBody, hasItalic, hasBodyItalic = nil, nil, nil, nil
 
 -- THE LEGIBILITY FLOOR. No face is ever built below these, whatever a caller asks for.

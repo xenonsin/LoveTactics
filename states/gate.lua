@@ -109,6 +109,31 @@ end
 local function descend()
     gate.panel = nil
     local Delve = require("models.delve")
+    local FieldRun = require("models.field_run")
+    if FieldRun.ON then
+        -- THE FREE-ROAM RIFT (2026-12-29): start on any floor whose boss above has fallen; floor one
+        -- until then, with no picker to read.
+        if not Descent.gateCoached(gate.player) then Descent.markGateCoached(gate.player) end
+        local picked = gate.run and gate.run.party
+        local function start(F)
+            gate.panel = nil
+            gate.player.descentRun = nil
+            Player.unpack(gate.player)
+            FieldRun.begin(gate.player, F, picked)
+            Player.active = gate.player
+            Player.save()
+            return State.switch(require("states.delve"), { player = gate.player })
+        end
+        local openTo = FieldRun.openTo(gate.player)
+        if openTo <= 1 then return start(1) end
+        gate.panel = require("ui.panels.floor_pick").new({
+            openTo = openTo,
+            circleName = function(F) return FieldRun.circleName(F) end,
+            onPick = start,
+            onClose = function() gate.panel = nil end,
+        })
+        return
+    end
     if Delve.ON then
         if not Descent.gateCoached(gate.player) then Descent.markGateCoached(gate.player) end
         local picked = gate.run and gate.run.party

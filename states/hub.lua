@@ -385,6 +385,9 @@ local function newPanel(moduleName, vendorId, title, onClose, embedded)
         -- The Armory (Loadout) shelf gets a weapon-type / discipline filter over the stash; other
         -- buildings' panels ignore the field.
         filters = (moduleName == "party") and armoryFilters(hub.player) or nil,
+        -- The Armory is a full-screen sheet now (ui/panels/party_sheet.lua): Back, the grid, the stash in
+        -- tabs, the company along the foot.
+        sheet = (moduleName == "party") or nil,
         -- (THE BAG WAS PACKED HERE, over the stash in the same column, until 2026-11-24. Nothing is packed
         -- in town now: a company walks down with its grids, and the bag is the rift's alone. So the
         -- Armory shows the stash, as every other town screen does.)
@@ -541,6 +544,7 @@ function hub.openCounter(building)
         local sheet = House.new({
             visit = visit,
             title = building.name,
+            role = Offer.FIELD_TOWN and House.KEEPER_ROLE[building.id or building.vendor] or nil,
             player = hub.player,
             makeRoom = function(room, onClose, embedded)
                 return newPanel(room.panel, room.vendor, nil, onClose, embedded)
@@ -764,6 +768,12 @@ function hub.enter()
         -- The card's one line: the rooms behind a house's door, the Armory's job, the Rift's record.
         subtitle = function(b)
             if b.id == "the_gate" then
+                -- The free-roam rift: the deepest floor a walk may start from (models/field_run.lua).
+                local FieldRun = require("models.field_run")
+                if FieldRun.ON then
+                    local open = FieldRun.openTo(hub.player)
+                    return open > 1 and ("Descend · floor %d is open"):format(open) or "Descend"
+                end
                 local Delve = require("models.delve")
                 return ("Stairs beaten: %d of %d"):format(math.min(hub.player.deepestStair or 0, Delve.FLOORS),
                     Delve.FLOORS)

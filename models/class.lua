@@ -27,7 +27,9 @@ Class.defs = Registry.load("data/classes", "data.classes")
 -- declared growth are back.
 -- PARKED AGAIN 2026-12-26 (the author): a body keeps its class. The goals that used to unlock a class
 -- (data/class_requirements.lua) move onto the houses' rift quests instead.
-Class.CHANGE_PARKED = true
+-- UN-PARKED AGAIN 2026-12-29 (the author: "We will unpark changing classes and individual levels"): a
+-- body changes class on its character sheet, and every name reads "X, the Knight" (Class.titleOf).
+Class.CHANGE_PARKED = false
 
 -- TECHNIQUE IS PARKED TOO (2026-12-18, the author): no action banks technique (Combat's bank), the
 -- forge bills gold where it billed technique (Forge.due), and no readout names it. What technique USED
@@ -872,6 +874,18 @@ function Class.declaredOf(char)
     if not char then return nil end
     local id = char.declaredClass or char.class
     return (id and Class.defs[id]) and id or nil
+end
+
+-- A BODY'S NAME WITH ITS CLASS, "Rowan, the Knight" (2026-12-29, the author: "All the companions have X,
+-- the knight on their name and it changes depending on their class"). The bare name while changing class
+-- is parked, or for a body with no class to name.
+function Class.titleOf(char)
+    if not char then return "" end
+    local name = char.name or char.id or ""
+    if Class.CHANGE_PARKED then return name end
+    local cls = Class.displayName(Class.declaredOf(char))
+    if not cls then return name end
+    return ("%s, the %s"):format(name, cls)
 end
 
 -- HAS THIS COMPANY EVER TAKEN UP `class` -- declared it in the Roll, or hired a body born to it.

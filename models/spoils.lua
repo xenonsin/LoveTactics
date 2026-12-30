@@ -366,6 +366,12 @@ function Spoils.companyOwns(player, itemId)
     for _, item in ipairs(player.stash or {}) do
         if (type(item) == "table" and item.id or item) == itemId then return true end
     end
+    -- THE BAG IS THE COMPANY'S TOO (2026-12-29). Underground every find lands in it (Player.stow), so a
+    -- check that skipped it called a piece the company hauled two rooms ago "not owned", and the drawer's
+    -- preference for new pieces was blind to everything found this run.
+    for _, item in ipairs(player.pack or {}) do
+        if (type(item) == "table" and item.id or item) == itemId then return true end
+    end
     for _, char in ipairs(player.roster or {}) do
         for _, item in pairs(char.inventory or {}) do
             if type(item) == "table" and item.id == itemId then return true end
@@ -907,16 +913,23 @@ local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel,
     -- `band` ({ lo, hi }, the delve's haul): an explicit rank window in place of the floor-level ramp.
     if band then lo, hi, centre = band.lo, band.hi, (band.lo + band.hi) / 2 end
     local gated = floorLevel ~= nil or band ~= nil
+    -- A RUN READS ITS OWN RANK (2026-12-29, round wiz_r6, approved as written): under the delve's window a
+    -- piece is ranked and weighted by its role in a build (models/build_role.lua); the shelf rank stays.
+    local BuildRole = band and require("models.build_role")
+    local function rankOf(id, def)
+        if BuildRole then return BuildRole.runRank(id, def) end
+        return Spoils.depthOf(def)
+    end
     local seen, listed, prize = {}, {}, {}
     -- Each body's top-ranked entry, read off the whole list before the band trims it.
     local function markPrize(drops)
         local top
         for _, id in ipairs(drops or {}) do
-            local d = Item.defs[id] and Spoils.depthOf(Item.defs[id])
+            local d = Item.defs[id] and rankOf(id, Item.defs[id])
             if d and (not top or d > top) then top = d end
         end
         for _, id in ipairs(drops or {}) do
-            if top and Item.defs[id] and Spoils.depthOf(Item.defs[id]) == top then prize[id] = true end
+            if top and Item.defs[id] and rankOf(id, Item.defs[id]) == top then prize[id] = true end
         end
     end
     local function add(id, fromUnit)
@@ -924,7 +937,7 @@ local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel,
         if not def or def.bound or def.noSteal or seen[id] then return end
         if def.onlyWhenBroken and not (fromUnit and broken[def.onlyWhenBroken]) then return end
         if gated then
-            local d = Spoils.depthOf(def)
+            local d = rankOf(id, def)
             if d > hi or d < lo then return end
         end
         seen[id] = true
@@ -961,19 +974,24 @@ local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel,
     if classes and next(classes) then
         local ids = {}
         for id, def in pairs(Item.defs) do
-            if classes[def.class] and not def.unstocked then ids[#ids + 1] = id end
+            if classes[def.class] and not def.unstocked and not Spoils.buildsNothing(id) then ids[#ids + 1] = id end
         end
         table.sort(ids)
         for _, id in ipairs(ids) do add(id, false) end
     end
     local taken = {}
+    -- AN ENGINE PIECE THE COMPANY HOLDS IS NEVER DRAWN AGAIN (2026-12-29, round wiz_r5, approved as
+    -- written): two Rampart Buckles do nothing one does not. Plain gear may still repeat -- four bodies can
+    -- each wear an Iron Sword -- so only the engine catalogue (models/engine_offer.lua) is held out.
+    local EngineOffer = require("models.engine_offer")
     local function poolOf(rank, fresh)
         local pool = {}
         for _, id in ipairs(listed) do
             local def = Item.defs[id]
-            if not taken[id] and (fresh == not Spoils.companyOwns(player, id))
-                and (rank == nil or Spoils.depthOf(def) == rank) then
-                pool[#pool + 1] = { id = id, weight = 1 }
+            local owned = Spoils.companyOwns(player, id)
+            if not taken[id] and (fresh == not owned) and not (owned and EngineOffer.isPiece(id))
+                and (rank == nil or rankOf(id, def) == rank) then
+                pool[#pool + 1] = { id = id, weight = BuildRole and BuildRole.weight(id, def) or 1 }
             end
         end
         return pool
@@ -1044,6 +1062,15 @@ end
 
 -- The classes of the company walking the run (Descent.party), as a set -- the shelves a haul draws from
 -- beside the bodies' lists. The roster when there is no run (a test's player).
+-- WHAT A SHELF STOCKS THAT NO BUILD IS MADE OF (2026-12-29, the author: "the resistances abilities muddy
+-- the floor 1 drops because they don't contribute to a build"). The ward and seal line -- Resistant: X and
+-- Immunity: X, eleven damage types twice over, every house teaching the answer to what it deals -- is a
+-- shop's counter-pick, bought against a known foe. Eleven of them sit at rank 1, so floor one's party-class
+-- draw was a third wards. They stay on the shelves; only the haul's class draw passes them over.
+function Spoils.buildsNothing(id)
+    return type(id) == "string" and (id:match("^ability_ward_") or id:match("^ability_seal_")) ~= nil
+end
+
 function Spoils.partyClasses(player)
     local set = {}
     if not player then return set end

@@ -33,8 +33,15 @@ local BACK = { x = 0, y = 0, w = 72, h = 72 }
 local TAB_PAD = 28
 
 -- The short name a room goes by on a tab and on its house's card (states/hub.lua reads this too).
+-- Who keeps each house, by building id: the bar's lead word in the free-roam town (models/offer.lua's
+-- FIELD_TOWN), named for what the keeper does there now.
+House.KEEPER_ROLE = {
+    bastion = "Smith", cathedral = "Priest", undercroft = "Merchant", alchemist = "Reader",
+    hunters_lodge = "Host", arcanum = "Scholar", colosseum = "Arena Master",
+}
+
 House.ROOM_LABEL = {
-    shelf = "Shelf", counter = "Market", forge = "Forge", mend = "Mend", lift = "Lift", read = "Read a find",
+    shelf = "Shelf", counter = "Market", forge = "Forge", mend = "Mend", lift = "Lift", bless = "Bless", read = "Read a find",
     supper = "Supper", hire = "Hire", bestiary = "Bestiary", study = "Study", duel = "Duel",
 }
 
@@ -47,6 +54,9 @@ function House.new(opts)
     local self = setmetatable({}, House)
     self.visit = opts.visit
     self.title = opts.title or "House"
+    -- THE KEEPER'S ROLE leads the bar in the free-roam town ("Smith", then "The Bastion" quieter), where a
+    -- house is the person who works in it (2026-12-29, the author: "All the former vendors become NPCs").
+    self.role = opts.role
     self.player = opts.player
     self.makeRoom = opts.makeRoom
     self.beforeRoom = opts.beforeRoom
@@ -103,7 +113,8 @@ end
 
 function House:layoutTabs()
     love.graphics.setFont(self.tabFont)
-    local nameW = math.min(self.titleFont:getWidth(self.title), 300)
+    local nameW = math.min(self.titleFont:getWidth(self.role or self.title), 300)
+    if self.role then nameW = nameW + 12 + math.min(self.tabFont:getWidth(self.title), 220) end
     local x = BACK.w + 16 + nameW + 24
     for _, t in ipairs(self.tabs) do
         local w = self.tabFont:getWidth(t.label) + TAB_PAD * 2
@@ -228,8 +239,15 @@ function House:drawBar()
 
     love.graphics.setFont(self.titleFont)
     Theme.set(Theme.ink)
-    love.graphics.print(Theme.ellipsize(self.title, self.titleFont, 300), BACK.w + 16,
+    local lead = self.role or self.title
+    love.graphics.print(Theme.ellipsize(lead, self.titleFont, 300), BACK.w + 16,
         H / 2 - self.titleFont:getHeight() / 2)
+    if self.role then
+        local rx = BACK.w + 16 + math.min(self.titleFont:getWidth(lead), 300) + 12
+        love.graphics.setFont(self.tabFont)
+        Theme.set(Theme.muted)
+        love.graphics.print(Theme.ellipsize(self.title, self.tabFont, 220), rx, H / 2 - self.tabFont:getHeight() / 2)
+    end
 
     love.graphics.setFont(self.tabFont)
     for i, t in ipairs(self.tabs) do

@@ -287,6 +287,20 @@ function RiftQuest.deal(rng, house, floorCap, slotId)
         burden = { id = burden }, boon = { id = boon }, taken = false })
 end
 
+-- True when no two untaken postings share a house (a board stamped before the one-per-house rule is
+-- re-dealt rather than shown).
+local function onePerHouse(postings)
+    local count, loose = {}, {}
+    for _, p in ipairs(postings) do
+        count[p.house] = (count[p.house] or 0) + 1
+        if not p.taken then loose[p.house] = true end
+    end
+    for house, n in pairs(count) do
+        if n > 1 and loose[house] then return false end
+    end
+    return true
+end
+
 -- The board for this trip home: four postings in fixed slots, each flagged `taken`. Dealt once per counted
 -- trip off the save's seed (approved c-redeal: what was not taken is re-dealt every time you come home);
 -- a posting still taken when the trip turns is kept in its slot.
@@ -294,22 +308,34 @@ function RiftQuest.board(player)
     if not player then return {} end
     local trip = trips(player)
     local b = player.questBoard
-    if b and b.trip == trip and b.postings then return b.postings end
+    if b and b.trip == trip and b.postings and onePerHouse(b.postings) then return b.postings end
     local Seed = require("models.seed")
-    local houses = RiftQuest.openHouses(player)
     local cap = RiftQuest.floorCap(player)
     local rng = Combat.newRandom((Seed.base(player) % 1000003) * 7919 + hash("riftquest" .. trip))
     rng(1000) -- the first draw tracks the seed almost linearly; spend it so neighbouring trips differ
-    local postings = {}
+    -- ONE POSTING PER HOUSE (the author, 2026-12-25: "only 1 quest per house should be displayed"). A
+    -- posting still taken keeps its slot and its house; every other slot draws a house nobody on the
+    -- board holds yet, without replacement, so a city with fewer open houses than slots shows fewer quests.
+    local kept, used = {}, {}
     for i = 1, RiftQuest.BOARD_SIZE do
         local old = b and b.postings and b.postings[i]
-        if old and old.taken then
-            postings[i] = old
+        if old and old.taken then kept[i] = old; used[old.house] = true end
+    end
+    local houses = {}
+    for _, h in ipairs(RiftQuest.openHouses(player)) do
+        if not used[h] then houses[#houses + 1] = h end
+    end
+    local postings = {}
+    for i = 1, RiftQuest.BOARD_SIZE do
+        if kept[i] then
+            postings[i] = kept[i]
         elseif #houses > 0 then
-            postings[i] = RiftQuest.deal(rng, pickFrom(rng, houses), cap, ("rq:%d:%d"):format(trip, i))
+            local k = rng(#houses)
+            local house = table.remove(houses, k)
+            postings[i] = RiftQuest.deal(rng, house, cap, ("rq:%d:%d"):format(trip, i))
         end
     end
-    -- A board with no open house deals nothing; `postings` may be shorter than four.
+    -- A board with fewer open houses than slots deals fewer; `postings` may be shorter than four.
     local dense = {}
     for i = 1, RiftQuest.BOARD_SIZE do if postings[i] then dense[#dense + 1] = postings[i] end end
     player.questBoard = { trip = trip, postings = dense }

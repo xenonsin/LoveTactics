@@ -176,6 +176,15 @@ function love.load(args)
         return
     end
 
+    -- Free-roam floors, drawn: `& "E:\LOVE\lovec.exe" . field-preview [seed=N] [floors=1,2,5,6] [out=FILE]`
+    -- Rolls the named floors with models/field.lua (one generator per biome) and draws them to a PNG in the
+    -- save directory, because a generator is wrong in a SHAPE. See tools/field_preview.
+    if args and args[1] == "field-preview" then
+        require("tools.field_preview").run({ select(2, unpack(args)) })
+        love.event.quit(0)
+        return
+    end
+
     -- Floor fight ledger: `& "E:\LOVE\lovec.exe" . floor-fights [n] [prowl=N]`
     -- Rolls every floor and WALKS it with the real prowl meter, so a floor crossing's fight count is
     -- measured rather than read off a constant (models/descent.lua's FLOOR_FIGHTS). See tools/floor_fights.
@@ -224,6 +233,16 @@ function love.load(args)
     if args and args[1] == "delve-sim" then
         io.stdout:setvbuf("no")
         require("tools.delve_sim").run({ select(2, unpack(args)) })
+        love.event.quit(0)
+        return
+    end
+
+    -- Build roles: `& "E:\LOVE\lovec.exe" . build-roles [csv=PATH]` -- every item a haul can draw, sorted
+    -- by its role in a build (an engine piece, a standalone effect, a stat piece ...), by rank. A report.
+    -- See tools/build_roles.
+    if args and args[1] == "build-roles" then
+        io.stdout:setvbuf("no")
+        require("tools.build_roles").run({ select(2, unpack(args)) })
         love.event.quit(0)
         return
     end

@@ -37,6 +37,10 @@ local Relic = require("models.relic")
 local Stop = require("models.stop")
 local RiftQuest = require("models.rift_quest")
 local VendorIcons = require("ui.vendor_icons")
+-- THE FREE-ROAM FLOOR (2026-12-29): a run with `field` on it is walked, not picked by doors.
+local FieldRun = require("models.field_run")
+local FieldView = require("ui.field_view")
+local Walk = require("models.field_walk")
 
 local dv = {}
 
@@ -80,7 +84,18 @@ local function run()
     return (Delve.current(dv.player))
 end
 
-local function save() Player.save() end
+-- Walked rather than door-picked: the rift's run with a field seated on it (models/field_run.lua), and
+-- Act 0's authored map until its Champion falls (its stair is the door screen's, Descend shut).
+local function fieldOn(r)
+    r = r or run()
+    return r ~= nil and r.field ~= nil and not (dv.act0 and r.atStair)
+end
+
+local function save()
+    local r = run()
+    if fieldOn(r) then FieldRun.store(r) end
+    Player.save()
+end
 
 -- The relics button sits at the top bar's right edge, left of nothing; the gold reads beside it.
 local function relicsRect() return { x = W - 24 - RELICS_W, y = 22, w = RELICS_W, h = 52 } end
@@ -135,6 +150,8 @@ local function targets()
     if loadoutOpen(r) and dv.tray and dv.tray:rightRect() then
         list[#list + 1] = { kind = "loadout", label = "Loadout", rect = dv.tray:rightRect() }
     end
+    -- On a field the ground is the screen: only the frame's buttons are targets.
+    if fieldOn(r) then return list end
     if r.atStair then
         local crown = Delve.isCrown(r.floor)
         local x = W / 2 - BUTTON_W / 2
@@ -236,6 +253,31 @@ local function openRelicOffer(after)
     })
 end
 
+-- THE ENGINE PICK waiting on the run (models/engine_offer.lua: floor one's first elite, its chest row and
+-- its guardian), opened as a panel. `after` runs once it is answered.
+local function openEnginePick(after)
+    local r = run()
+    local offer = r and r.engineOffer
+    if dv.act0 or not offer then if after then after() end return end
+    local EngineOffer = require("models.engine_offer")
+    local bodies = {}
+    for _, b in ipairs(offer.bodies) do
+        local char
+        for _, c in ipairs(dv.player.roster or {}) do if c.id == b.id then char = c end end
+        if char then bodies[#bodies + 1] = { char = char, ids = b.ids } end
+    end
+    dv.panel = require("ui.panels.engine_pick").new({
+        bodies = bodies,
+        onTake = function(picks)
+            local n = EngineOffer.answer(r, dv.player, picks)
+            say(n > 0 and (n == 1 and "One engine piece taken." or (n .. " engine pieces taken.")) or "No engine piece taken.")
+            dv.panel = nil
+            save()
+            if after then after() end
+        end,
+    })
+end
+
 -- ---------------------------------------------------------------------------
 -- Rooms
 -- ---------------------------------------------------------------------------
@@ -253,6 +295,7 @@ local function act0Fight(node)
             QuestRun.grant(player, Delve.view(r), spoils)
             require("models.injury").inflict(player, require("states.battle").fallen or {})
             r.room = nil
+            if r.field then FieldRun.won(r, node) end
             if guardian then
                 r.atStair, r.doors = true, nil
                 if hooks.onBossWin then hooks.onBossWin() end
@@ -281,6 +324,30 @@ local function fight(node, as)
             local Battle = require("states.battle")
             Delve.won(player, r, spoils, Battle.fallen, Battle.lastTally)
             require("models.injury").inflict(player, Battle.fallen or {})
+            if fieldOn(r) then
+                -- A FIELD'S FIGHT: the roamer leaves, the spot is spent, the walk resumes where it stood.
+                FieldRun.won(r, node)
+                if guardian then
+                    local crown = FieldRun.bossDown(player, r)
+                    dv.pendingMessage = crown and "The Hollow Crown is broken."
+                        or "The stair down stands open in the lair."
+                elseif node.kind == "companion" then
+                    local Quest = require("models.quest")
+                    local q = Quest.defs[node.quest or ""]
+                    if q then
+                        player.completedQuests = player.completedQuests or {}
+                        player.completedQuests[q.id or node.quest] = true
+                        if q.rewardCharacter then Player.recruit(player, q.rewardCharacter) end
+                    end
+                elseif battleNode.kind == "elite" then
+                    Delve.eliteRelic(player, r, node)
+                    require("models.engine_offer").deal(r, player, "elite")
+                    dv.pendingOffer = true
+                end
+                r.room = nil
+                save()
+                return back()
+            end
             if guardian then
                 local crown = Delve.guardianDown(player, r)
                 save()
@@ -308,6 +375,8 @@ local function fight(node, as)
             r.room = nil
             if battleNode.kind == "elite" then
                 Delve.eliteRelic(player, r, node)
+                -- Floor one's first elite is its first engine moment (opened after the relic, on the way back).
+                require("models.engine_offer").deal(r, player, "elite")
                 dv.pendingOffer = true
             end
             save()
@@ -320,6 +389,11 @@ local function fight(node, as)
             -- (no `smoke = true` opt). It shipped backing a standing company out to the doors it came
             -- through -- Battle.routed is the flag that branch read, if fleeing is ever un-parked.
             if guardian then BossLines.note(player, BossLines.idFor(r), "killedYou") end
+            -- On a field nothing resets: the fallen are injured and the company comes home with its bag.
+            if fieldOn(r) then
+                FieldRun.wipe(player, r, Battle.fallen)
+                return toCity()
+            end
             Delve.wipe(player, r, Battle.fallen)
             toCity()
         end,
@@ -385,7 +459,13 @@ openChest = function(node)
         say("A needle in the lock. Everyone bleeds a little.")
         save()
     end
-    if #loot == 0 then say("The chest is empty.") return end
+    -- THE CHEST ROW'S CHEST holds floor one's second engine moment, dealt as it is opened.
+    if node.row then require("models.engine_offer").deal(r, player, "chest") end
+    if #loot == 0 then
+        if r.engineOffer then return openEnginePick() end
+        say("The chest is empty.")
+        return
+    end
     local floorLevel = QuestRun.ctx(view).quest.floorLevel
     dv.panel = require("ui.panels.loot_reveal").new({
         encounter = { name = "Treasure" },
@@ -397,6 +477,7 @@ openChest = function(node)
             node.loot = {}
             dv.panel = nil
             save()
+            openEnginePick()
         end,
         onCancel = function() dv.panel = nil end,
     })
@@ -547,6 +628,7 @@ local function openParty()
     dv.panel = require("ui.panels.party").new({
         player = player,
         title = "Loadout",
+        sheet = true, -- the company sheet, as in the city's Armory (ui/panels/party_sheet.lua)
         party = Descent.party(player.descentRun, player),
         pool = "pack",
         tactics = Descent.tacticsUnlocked(player),
@@ -635,6 +717,87 @@ local function takeDoor(i)
     if k == "rest" then return openCamp(node) end
 end
 
+-- ---------------------------------------------------------------------------
+-- The field (models/field_run.lua): walking, and acting on what the leader stands at
+-- ---------------------------------------------------------------------------
+
+-- The lair's stair once the boss is down: down to a freshly generated floor, or home.
+local function openLairStair(r)
+    local F = r.fieldFloor or 1
+    local options = {}
+    if F < FieldRun.FLOORS then
+        options[#options + 1] = { label = ("Descend to floor %d"):format(F + 1),
+            desc = "A new floor, generated fresh. The company keeps what it carries.",
+            cb = function()
+                dv.panel = nil
+                FieldRun.descend(dv.player, r)
+                save()
+                say(("Floor %d."):format(r.fieldFloor))
+            end }
+    end
+    options[#options + 1] = { label = "Climb out", desc = ("Home to the city. Floor %d stays open from the Gate."):format(
+        math.min(FieldRun.FLOORS, F + 1)), cb = function() dv.panel = nil; climbOut(r) end }
+    dv.panel = require("ui.panels.choice").new({
+        title = F >= FieldRun.FLOORS and "The Hollow Crown is broken" or ("Floor %d cleared"):format(F),
+        prompt = #(r.levelUps or {}) > 0 and table.concat(r.levelUps, ". ") or "The way down is open.",
+        options = options,
+        onClose = function() dv.panel = nil end,
+    })
+end
+
+-- Act on the spot under the leader (E, Space, Enter, the pad's A, or a press on the prompt).
+local function fieldAct()
+    local r = run()
+    local a = FieldRun.action(r)
+    if not a then return end
+    if a.kind == "climb" then return climbOut(r) end
+    if a.kind == "lairStair" then return openLairStair(r) end
+    local node = a.node
+    if not node then return end
+    local w = FieldRun.walk(r)
+    local k = node.kind
+    r.room = node
+    if k == "companion" or k == "fight" or k == "elite" or k == "boss" then save() return fight(node) end
+    if k == "event" then
+        Walk.clear(w, node.spot)
+        save()
+        return playEvent(node)
+    end
+    -- A merchant stays to be visited again; a chest is spent once emptied; the rest are spent on use.
+    if k ~= "merchant" and k ~= "treasure" then Walk.clear(w, node.spot) end
+    -- Act 0 counts its rooms (the Party button waits for the first one: loadoutOpen).
+    if dv.act0 then Delve.clearRoom(r) end
+    save()
+    if k == "treasure" then
+        openChest(node)
+        if not node.loot or #node.loot == 0 then Walk.clear(w, node.spot) end
+        return
+    end
+    if k == "merchant" then return openMerchant(node) end
+    if k == "shrine" then return openShrine(node) end
+    if k == "rest" then return openCamp(node) end
+end
+dv.fieldAct = fieldAct
+
+-- One frame of walking: the input, the walk, and the fight it starts.
+local function fieldStep(dt)
+    local r = run()
+    local w = FieldRun.walk(r)
+    if not w then return end
+    local ix, iy = dv.fieldView:input()
+    for _, e in ipairs(Walk.update(w, math.min(dt, 1 / 20), ix, iy)) do
+        local node
+        if e.type == "fodder" then node = FieldRun.fodderNode(r)
+        elseif e.type == "roamer" then node = FieldRun.roamerNode(r, e.index) end
+        if node then
+            dv.fieldView.stick = nil
+            r.room = node
+            save()
+            return fight(node)
+        end
+    end
+end
+
 local function press(t)
     if not t then return end
     local r = run()
@@ -682,7 +845,10 @@ function dv.enter(self, args)
         dv.act0 = args.act0 -- { run, hooks } for Act 0's floor; nil for the rift
     end
     dv.tray = dv.tray or dv.newTray()
+    dv.fieldView = dv.fieldView or FieldView.new()
+    dv.fieldView.stick = nil
     if not run() then return toCity() end
+    if fieldOn() then Walk.resume(FieldRun.walk(run())) end
     if dv.pendingScene then
         local id = dv.pendingScene
         dv.pendingScene = nil
@@ -698,17 +864,20 @@ function dv.enter(self, args)
     end
     -- An offer waiting (an elite's relic, the guardian's three) opens on the way back from the fight, and
     -- on a resume.
+    -- The engine pick (models/engine_offer.lua) follows the relic, so both rewards are answered in turn.
     local state = relicState()
-    if state and state.offer then openRelicOffer() end
+    if state and state.offer then openRelicOffer(function() openEnginePick() end)
+    elseif r.engineOffer then openEnginePick() end
     dv.pendingOffer = nil
 end
 
 function dv.update(dt)
     if dv.panel and dv.panel.update then dv.panel:update(dt) end
+    if fieldOn() and not dv.panel and not require("models.conversation").isActive() then fieldStep(dt) end
     -- ACT 0'S FORK LINE: the first time two doors stand side by side, Rowan says the other one waits.
     local r = dv.act0 and run()
     local hooks = dv.act0 and dv.act0.hooks
-    if r and hooks and hooks.forkScene and not r.forkSaid and not dv.panel and not r.atStair then
+    if r and hooks and hooks.forkScene and not r.forkSaid and not dv.panel and not r.atStair and not fieldOn(r) then
         local doors = Delve.doors(r)
         local Conversation = require("models.conversation")
         if #doors >= 2 and not Conversation.isActive() then
@@ -748,6 +917,18 @@ local function drawTrack(r)
             local done = r.atStair or s <= (r.step or 0)
             Theme.set(done and Theme.accentAmber or Theme.frame)
             love.graphics.circle(done and "fill" or "line", x + (s - 1) * 26 + 9, 48, 7)
+        end
+        return
+    end
+    if r.fieldFloor then
+        -- the fifteen floors, the one underfoot bright
+        local n = FieldRun.FLOORS
+        local fx = W / 2 - (n * 22) / 2
+        for f = 1, n do
+            if f < r.fieldFloor then Theme.set(Theme.accentAmber)
+            elseif f == r.fieldFloor then Theme.set(Theme.ink)
+            else Theme.set(Theme.frame) end
+            love.graphics.rectangle(f <= r.fieldFloor and "fill" or "line", fx + (f - 1) * 22, 34, 15, 15, 3, 3)
         end
         return
     end
@@ -795,7 +976,7 @@ local function drawTopBar(r, hotKind, focusKind)
     local tx = dv.act0 and 24 or (MENU_BUTTON.x + MENU_BUTTON.w + 20)
     love.graphics.setFont(fonts.title)
     Theme.set(Theme.ink)
-    love.graphics.print(dv.act0 and place or ("Floor %d"):format(r.floor), tx, 14)
+    love.graphics.print(dv.act0 and place or ("Floor %d"):format(r.fieldFloor or r.floor), tx, 14)
     if not dv.act0 then
         love.graphics.setFont(fonts.body)
         Theme.set(Theme.muted)
@@ -1034,6 +1215,31 @@ function dv.draw()
         if not dv.panel and InputMode.isMouse() and inside(t.rect, mx, my) then hotKind = hotKind or t.kind end
         if not InputMode.isMouse() and focus == i then focusKind = t.kind end
     end
+    if fieldOn(r) then
+        -- THE FIELD: the ground fills the screen, the frame draws over it on a dark band.
+        local w = FieldRun.walk(r)
+        dv.fieldView:draw(FieldRun.field(r), w, {
+            action = not dv.panel and FieldRun.action(r) or nil, bossDown = r.field.bossDown })
+        love.graphics.setColor(0, 0, 0, 0.55)
+        love.graphics.rectangle("fill", 0, 0, W, 90)
+        drawTopBar(r, hotKind, focusKind)
+        drawTerms(r)
+        dv.tray.right = "Loadout"
+        dv.tray:draw()
+        for i, t in ipairs(list) do
+            local hot = not dv.panel and InputMode.isMouse() and inside(t.rect, mx, my)
+            if t.kind == "loadout" then drawLoadoutButton(t, hot, not InputMode.isMouse() and focus == i) end
+        end
+        if dv.message then
+            love.graphics.setFont(fonts.body)
+            Theme.set(Theme.accentAmber)
+            love.graphics.printf(dv.message, 24, TRAY_Y - 30, W - 48, "center")
+        end
+        drawRelicList()
+        love.graphics.setColor(1, 1, 1)
+        if dv.panel then dv.panel:draw() end
+        return
+    end
     drawTopBar(r, hotKind, focusKind)
     drawTerms(r)
     if loadoutOpen(r) then dv.tray.right = "Loadout" else dv.tray.right = nil end
@@ -1091,11 +1297,13 @@ function dv.draw()
 end
 
 function dv.mousemoved(x, y, dx, dy)
+    if dv.fieldView then dv.fieldView:mousemoved(x, y) end
     if dv.panel and dv.panel.mousemoved then return dv.panel:mousemoved(x, y, dx, dy) end
     if dv.tray then dv.tray:mousemoved(x, y) end
 end
 
 function dv.mousereleased(x, y, button)
+    if dv.fieldView then dv.fieldView:mousereleased() end
     if dv.panel and dv.panel.mousereleased then dv.panel:mousereleased(x, y, button) end
 end
 
@@ -1117,6 +1325,8 @@ function dv.mousepressed(x, y, button)
     if t then return press(t) end
     -- A chip in the tray opens Loadout, as its button does.
     if loadoutOpen(r) and dv.tray:chipAt(x, y) then return openParty() end
+    -- On a field a press is the virtual stick, or the prompt over the leader.
+    if fieldOn(r) and dv.fieldView:mousepressed(x, y) == "act" then return fieldAct() end
 end
 
 local function focused()
@@ -1134,6 +1344,13 @@ end
 function dv.keypressed(key)
     if dv.panel then return dv.panel:keypressed(key) end
     if not run() then return end
+    if fieldOn() then
+        -- WASD and the arrows walk (read each frame in fieldStep); these act and open the frame.
+        if key == "e" or key == "space" or key == "return" or key == "kpenter" then fieldAct()
+        elseif (key == "tab" or key == "i") and loadoutOpen(run()) then openParty()
+        elseif key == "escape" and not dv.act0 then openSystemMenu() end
+        return
+    end
     if key == "left" or key == "a" or key == "up" or key == "w" then moveFocus(-1)
     elseif key == "right" or key == "d" or key == "down" or key == "s" then moveFocus(1)
     elseif key == "return" or key == "space" or key == "kpenter" then press(focused())
@@ -1143,6 +1360,12 @@ end
 function dv.gamepadpressed(joystick, button)
     if dv.panel then return dv.panel:gamepadpressed(joystick, button) end
     if not run() then return end
+    if fieldOn() then
+        if button == "a" then fieldAct()
+        elseif (button == "y" or button == "back") and loadoutOpen(run()) then openParty()
+        elseif button == "start" and not dv.act0 then openSystemMenu() end
+        return
+    end
     if button == "dpleft" or button == "dpup" then moveFocus(-1)
     elseif button == "dpright" or button == "dpdown" then moveFocus(1)
     elseif button == "a" then press(focused())

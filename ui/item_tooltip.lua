@@ -391,6 +391,16 @@ local function buildBlocks(item, actor, innerW, out, owner, warn)
         end
     end
 
+    -- A BLESSING, the mirror (models/blessing.lua): its name, and what it gives in its own words.
+    local blessing = require("models.blessing").of(item)
+    if blessing then
+        blocks[#blocks + 1] = { kind = "sep" }
+        blocks[#blocks + 1] = { kind = "stat", label = "Blessed", value = blessing.name or "Blessed" }
+        if blessing.description and blessing.description ~= "" then
+            blocks[#blocks + 1] = { kind = "desc", text = blessing.description }
+        end
+    end
+
     local ab = item.activeAbility
     if ab then
         blocks[#blocks + 1] = { kind = "sep" }

@@ -221,7 +221,7 @@ local function fight(node, from)
         return
     end
     -- The prologue's leg dresses every fight its own way (no deployment, no class credit, a retry in
-    -- place of a wipe): see prologue.runFlightMap.
+    -- place of a wipe). No caller sets it since the leg moved to the door screen (prologue.runDoors).
     if hooks.battle then hooks.battle(opts, node) end
     State.switch(require("states.battle"), opts)
 end

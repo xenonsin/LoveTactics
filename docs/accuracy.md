@@ -22,6 +22,12 @@ Dodge = luck
 crit% = clamp(Crit - Dodge, 0, 100)
 ```
 
+**Levels do not move a hit chance.** The speed in Avoid leaves out what a body grew by levelling
+(`Combat.grownSpeed`). No chart grows skill or luck, so Hit is flat across levels, and while the
+fourteen charts that grow speed fed Avoid two to four points a level, every hit chance sagged as a run
+went deeper (a level-ten rogue was 18–36 points harder to hit than at level one). Gear, statuses, bonds
+and the ground still move it; grown speed still counts for starting initiative.
+
 All of it lives in the ACCURACY section of [models/combat.lua](../models/combat.lua) —
 `Combat.hitChance`, `Combat.critChance`, `Combat.avoid`, `Combat.trueHit`. A critical multiplies the
 **post-mitigation** wound by `Combat.CRIT_MULTIPLIER` (3).

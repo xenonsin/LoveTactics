@@ -25,7 +25,7 @@ local Conversation = require("models.conversation")
 -- it lives in the same folder and must resolve like any other. See states/hub.lua for the arrival.
 local PROLOGUE_SCENES = {
     "conversation_prologue_opening", "conversation_prologue_village", "conversation_prologue_classes",
-    "conversation_prologue_ruins", "conversation_flight_turn_back",
+    "conversation_prologue_ruins", "conversation_prologue_doors", "conversation_flight_turn_back",
     "conversation_prologue_arrival", "conversation_prologue_mend",
     "conversation_colosseum_slot_01_outro", "conversation_tutorial_village",
 }

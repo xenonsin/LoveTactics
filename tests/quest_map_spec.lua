@@ -278,32 +278,4 @@ return {
             assert(seen.fight and seen.treasure and seen.merchant, "a ? deals each of what it can be")
         end,
     },
-    {
-        name = "the prologue's leg is a line of its authored stops, in the walk's order, ending on the Champion",
-        fn = function()
-            local quest = require("states.prologue").FLIGHT_QUEST
-            local run = QuestRun.prologue(quest)
-            local want = { "treasure", "fight", "event", "event", "fight", "treasure", "rest", "boss" }
-            local enc = quest.map.encounters
-            for r, kind in ipairs(want) do
-                local row = run.map.rows[r]
-                assert(row and #row == 1, "row " .. r .. " is one node: the line has no forks")
-                assert(row[1].kind == kind, "row " .. r .. " is a " .. kind .. ", got " .. tostring(row[1].kind))
-            end
-            local rows = run.map.rows
-            assert(rows[1][1].loot[1] == "weapon_iron_bow", "the first chest is the bow")
-            assert(rows[6][1].loot[1] == "ability_renewal", "the second chest is Renewal")
-            assert(rows[3][1].event.conversation == enc.always[2].conversation, "the shrine scene")
-            assert(rows[4][1].event.conversation == enc.always[3].conversation, "the survivor scene")
-            local defend = QuestRun.battleOpts(run, rows[2][1], { roster = {} })
-            assert(defend.encounter.id == enc.prowl[1].id and defend.encounter.loot[1] == "ability_snare",
-                "the defend fight pays Snare (the Shout until 2026-12-22)")
-            assert(defend.opening == enc.prowl[1].opening, "the defend fight plays its opening")
-            local extract = QuestRun.battleOpts(run, rows[5][1], { roster = {} })
-            assert(extract.encounter.loot[1] == "armor_salamander_hide", "the extract fight pays the hide")
-            local boss = QuestRun.battleOpts(run, run.map.boss, { roster = {} })
-            assert(boss.objective == quest.map.objective, "the boss is the Champion objective, whole")
-            assert(boss.opening == quest.map.objective.opening, "the Champion's opening plays")
-        end,
-    },
 }

@@ -32,9 +32,9 @@ end
 -- gate are live again. The cases below are the PARKED game, held under its flags for their own length
 -- (tests/support/parked.lua), so it stays one flag from coming back and does not rot.
 local live = {
-    { name = "technique and experience are live; changing class and the equip gate are parked", fn = function()
-        -- Parked again 2026-12-26: a body keeps its class; the house quests carry the class goals.
-        assert(Class.CHANGE_PARKED == true, "changing class is parked")
+    { name = "technique, experience and changing class are live; the equip gate is parked", fn = function()
+        -- Parked again 2026-12-26, and un-parked 2026-12-29 (the author: "We will unpark changing classes").
+        assert(Class.CHANGE_PARKED == false, "changing class is live")
         assert(Class.TECHNIQUE_PARKED == false, "technique is banked again")
         assert(Experience.PARKED == false, "experience levels a body again")
         -- Parked again 2026-12-26: every body wears every item (a find refused by class felt bad).

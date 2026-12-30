@@ -23,6 +23,34 @@ return {
         assert(#player.roster == 4, "only the company is on the roster, got " .. #player.roster)
     end },
 
+    { name = "every body starts with its signature piece, one weapon and one class ability", fn = function()
+        local Character = require("models.character")
+        local Item = require("models.item")
+        local player = QuickDelve.newPlayer(QuickDelve.CAST, 7)
+        assert(#player.roster == #QuickDelve.CAST, "the whole cast built")
+        for _, char in ipairs(player.roster) do
+            local kit = QuickDelve.KIT[char.id]
+            assert(kit, char.id .. " has a kit")
+            local sig = Character.defs[char.id].signatureAbility
+            local weapons, classAbilities, held = 0, 0, {}
+            for _, item in ipairs(Character.eachItem(char)) do
+                local def = Item.defs[item.id]
+                held[item.id] = true
+                if def.type == "weapon" then weapons = weapons + 1 end
+                if def.type == "ability" and item.id ~= sig then
+                    assert(def.class == char.class, char.id .. "'s " .. item.id .. " is a " .. tostring(def.class) .. " ability, not " .. tostring(char.class))
+                    classAbilities = classAbilities + 1
+                end
+                assert(def.type ~= "consumable", char.id .. " starts with no consumables: " .. item.id)
+                assert(item.id == sig or item.id == kit.weapon or item.id == kit.ability or def.bound,
+                    char.id .. " carries something off its kit: " .. item.id)
+            end
+            assert(held[sig] and held[kit.weapon] and held[kit.ability], char.id .. " is missing a kit piece")
+            assert(weapons == 1, char.id .. " starts with one weapon, got " .. weapons)
+            assert(classAbilities == 1, char.id .. " starts with one class ability, got " .. classAbilities)
+        end
+    end },
+
     { name = "a quick run deals no Stranger: the whole cast was at the fire", fn = function()
         for seed = 1, 10 do
             local player = QuickDelve.start(IDS, seed)

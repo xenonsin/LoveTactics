@@ -407,9 +407,23 @@ end
 -- have their own keeper, their own portrait and their own one-time greeting. Nothing about those rooms
 -- moved except the door they are behind -- and `Identify.VENDOR` still reads "touchstone", so no save
 -- has to be migrated for the stone to remember it has been visited.
+-- THE FREE-ROAM TOWN (2026-12-29, the author: "park all the vendors in the town and all the loot will be
+-- found in the rift"; "all the former vendors become NPCs" offering services; "unpark forging, cursed and
+-- blessed items"). Every house's SHELF is shut, and every other room -- the forge, the rites, the reading,
+-- the mending, the town counter, the hiring desk -- stands open from the first morning, with no trip
+-- schedule. Off, the schedule and the shelves come back as they were.
+Offer.FIELD_TOWN = true
+
+function Offer.fieldTownOpen(offer)
+    return offer.answer ~= "shelf"
+end
+
 function Offer.list(player, building)
     local out = {}
     for _, offer in ipairs((building and building.offers) or {}) do
+        local open
+        if Offer.FIELD_TOWN then open = Offer.fieldTownOpen(offer)
+        else open = Offer.open(player, offer.gate, building.vendor) end
         out[#out + 1] = {
             answer = offer.answer,
             panel = offer.panel,
@@ -420,7 +434,7 @@ function Offer.list(player, building)
             -- The GATE is always asked of the house, never of the offer's own vendor: a gate on a desk
             -- line is about THIS house, and the room the line opens may well belong to somebody else
             -- (the town counter behind the fence's door).
-            open = Offer.open(player, offer.gate, building.vendor),
+            open = open,
         }
     end
     return out
@@ -474,6 +488,11 @@ end
 function Offer.any(player, building)
     local offers = (building and building.offers) or {}
     if #offers == 0 then return true end
+    -- In the free-roam town every house with a service stands on the plaza.
+    if Offer.FIELD_TOWN then
+        for _, offer in ipairs(offers) do if Offer.fieldTownOpen(offer) then return true end end
+        return false
+    end
     for _, offer in ipairs(offers) do
         if Offer.open(player, offer.gate, building.vendor)
             and Offer.announces(player, offer, building.vendor) then

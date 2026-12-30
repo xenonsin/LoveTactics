@@ -162,6 +162,7 @@ local SORT_ROW_H = 22
 -- "is there a column editor" rather than on the tab's name, so a fourth one costs a table entry
 -- rather than another dozen `mode == "..."` tests.
 local MODE_LABEL = { loadout = "Loadout", tactics = "Tactics", classes = "Classes", stats = "Stats" }
+Party.MODE_LABEL = MODE_LABEL -- the sheet layout (ui/panels/party_sheet.lua) labels its bar tabs with these
 local MODE_H = 28
 
 -- Semantic prompt-glyph tints, kept across input modes (the glyph text changes A<->Enter, the
@@ -360,6 +361,9 @@ function Party:layoutPool()
         y = poolTop,
         w = poolW,
         h = bottom - poolTop,
+        -- The sheet layout's bigger cells (ui/panels/party_sheet.lua); nil keeps PoolGrid's own.
+        cell = self.poolCell,
+        gap = self.poolGap,
         -- Underground the column IS the bag, and the bag has no bottom (Descent.carryMax): no empty slots.
         -- The red corner dot on anything that arrived in the stash and has not been looked at
         -- (Player.markNew). Cleared on a look, and persisted then and there: the Armory is a screen a
@@ -609,6 +613,10 @@ function Party.new(opts)
     self.tactics = self.editors.tactics
 
     self.closeButton = CloseButton.new(self.boxX + self.boxW, self.boxY)
+    -- THE SHEET: the same panel laid out as a full screen (the minimal-UI canvas's company sheet) --
+    -- Back top-left, the body's grid on the left, the stash in tabs on the right, the company along
+    -- the foot. Every move below is unchanged; only where things sit is the sheet's.
+    if opts.sheet then require("ui.panels.party_sheet").apply(self, opts) end
     return self
 end
 
@@ -1029,6 +1037,11 @@ end
 -- has nothing picked, OR the item's value for the group is one of the picked options. It must pass
 -- EVERY group, so "Weapon: sword" + "Class: duelist" narrows to swords that are also duelist gear.
 function Party:passesFilters(item)
+    -- The sheet layout's type tabs (ui/panels/party_sheet.lua): Gear, Abilities, Draughts. A view, like
+    -- every other narrowing here.
+    if self.typeTab and self.typeTab.types and not self.typeTab.types[item and item.type or ""] then
+        return false
+    end
     if not self.filters then return true end
     for _, f in ipairs(self.filters) do
         if f.valueOf and next(f.selected or {}) ~= nil then
@@ -1051,7 +1064,10 @@ end
 function Party:visibleStash()
     local stash = self:poolList()
     local sort = self:sortSpec()
-    if not self.filters and not sort.less then self.stashMap = nil return stash end
+    if not self.filters and not sort.less and not (self.typeTab and self.typeTab.types) then
+        self.stashMap = nil
+        return stash
+    end
 
     local entries = {}
     for i, item in ipairs(stash) do
@@ -2421,7 +2437,7 @@ function Party:drawFocus()
     if self.focusW <= 0 then return end
     local char = self:currentChar()
     if not char then return end
-    local x, y = self.focusX, self.boxY + 96
+    local x, y = self.focusX, self.focusY or (self.boxY + 96)
 
     love.graphics.setFont(self.headFont)
     Theme.set(Theme.ink)

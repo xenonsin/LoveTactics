@@ -335,6 +335,14 @@ Player.onItemGranted = nil
 -- still hand over a +0 piece; what passes one is a drop that knows which floor it fell on.
 function Player.grantItem(player, itemId, level)
     local item = Item.instantiate(itemId, nil, level)
+    -- A FIND comes out of the rift blessed now and then (models/blessing.lua). A find is what a fight or a
+    -- chest pays, and both name the level it was found at (Spoils.foundLevel); a purchase names none.
+    -- Rolled off the save's seed and a count of finds, never the global generator, so a replay agrees.
+    if level ~= nil and player and player.descentRun then
+        player.findRolls = (player.findRolls or 0) + 1
+        local rng = require("models.combat").newRandom(((player.seed or 1) % 1000003) * 7919 + player.findRolls * 104729)
+        require("models.blessing").maybeBless(item, rng)
+    end
     Player.stow(player, item)
     -- Unseen until looked at: the Armory dots it so a reward found mid-quest is still findable in a
     -- sixty-row stash an hour later. See Player.markNew.

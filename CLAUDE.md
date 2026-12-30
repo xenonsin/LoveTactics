@@ -127,6 +127,18 @@ The codebase is organized into layers loaded via `require()`. See
   minimal manager: `State.switch(state, ...)` sets the current state and calls its `enter`.
   Flow: `menu → hub → Quest Board → Gate → quest map → battle`.
 
+  **THE RIFT IS WALKED, AND NOTHING RESETS (2026-12-29)** -- see [docs/free-roam.md](docs/free-roam.md). A
+  floor is a generated free-roam map (`models/field.lua`, fifteen floors on eight biome generators), walked
+  with WASD, a stick or a dragged virtual stick (`models/field_walk.lua`, `ui/field_view.lua`) with the
+  company trailing the leader. Fodder fights are a hidden roll; elites and the boss are visible roamers.
+  `models/field_run.lua` seats the field on Delve's run (`FieldRun.ON`; the doors below are parked behind
+  it). A boss opens the next floor as a start from the Gate (`player.fieldBeaten`), every walk regenerates
+  (`player.fieldVisits`), and a wipe keeps everything. The town shuts every house shelf and opens every
+  other room from the start (`Offer.FIELD_TOWN`); the market stands the starter weapons and rolls three
+  wares at the company's level (`Market.FIELD_TOWN`). Class change is unparked (`Class.titleOf` names "X,
+  the Knight"), blessings mirror curses (`models/blessing.lua`), and Act 0 is a hand-drawn map
+  (`prologue.FIELD_ROWS`, `Field.authored`).
+
   **THE RIFT IS BACK, CONDENSED (2026-12-22)** -- see [docs/rift.md](docs/rift.md). The Rift's card is on the
   plaza again and the Quest Board's is parked (its blueprint deleted; the hunts park with it). The Gate's stair
   opens a **delve** (`models/delve.lua`, `states/delve.lua`): **8 floors** (seven circles and the Crown), each

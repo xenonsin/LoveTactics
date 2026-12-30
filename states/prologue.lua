@@ -411,18 +411,128 @@ function prologue.runOverworld(quest, resume)
     game.xpCap = prologue.xpCap()
 end
 
--- THE FLIGHT LEG ON A LINEAR MAP (2026-12-17). The overworld is parked with the rift; the leg is the
--- quest map's first lesson instead -- eight stops in a line, the same stops in the same order, ending on
--- the Champion (QuestRun.prologue). It differs from a posting in four ways, all of them Act 0's:
--- no deployment and no class credit (prologue.runBattle's), a loss retries the fight from a snapshot
--- rather than wiping, there is no Abandon, and the Champion's fall pays the exit and the horn and hands
--- back here rather than to the city. runOverworld stays for the parked walk and its spec.
-function prologue.runFlightMap(quest)
+-- THE FLIGHT LEG ON THE DOOR SCREEN (2026-12-22, the author's review prologue_doors_r2; docs/rift.md
+-- "Act 0"). Floor one is played the way every rift floor is played -- rooms picked by doors on
+-- states/delve.lua, then the Champion as its guardian -- so the first real run opens on a screen the
+-- player already knows. The rooms are FLIGHT_QUEST's own stops, nothing new to balance:
+--
+--   room 1     the bow chest, alone (the bow first: Mark Target needs it, and the grid opens with it)
+--   rooms 2-6  the survivors (Snare) and the shrine (Wolfsbane Oil), then the wounded delver (Mark
+--              Target), the way out (Salamander Hide), the Renewal chest -- two doors a room, and A DOOR
+--              YOU SKIP WAITS for the next room (Delve.authoredDoors), so every route gets every item
+--              (the author: "make sure the player can't miss items") and the doors decide the ORDER;
+--              16 orders, and the hide is in hand by room 6 whatever was picked
+--   room 7     the camp, alone, a full heal (the old rest stop)
+--   guardian   the Champion; then the stair with Descend shut, the turn-back scene over it, and Climb
+--              out back to the prologue
+--
+-- What it keeps from the line it replaced: no deployment, no class credit, a lost fight retries from a
+-- snapshot (Try Again only), no way home before the Champion, and the Champion's fall pays the exit and
+-- the horn. The waitFor holds of the overworld walk (the extract fight behind the delver) do not survive
+-- the reorder; neither scene names the other. A quit mid-floor replays the leg from its top.
+prologue.FORK_SCENE = "conversation_prologue_doors"
+
+local function copyLoot(stop)
+    local out = {}
+    for i, id in ipairs(stop.loot or {}) do out[i] = id end
+    return out
+end
+
+-- FLIGHT_QUEST's stops as a door script (models/delve.lua's Delve.authored). Exported for the spec, which
+-- walks every route through it.
+function prologue.doorScript(quest)
+    local enc = quest.map.encounters
+    local always, prowl = enc.always, enc.prowl or {}
+    local function chest(id, stop) return { id = id, kind = "treasure", loot = copyLoot(stop) } end
+    local function scene(id, stop) return { id = id, kind = "event", conversation = stop.conversation } end
+    local function fightOf(id, stop)
+        return { id = id, kind = "fight", encounter = stop.id, loot = copyLoot(stop), opening = stop.opening }
+    end
+    return {
+        name = quest.name, tier = 1, biome = quest.map.biome, objective = quest.map.objective,
+        first = chest("act0_bow_chest", always[1]),
+        queue = {
+            fightOf("act0_survivors", prowl[1]),
+            scene("act0_shrine", always[2]),
+            scene("act0_delver", always[3]),
+            fightOf("act0_way_out", prowl[2]),
+            chest("act0_renewal_chest", always[4]),
+        },
+        after = { { id = "act0_camp", kind = "rest", full = true } },
+    }
+end
+
+-- ACT 0'S FLOOR AS A PLACE (2026-12-29, the author: "Prologue also becomes a fixed map that you can roam
+-- around"). The door script's rooms, set down on one hand-drawn wood: the bow chest beside where the
+-- company starts (the bow first, still: Mark Target needs it), the survivors and the shrine either side of
+-- the first fork, the wounded delver and the way out past the stream, the Renewal chest in the east
+-- pocket, the camp at the foot of the Champion's clearing. Every room is on the map, so no route misses an
+-- item (the author's rule the waiting door kept), and the order is the player's feet. No hidden fights.
+--
+--   #  trees   .  ground   ,  path   ~  stream   =  bridge   @  start   C  the Champion
+--   1 bow chest  2 survivors  3 shrine  4 delver  5 way out  6 Renewal chest  7 camp
+prologue.FIELD_ROWS = {
+    "################################################",
+    "##################################.....#########",
+    "#################################...C...########",
+    "#########.....##################.........#######",
+    "########...5...#################.........#######",
+    "########.......#################,,,,7....#######",
+    "#########..,,,,,,,,,,,,,,,,,,,,,,,......########",
+    "###########...########,##########...############",
+    "############.#########,##########,##############",
+    "############.#######.....#######,,##############",
+    "####.......,,######...4...######,###############",
+    "###.........,######.......#####,,########...####",
+    "###....3....,#######,,,,,######,#########.6.####",
+    "###.........,#########,#######,,########.....###",
+    "####.......,,#########,######~=~#######,,....###",
+    "##########,,##########,#####~~=~~######,########",
+    "##########,###########,####~~~=~~~#####,########",
+    "#########,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,########",
+    "#########,############,#####~~~~~###############",
+    "########..,###########,######~~~################",
+    "#######...,,######.........#####################",
+    "#######.1..,######....2....#####################",
+    "#######..@.,######.........#####################",
+    "########...#####################################",
+    "################################################",
+}
+
+function prologue.fieldLayout(script, biome)
+    local spot = function(spec) return { kind = spec.kind, spec = spec } end
+    local q = script.queue
+    return {
+        biome = biome or "forest",
+        rows = prologue.FIELD_ROWS,
+        spots = {
+            ["1"] = spot(script.first),
+            ["2"] = spot(q[1]),   -- the survivors
+            ["3"] = spot(q[2]),   -- the shrine
+            ["4"] = spot(q[3]),   -- the wounded delver
+            ["5"] = spot(q[4]),   -- the way out
+            ["6"] = spot(q[5]),   -- the Renewal chest
+            ["7"] = spot(script.after[1]), -- the camp
+            ["C"] = { kind = "boss" },
+        },
+    }
+end
+
+function prologue.runDoors(quest)
     local p = Player.active
     Player.restore(p)
-    local QuestRun = require("models.quest_run")
-    local run = QuestRun.prologue(quest)
-    local hooks = { noAbandon = true }
+    local Delve = require("models.delve")
+    local script = prologue.doorScript(quest)
+    local run = Delve.authored(script)
+    -- Walked as a place, not picked by doors (models/field_run.lua), while the free-roam rift is live.
+    local FieldRun = require("models.field_run")
+    if FieldRun.ON then FieldRun.seatAuthored(run, prologue.fieldLayout(script, quest.map.biome)) end
+    local hooks = {
+        forkScene = prologue.FORK_SCENE,
+        stairScene = quest.map.objective.opensExit and quest.map.objective.opensExit.scene,
+        stairShut = "Rowan is down.",
+        onClimb = prologue.resume,
+    }
     function hooks.battle(opts, node)
         opts.party = p.roster
         opts.deploy = false
@@ -447,14 +557,8 @@ function prologue.runFlightMap(quest)
         if Player.materialCount(Player.active, prologue.HORN_ID) < 1 then
             Player.addMaterial(Player.active, prologue.HORN_ID, 1)
         end
-        local turnBack = quest.map.objective.opensExit and quest.map.objective.opensExit.scene
-        local Conversation = require("models.conversation")
-        if turnBack and Conversation.defs and Conversation.defs[turnBack] then
-            return Conversation.play(turnBack, prologue.resume)
-        end
-        prologue.resume()
     end
-    State.switch(require("states.quest_map"), { player = p, run = run, hooks = hooks })
+    State.switch(require("states.delve"), { player = p, act0 = { run = run, hooks = hooks } })
     if quest.opening then require("models.conversation").play(quest.opening, function() end) end
 end
 
@@ -480,10 +584,10 @@ local function overworld(quest)
     return function(resume) prologue.runOverworld(quest, resume) end
 end
 
--- The leg as it is played now: a linear quest map (prologue.runFlightMap). A saved board cannot resume
--- it -- a quit mid-leg restarts the leg, which is eight stops long.
-local function flightMap(quest)
-    return function() prologue.runFlightMap(quest) end
+-- The leg as it is played now: floor one on the door screen (prologue.runDoors). A saved board cannot
+-- resume it -- a quit mid-leg restarts the leg.
+local function doorsLeg(quest)
+    return function() prologue.runDoors(quest) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -524,7 +628,7 @@ local function buildBeats()
         -- the banner and holds it for the next FULL scene. That is now the overworld opening, which
         -- states/game.lua plays with no `deferJoins`, so Conversation.drainJoins folds it on there.
         -- Every companion is announced this way; the prologue does not special-case its first one.
-        flightMap(FLIGHT_QUEST),
+        doorsLeg(FLIGHT_QUEST),
         -- THE CHAMPION FELLS ROWAN AT ITS LAST STAGE, and this is where that is collected on. The
         -- `fell` response on its relic puts her down by script at 33% (utility_demon_sigil.lua), the
         -- objective's win writes the injury to the ledger (states/game.lua's inflictInjuries), and the

@@ -88,6 +88,48 @@ return {
         end,
     },
     {
+        -- The case above never stamps the tile (the fixture places bodies without an arrival), and that
+        -- is how the ground came to be counted twice in play: Combat.stampField banked the wood's avoid
+        -- into unit.field, flatStat(unit, "avoid") read it, and Combat.avoid added terrainAvoid on top.
+        -- A 20 wood cost the swing 40 and about one blow in six missed. So arrive on the tile for real.
+        name = "a body that WALKED into cover is worth the tile's avoid once, not twice",
+        fn = function()
+            live()
+            local stats = { speed = 0, luck = 0 }
+            local plain, a, d, item = duel({ skill = 0, luck = 0 }, stats)
+            local onOpen = Combat.hitChance(plain, a, d, item)
+
+            local c, a2, d2, item2 = duel({ skill = 0, luck = 0 }, stats,
+                { { x = 2, y = 3, type = "forest", bonus = { avoid = 20 } } })
+            Combat.enterTile(c, d2, 2, 3, "walk", 2, 3)
+            Combat.stampField(c, d2)
+            assert(Combat.avoid(c, d2) == 20, "the wood is worth 20 avoid, got " .. Combat.avoid(c, d2))
+            assert(Combat.hitChance(c, a2, d2, item2) == onOpen - 20,
+                "arriving in cover should cost the attacker the tile's avoid exactly once")
+        end,
+    },
+    {
+        -- No chart grows skill or luck, so if a level moved Avoid every hit chance would sag as a run went
+        -- deeper. A level of the assassin's chart (speed +2) is the steepest there is.
+        name = "levelling never moves a hit chance: speed grown by a level is not avoid",
+        fn = function()
+            live()
+            local Growth = require("models.growth")
+            assert((Growth.defs.assassin.speed or 0) > 0, "the case needs a chart that grows speed")
+            local c, a, d, item = duel({ skill = 0, luck = 0 }, { speed = 2, luck = 0 })
+            local before, sped = Combat.hitChance(c, a, d, item), Combat.speed(d.char)
+            for _ = 1, 10 do Growth.applyLevel(d.char, "assassin") end
+            assert(Combat.speed(d.char) > sped, "the levels should still raise speed itself")
+            assert(Combat.hitChance(c, a, d, item) == before,
+                "ten levels moved the hit chance from " .. before .. " to " .. Combat.hitChance(c, a, d, item))
+
+            -- ...while speed from anywhere else still counts.
+            d.bonus = d.bonus or {}
+            d.bonus.speed = (d.bonus.speed or 0) + 3
+            assert(Combat.hitChance(c, a, d, item) == before - 6, "a point of speed off gear is two of avoid")
+        end,
+    },
+    {
         name = "crit chance is the weapon's crit plus half the swinger's skill, less the target's luck",
         fn = function()
             live()

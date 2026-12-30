@@ -434,6 +434,7 @@ return {
     ["line.conversation_prologue_classes.1"] = { en = "PLACEHOLDER -- the fight is won, and that is the first of what we came down here to do.", ja = "" },  -- TODO
     ["line.conversation_prologue_classes.2"] = { en = "PLACEHOLDER -- why they came down: to make a name, which is what the guild ranks.", ja = "" },  -- TODO
     ["line.conversation_prologue_classes.3"] = { en = "PLACEHOLDER -- and that floor one is where everybody's starts.", ja = "" },  -- TODO
+    ["line.conversation_prologue_doors.1"] = { en = "PLACEHOLDER -- pick a door; the other one will still be here after.", ja = "" },  -- TODO
     ["line.conversation_prologue_mend.1"] = { en = "PLACEHOLDER -- she says the Champion's blow is still on her, and she is hurt.", ja = "" },  -- TODO
     ["line.conversation_prologue_mend.2"] = { en = "PLACEHOLDER -- and that she needs a priest at the Cathedral before anything else.", ja = "" },  -- TODO
     ["line.conversation_prologue_opening.1"] = { en = "PLACEHOLDER -- a city built around a rift, a hole in the world that goes down and does not close.", ja = "" },  -- TODO
@@ -645,6 +646,7 @@ return {
     ["title.conversation_hunters_lodge_vendor_intro"] = { en = "The Hunter's Lodge", ja = "" },  -- TODO
     ["title.conversation_prologue_arrival"] = { en = "After the Breach", ja = "" },  -- TODO
     ["title.conversation_prologue_classes"] = { en = "What We Came Down For", ja = "" },  -- TODO
+    ["title.conversation_prologue_doors"] = { en = "Two Doors", ja = "" },  -- TODO
     ["title.conversation_prologue_mend"] = { en = "Rowan's Wound", ja = "" },  -- TODO
     ["title.conversation_prologue_opening"] = { en = "The Rift", ja = "" },  -- TODO
     ["title.conversation_prologue_ruins"] = { en = "First Job", ja = "" },  -- TODO

@@ -149,6 +149,7 @@ end
 -- let a crossing's gear onto the standing rack.
 function Market.isStaple(item, id)
     if not (item and item.price) then return false end
+    if Market.FIELD_TOWN and id and Market.STARTERS[id] then return true end
     if item.class and not Class.isRoot(item.class) then return false end
     if not Market.STAPLE_TYPES[item.type] then return false end
     return (item.unlockLevel or 0) <= Market.STAPLE_RUNG or (id ~= nil and Market.STANDING[id] == true)
@@ -167,7 +168,7 @@ end
 -- prices a need.
 function Market.stocksStaple(player, item)
     if not item then return false end
-    if item.type ~= "weapon" then return true end
+    if item.type ~= "weapon" or Market.FIELD_TOWN then return true end
     local house = Vendor.forClass(Item.classOf(item))
     if not house then return true end
     return Errand.doorOpen(player, house)
@@ -199,7 +200,32 @@ end
 -- Capped at the class ladder's own height so the tier and a rung are the same unit, which is what lets
 -- the rotation filter on `unlockLevel` directly. Nought for a company that has never gone down: the
 -- counter opens on its standing rack, which is the plain kit and is never banded.
+-- THE FREE-ROAM TOWN (2026-12-29, the author: "one merchant vendor in town that sells potions and other
+-- basic consumables and weapons and 3 random items for the players current level"). With the houses'
+-- shelves parked, the market is the only counter: the starter weapons stand on it beside the draughts
+-- for every company, the three rolled wares are banded on the company's LEVEL (its highest body, the
+-- reading the author named) rather than its depth, and no quest count shuts a ware.
+Market.FIELD_TOWN = true
+
+-- The plain weapon of every root and the four not named for the ore: one per class at one price.
+Market.STARTERS = {
+    weapon_iron_axe = true, weapon_iron_bow = true, weapon_iron_dagger = true, weapon_iron_greatsword = true,
+    weapon_iron_hammer = true, weapon_iron_longbow = true, weapon_iron_mace = true, weapon_iron_spear = true,
+    weapon_iron_sword = true, weapon_staff = true, weapon_wand = true, weapon_censer = true,
+    weapon_apothecarys_lancet = true,
+}
+
+-- The highest level on the roster (each body climbs on its own experience).
+function Market.companyLevel(player)
+    local best = 1
+    for _, char in ipairs((player and player.roster) or {}) do
+        best = math.max(best, char.level or 1)
+    end
+    return best
+end
+
 function Market.tier(player)
+    if Market.FIELD_TOWN then return math.min(Class.CLASS_LEVEL_CAP, Market.companyLevel(player)) end
     local Descent = require("models.descent")
     local deepest = Descent.deepest(player)
     if deepest <= 0 then return 0 end
@@ -218,6 +244,7 @@ end
 -- A classless ware, or one no house shelves -- creature kit that slipped onto a price -- answers the
 -- cap, so it is never locked behind a ladder nobody can climb.
 function Market.rungFor(player, item)
+    if Market.FIELD_TOWN then return Class.CLASS_LEVEL_CAP end
     local key = item and item.class
     if not key then return Class.CLASS_LEVEL_CAP end
     local RiftQuest = require("models.rift_quest")

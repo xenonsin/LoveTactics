@@ -1,0 +1,293 @@
+-- WALKING A FIELD (models/field.lua): the leader's movement, the company trailing behind, the hidden fodder
+-- roll, the roamers (elites and the boss) that patrol and chase, and the spot the leader stands at.
+--
+-- Pure logic, no love.graphics; the screen (ui/field_view.lua) feeds it an input vector and a dt and reads
+-- back what happened. Positions are in TILE units (x = 3.5 is the middle of column 3), so the model never
+-- learns the pixel size.
+--
+-- The author's rules (2026-12-29): the party follows the leader "like Octopath Traveler"; fodder fights
+-- are random and hidden; elites and bosses are visible roamers.
+local Field = require("models.field")
+
+local Walk = {}
+
+Walk.SPEED = 5.0          -- tiles a second, on ordinary ground
+Walk.RADIUS = 0.30        -- the leader's body, for collision
+Walk.SPACING = 1.15       -- tiles between one follower and the next on the trail
+Walk.FOLLOWERS = 3
+Walk.TALK = 1.4           -- how close the leader must be to a spot to act on it
+Walk.CONTACT = 0.85       -- how close a roamer must come to start its fight
+Walk.GRACE = 1.6          -- seconds after a fight with no contact and no roll
+-- Roamers: a patrol pace, a chase pace slower than the leader (so a chase can be outrun), how far they
+-- see, and how far from home they will follow before turning back.
+Walk.ROAMER = {
+    elite = { patrol = 2.0, chase = 4.0, sight = 6.5, leash = 2.4 },
+    boss = { patrol = 1.2, chase = 3.6, sight = 5.0, leash = 1.5 },
+}
+-- The fodder roll: a fight every `stepsPerFight` tiles on average, never sooner than this share of it.
+Walk.ROLL_FLOOR = 0.45
+
+local floor, sqrt, max, min, abs = math.floor, math.sqrt, math.max, math.min, math.abs
+
+local function tileOf(v) return floor(v) end
+
+local function free(f, x, y, r)
+    -- the four corners of the body's box must stand on walkable ground
+    return Field.walkable(f, tileOf(x - r), tileOf(y - r)) and Field.walkable(f, tileOf(x + r), tileOf(y - r))
+        and Field.walkable(f, tileOf(x - r), tileOf(y + r)) and Field.walkable(f, tileOf(x + r), tileOf(y + r))
+end
+
+-- Move a body by (dx, dy) with sliding collision: x then y, each refused alone.
+local function move(f, b, dx, dy, r)
+    local nx = b.x + dx
+    if free(f, nx, b.y, r) then b.x = nx end
+    local ny = b.y + dy
+    if free(f, b.x, ny, r) then b.y = ny end
+end
+
+local function rollNext(w)
+    local steps = w.field.stepsPerFight or 45
+    return steps * (Walk.ROLL_FLOOR + w.rng:random() * (2 - 2 * Walk.ROLL_FLOOR))
+end
+
+-- A new walk over field `f`. opts = { seed, at = {x, y}, cleared = { [spotIndex] = true },
+-- beaten = { [roamerIndex] = true }, meter, next }. Everything a save needs comes back out of Walk.snapshot.
+function Walk.new(f, opts)
+    opts = opts or {}
+    local w = { field = f, rng = love.math.newRandomGenerator(opts.seed or f.seed or 1) }
+    local at = opts.at or { f.entry[1] + 0.5, f.entry[2] + 0.5 }
+    w.x, w.y = at[1], at[2]
+    w.vx, w.vy = 0, 0
+    w.facing = { 1, 0 }
+    w.trail = {}
+    for i = 1, Walk.FOLLOWERS * 6 do w.trail[i] = { w.x, w.y } end
+    w.cleared = opts.cleared or {}
+    w.beaten = opts.beaten or {}
+    w.meter = opts.meter or 0
+    w.next = opts.next or rollNext(w)
+    w.grace = Walk.GRACE
+    w.explored = opts.explored or {}
+    w.roamers = {}
+    for i, ro in ipairs(f.roamers) do
+        if not w.beaten[i] then
+            local p = ro.patrol[1]
+            w.roamers[#w.roamers + 1] = { index = i, kind = ro.kind, zone = ro.zone, patrol = ro.patrol, at = 1,
+                x = p[1] + 0.5, y = p[2] + 0.5, state = "patrol", home = f.zones[ro.zone] }
+        end
+    end
+    Walk.explore(w)
+    return w
+end
+
+-- What a save keeps: the field regenerates from its seed, so only the walk's own state is written.
+function Walk.snapshot(w)
+    local explored = {}
+    for k, v in pairs(w.explored) do explored[k] = v end
+    return { at = { w.x, w.y }, cleared = w.cleared, beaten = w.beaten, meter = w.meter, next = w.next, explored = explored }
+end
+
+-- The coarse map of where the company has been (for the corner map): cells of 4x4 tiles.
+function Walk.explore(w)
+    local cx, cy = floor(w.x / 4), floor(w.y / 4)
+    for dy = -2, 2 do
+        for dx = -2, 2 do w.explored[(cy + dy) * 1000 + (cx + dx)] = true end
+    end
+end
+function Walk.seen(w, tx, ty) return w.explored[floor(ty / 4) * 1000 + floor(tx / 4)] == true end
+
+-- Where follower `k` (1..FOLLOWERS) stands: a point back along the trail.
+function Walk.follower(w, k)
+    local p = w.trail[min(#w.trail, k * 3)]
+    return p[1], p[2]
+end
+
+-- The spot the leader is close enough to act on, or nil. Returns the spot and its index.
+function Walk.nearSpot(w)
+    local best, bi, bd
+    for i, s in ipairs(w.field.spots) do
+        if not w.cleared[i] then
+            local dx, dy = s.x + 0.5 - w.x, s.y + 0.5 - w.y
+            local d = sqrt(dx * dx + dy * dy)
+            if d <= Walk.TALK and (not bd or d < bd) then best, bi, bd = s, i, d end
+        end
+    end
+    return best, bi
+end
+
+-- How near the next fodder fight is, for the lantern: "quiet", "restless" or "close".
+function Walk.danger(w)
+    if not Field.rollsAt(w.field, tileOf(w.x), tileOf(w.y)) then return "quiet" end
+    local share = w.meter / w.next
+    if share < 0.5 then return "quiet" elseif share < 0.85 then return "restless" end
+    return "close"
+end
+
+-- Clear line of sight over walkable ground, sampled every half tile.
+local function sees(f, ax, ay, bx, by)
+    local dx, dy = bx - ax, by - ay
+    local n = max(1, floor(sqrt(dx * dx + dy * dy) * 2))
+    for i = 1, n - 1 do
+        local t = i / n
+        if not Field.walkable(f, tileOf(ax + dx * t), tileOf(ay + dy * t)) then return false end
+    end
+    return true
+end
+
+-- Breadth-first steps from the leader's tile, out to `reach`, refreshed a few times a second while
+-- anything chases: a roamer steps downhill on it, so it goes round a tree rather than into it.
+local function chaseField(w, reach)
+    local f = w.field
+    local sx, sy = tileOf(w.x), tileOf(w.y)
+    local dist = {}
+    local function k(x, y) return y * 100000 + x end
+    dist[k(sx, sy)] = 0
+    local qx, qy, head = { sx }, { sy }, 1
+    while head <= #qx do
+        local x, y = qx[head], qy[head]
+        head = head + 1
+        local d = dist[k(x, y)] + 1
+        if d <= reach then
+            for _, o in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+                local nx, ny = x + o[1], y + o[2]
+                if dist[k(nx, ny)] == nil and Field.walkable(f, nx, ny) then
+                    dist[k(nx, ny)] = d
+                    qx[#qx + 1], qy[#qy + 1] = nx, ny
+                end
+            end
+        end
+    end
+    w.chase = { dist = dist, key = k }
+end
+
+local function stepRoamer(w, ro, dt)
+    local spec = Walk.ROAMER[ro.kind] or Walk.ROAMER.elite
+    local f = w.field
+    local home = ro.home
+    local dx, dy = w.x - ro.x, w.y - ro.y
+    local dLeader = sqrt(dx * dx + dy * dy)
+    local hx, hy = ro.x - home.x, ro.y - home.y
+    local fromHome = sqrt(hx * hx + hy * hy)
+    local leash = home.r * spec.leash
+
+    -- A roamer gives chase when it sees the company, unless the company stands somewhere safe (the stair,
+    -- a camp, the merchant); the boss's own lair is not safe from the boss.
+    local safe = not Field.rollsAt(f, tileOf(w.x), tileOf(w.y))
+    local inLair = f.zoneAt[tileOf(w.y)] and f.zoneAt[tileOf(w.y)][tileOf(w.x)] == ro.zone
+    if ro.state == "patrol" and w.grace <= 0 and dLeader <= spec.sight and sees(f, ro.x, ro.y, w.x, w.y)
+        and (not safe or (ro.kind == "boss" and inLair)) then
+        ro.state = "chase"
+    elseif ro.state == "chase" and (fromHome > leash or dLeader > spec.sight * 1.8) then
+        ro.state = "return"
+    elseif ro.state == "return" and fromHome < home.r * 0.6 then
+        ro.state = "patrol"
+    end
+
+    local tx, ty, speed
+    if ro.state == "chase" then
+        speed = spec.chase
+        local c = w.chase
+        local bx, by = tileOf(ro.x), tileOf(ro.y)
+        local here = c and c.dist[c.key(bx, by)]
+        if here and here > 1 then
+            local best
+            for _, o in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+                local d = c.dist[c.key(bx + o[1], by + o[2])]
+                if d and (not best or d < best[1]) then best = { d, bx + o[1] + 0.5, by + o[2] + 0.5 } end
+            end
+            if best then tx, ty = best[2], best[3] end
+        end
+        tx, ty = tx or w.x, ty or w.y
+    elseif ro.state == "return" then
+        speed, tx, ty = spec.patrol * 1.5, home.x, home.y
+    else
+        speed = spec.patrol
+        local p = ro.patrol[ro.at]
+        tx, ty = p[1] + 0.5, p[2] + 0.5
+        local ex, ey = tx - ro.x, ty - ro.y
+        if ex * ex + ey * ey < 0.09 then ro.at = ro.at % #ro.patrol + 1 end
+    end
+    local mx, my = tx - ro.x, ty - ro.y
+    local len = sqrt(mx * mx + my * my)
+    if len > 0.001 then
+        local s = min(len, speed * dt)
+        move(f, ro, mx / len * s, my / len * s, 0.3)
+    end
+    return dLeader
+end
+
+-- Advance the walk by dt with input (ix, iy) in -1..1 (any length; clamped to 1). Returns a list of
+-- events: { type = "fodder" } when the hidden roll comes up, { type = "roamer", index, kind } when a
+-- roamer touches the company.
+function Walk.update(w, dt, ix, iy)
+    local events = {}
+    local f = w.field
+    ix, iy = ix or 0, iy or 0
+    local len = sqrt(ix * ix + iy * iy)
+    if len > 1 then ix, iy, len = ix / len, iy / len, 1 end
+    local ground = Field.TERRAIN[f.tiles[tileOf(w.y)] and f.tiles[tileOf(w.y)][tileOf(w.x)] or 1] or Field.TERRAIN[1]
+    local speed = Walk.SPEED * (ground.speed or 1)
+    -- On ice the company keeps its momentum: the input only nudges it.
+    local grip = ground.slide and 2.5 or 30
+    local k = min(1, grip * dt)
+    w.vx = w.vx + (ix * speed - w.vx) * k
+    w.vy = w.vy + (iy * speed - w.vy) * k
+    if len > 0.1 then w.facing = { ix / len, iy / len } end
+    local ox, oy = w.x, w.y
+    move(f, w, w.vx * dt, w.vy * dt, Walk.RADIUS)
+    local moved = sqrt((w.x - ox) ^ 2 + (w.y - oy) ^ 2)
+    if moved < 1e-4 then w.vx, w.vy = w.vx * 0.5, w.vy * 0.5 end
+
+    -- the trail: a point every third of a tile
+    local head = w.trail[1]
+    if (w.x - head[1]) ^ 2 + (w.y - head[2]) ^ 2 >= (Walk.SPACING / 3) ^ 2 then
+        table.insert(w.trail, 1, { w.x, w.y })
+        w.trail[#w.trail] = nil
+        Walk.explore(w)
+    end
+
+    w.grace = max(0, w.grace - dt)
+    -- the hidden roll counts ground walked outside the safe zones
+    if moved > 0 and w.grace <= 0 and Field.rollsAt(f, tileOf(w.x), tileOf(w.y)) then
+        w.meter = w.meter + moved
+        if w.meter >= w.next then
+            w.meter = 0
+            w.next = rollNext(w)
+            w.grace = Walk.GRACE
+            events[#events + 1] = { type = "fodder" }
+        end
+    end
+
+    -- the roamers
+    local anyChase = false
+    for _, ro in ipairs(w.roamers) do if ro.state == "chase" then anyChase = true end end
+    w.chaseTimer = (w.chaseTimer or 0) - dt
+    if anyChase and w.chaseTimer <= 0 then chaseField(w, 24); w.chaseTimer = 0.3 end
+    for _, ro in ipairs(w.roamers) do
+        local d = stepRoamer(w, ro, dt)
+        if d <= Walk.CONTACT and w.grace <= 0 then
+            w.grace = Walk.GRACE
+            events[#events + 1] = { type = "roamer", index = ro.index, kind = ro.kind }
+            break
+        end
+    end
+    return events
+end
+
+-- A roamer's fight was won: it leaves the floor for this visit.
+function Walk.beat(w, index)
+    w.beaten[index] = true
+    for i = #w.roamers, 1, -1 do
+        if w.roamers[i].index == index then table.remove(w.roamers, i) end
+    end
+end
+
+-- Back from a fight that did not end the run: a moment of grace, and every chaser goes home.
+function Walk.resume(w)
+    w.grace = Walk.GRACE
+    w.vx, w.vy = 0, 0
+    for _, ro in ipairs(w.roamers) do if ro.state == "chase" then ro.state = "return" end end
+end
+
+function Walk.clear(w, spotIndex) w.cleared[spotIndex] = true end
+
+return Walk

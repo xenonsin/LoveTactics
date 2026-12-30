@@ -51,6 +51,10 @@ return {
         -- itself on the plaza the morning after the first curse is the city answering a question the
         -- player has just been made to ask, which is the one event Offer.any exists to let through.
         { answer = "lift", panel = "rite", gate = { city = "cathedral.lift" } },
+        -- THE BLESSING (2026-12-29, models/blessing.lua): the mirror of the lift, for gold. The free-roam
+        -- town opens every service from the first morning (models/offer.lua's FIELD_TOWN); the scheduled town
+        -- had no blessings, so there the room is parked.
+        { answer = "bless", panel = "bless", gate = { parked = true } },
     },
     -- WHAT THIS HOUSE SAYS THE FIRST TIME IT IS WALKED INTO, and who is standing in it. `grants`
     -- recruits as the scene opens so her join banner folds onto the end of it, exactly as every other

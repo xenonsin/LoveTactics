@@ -289,43 +289,8 @@ function QuestRun.pinFight(node, encounterId, extra)
     return node.enc
 end
 
--- THE PROLOGUE'S FLIGHT LEG AS A LINEAR MAP (states/prologue.lua's FLIGHT_QUEST). The overworld walk it
--- replaces dealt its stops in this order -- the bow chest, the defend fight once it was opened, the two
--- scenes, the extract fight after the survivor, the Renewal chest, the fire -- so the line keeps it, and
--- ends on the Champion. Every stop's content is the authored one; nothing on it is rolled.
-function QuestRun.prologue(quest)
-    local enc = quest.map.encounters
-    local always, prowl = enc.always, enc.prowl or {}
-    local order = {
-        { kind = "treasure", stop = always[1] },
-        { kind = "fight", stop = prowl[1] },
-        { kind = "event", stop = always[2] },
-        { kind = "event", stop = always[3] },
-        { kind = "fight", stop = prowl[2] },
-        { kind = "treasure", stop = always[4] },
-        { kind = "rest", stop = always[5] },
-    }
-    local kinds = {}
-    for i, o in ipairs(order) do kinds[i] = o.kind end
-    kinds[#kinds + 1] = "boss"
-    local posting = { id = "prologue_flight", name = quest.name, tier = 1, biome = quest.map.biome,
-        objective = quest.map.objective, prologue = true }
-    local run = QuestRun.new(posting, 1, { map = QuestMap.linear(kinds) })
-    for i, o in ipairs(order) do
-        local node = run.map.rows[i][1]
-        if o.kind == "treasure" then
-            local loot = {}
-            for _, id in ipairs(o.stop.loot or {}) do loot[#loot + 1] = id end
-            node.loot = loot
-        elseif o.kind == "event" then
-            node.as = "scene"
-            node.event = { conversation = o.stop.conversation }
-        elseif o.kind == "fight" then
-            QuestRun.pinFight(node, o.stop.id, { loot = o.stop.loot, opening = o.stop.opening })
-        end
-    end
-    return run
-end
+-- (QuestRun.prologue, the flight leg as a straight line on this map, is retired: Act 0's floor one is
+-- played on the door screen now -- states/prologue.lua's runDoors, models/delve.lua's Delve.authored.)
 
 -- What a node's marker says before it is taken (the screen's hover readout). A "?" says nothing.
 function QuestRun.describe(run, node)

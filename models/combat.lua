@@ -959,9 +959,16 @@ end
 -- enterTile and Combat.knockback happens to as well -- but "happens to" is the whole problem: a future
 -- arrival path that stamps first and moves second would bank the tile the body just left, and the
 -- symptom would be a defence number one step behind the body for the rest of the fight.
+--
+-- EVERY KEY BUT `avoid`. The ground's avoid already has its one reader, Combat.terrainAvoid, which
+-- Combat.avoid adds beside flatStat(unit, "avoid") -- so banking it here as well counted every forest
+-- and hill twice: a 20-avoid wood was worth 40, a hill 60, and about one blow in six missed (measured
+-- over the delve sim, both sides).
 function Combat.stampField(combat, unit, x, y)
     if not (combat and unit) then return end
-    unit.field = Combat.fieldBonus(combat, x or unit.x, y or unit.y, unit)
+    local bag = Combat.fieldBonus(combat, x or unit.x, y or unit.y, unit)
+    bag.avoid = nil
+    unit.field = bag
 end
 
 -- The share of a tile's `range` field bonus an ability is actually entitled to. High ground is a
@@ -1258,6 +1265,9 @@ local function applyUnitPassives(unit)
                 maxBonus[stat] = (maxBonus[stat] or 0) + amount
             end
         end
+        -- ...and its BLESSING, the mirror of the hex (models/blessing.lua): the same item fields, summed
+        -- into the same totals, so a blessing's +1 defense is the quantity a coat's is.
+        require("models.blessing").fold(item, unit, maxBonus)
         for stat, amount in pairs(item.bonus or {}) do
             unit.bonus[stat] = (unit.bonus[stat] or 0) + amount
         end
@@ -7726,9 +7736,22 @@ end
 -- Tailwind while nothing stands beside it). It is not luck: luck also blunts crits, and a body that is
 -- hard to reach is not thereby hard to hit badly. It stands beside the ground's term rather than inside
 -- it, because the ground's avoid is forfeited by a flier and this is what a flier has instead.
+--
+-- LEVELS DO NOT MOVE IT. The speed a body GREW by levelling (char.growth.speed, the running total
+-- Growth bakes) is left out of the speed term. No chart grows skill or luck, so Hit never climbs with
+-- level -- and while fourteen class charts grew speed by one or two a level, Avoid did, by two to four:
+-- a level-ten rogue was eighteen to thirty-six points harder to hit than at level one, and every hit
+-- chance in the game sagged as a run went deeper. Leaving the grown speed out makes the accuracy table
+-- level-neutral on both sides: gear, statuses, bonds and the ground move a hit chance, a level does not.
+-- The grown speed still counts where speed is otherwise read (Combat.speed, starting initiative).
+function Combat.grownSpeed(unit)
+    local growth = unit and unit.char and unit.char.growth
+    return (growth and growth.speed) or 0
+end
+
 function Combat.avoid(combat, unit)
     if not unit then return 0 end
-    return flatStat(unit, "speed") * 2
+    return (flatStat(unit, "speed") - Combat.grownSpeed(unit)) * 2
         + flatStat(unit, "luck")
         + flatStat(unit, "avoid")
         + Combat.bondBonus(combat, unit) -- a bond with the avatar, standing near it (models/bond.lua)

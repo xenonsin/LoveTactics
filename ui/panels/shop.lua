@@ -546,6 +546,10 @@ function Shop:buildMarketRows()
     -- Kept in the order Market.stock returned them -- the racks are already in their own order and the
     -- rows already sorted within each -- so this only has to notice where one ends and the next begins.
     local RACK_LABEL = { [Market.COUNTER] = "Always in Stock", [Market.TODAY] = "Today Only" }
+    -- The free-roam town's merchant rolls the three for the company's level, fresh each trip home.
+    if Market.FIELD_TOWN then
+        RACK_LABEL[Market.TODAY] = ("Rolled for level %d · new stock each trip"):format(Market.tier(self.player))
+    end
     local rack = nil
     for _, entry in ipairs(stock) do
         if entry.rack ~= rack then

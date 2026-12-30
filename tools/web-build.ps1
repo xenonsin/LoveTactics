@@ -25,6 +25,15 @@
 
     The output of step 2 is what tools/web-publish.ps1 pushes to the gh-pages branch.
 
+    The two flavours build into SEPARATE trees so neither can overwrite the other or be published
+    by mistake as the other: -Release goes to build/LoveTactics.love + build/web (served at the
+    site root), a dev build to build/LoveTactics-debug.love + build/web-debug (served at /debug/).
+    Each bundle carries a .flavour stamp that web-publish.ps1 checks against its -Target.
+
+    A dev build also gets its own save identity (lovetactics_debug, see Set-DebugIdentity): both
+    bundles live on the same origin, and IndexedDB is keyed on origin + save path, so without it a
+    debug session's seed overrides and instant wins would write straight into the player's save.
+
 .EXAMPLE
     powershell -File tools/web-build.ps1
     powershell -File tools/web-build.ps1 -SkipPackage -Serve   # recompile only, then serve it
@@ -53,8 +62,10 @@ Set-StrictMode -Version Latest
 
 $Root  = Split-Path -Parent $PSScriptRoot
 $Build = Join-Path $Root 'build'
-$Love  = Join-Path $Build 'LoveTactics.love'
-$Web   = Join-Path $Build 'web'
+$Love  = Join-Path $Build $(if ($Release) { 'LoveTactics.love' } else { 'LoveTactics-debug.love' })
+$Web   = Join-Path $Build $(if ($Release) { 'web' } else { 'web-debug' })
+$Flavour = if ($Release) { 'release' } else { 'debug' }
+$Title   = if ($Release) { 'Project Tactics' } else { 'Project Tactics (debug)' }
 
 # What the running game actually reads. An explicit allow-list rather than an exclude list, so a
 # new dev-only folder cannot quietly gain 30 MB of download weight. tools/ is in because two
@@ -150,6 +161,18 @@ function Set-ReleaseDebugFlag([string]$path) {
     return $patched
 }
 
+# conf.lua with a save identity of its own, for the dev build. Asserted for the same reason as the
+# flag above: a silent no-op would let the debug bundle share -- and scribble over -- the release
+# bundle's save on the same origin.
+function Set-DebugIdentity([string]$path) {
+    $text = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
+    $patched = $text -replace '(?m)^(\s*t\.identity\s*=\s*)"lovetactics"', '$1"lovetactics_debug"'
+    if ($patched -eq $text) {
+        throw 'web-build: the dev build could not find t.identity = "lovetactics" in conf.lua -- has it been reworded?'
+    }
+    return $patched
+}
+
 function New-LovePackage {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -168,7 +191,11 @@ function New-LovePackage {
         foreach ($rel in $IncludeFiles) {
             $path = Join-Path $Root $rel
             if (-not (Test-Path $path)) { throw "web-build: $rel is missing from the project root" }
-            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, $rel, 'Optimal') | Out-Null
+            if (-not $Release -and $rel -eq 'conf.lua') {
+                Add-TextEntry $zip $rel (Set-DebugIdentity $path)
+            } else {
+                [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, $rel, 'Optimal') | Out-Null
+            }
             $count++
         }
         foreach ($dir in $IncludeDirs) {
@@ -190,7 +217,7 @@ function New-LovePackage {
     }
 
     $flavour = if ($Release) { 'release, debug affordances off' } else { 'DEV BUILD, debug affordances on' }
-    Write-Host ("packaged {0} files -> build/LoveTactics.love ({1:N1} MB, {2})" -f $count, ((Get-Item $Love).Length / 1MB), $flavour)
+    Write-Host ("packaged {0} files -> build/{1} ({2:N1} MB, {3})" -f $count, (Split-Path -Leaf $Love), ((Get-Item $Love).Length / 1MB), $flavour)
 }
 
 # ---------------------------------------------------------------------------
@@ -203,7 +230,7 @@ function Invoke-LoveJs {
     # The DISPLAY name, which is not the repository's. The game was renamed to Project Tactics;
     # "LoveTactics" survives only as identifiers -- t.identity, the repo and wiki URLs, and this
     # build's artifact filenames -- none of which a player ever sees.
-    $cli = @($Love, $Web, '--title', 'Project Tactics', '--memory', "$Memory")
+    $cli = @($Love, $Web, '--title', $Title, '--memory', "$Memory")
     if (-not $Threaded) { $cli += '--compatibility' }
 
     & $script:NodeExe $script:LoveJs @cli
@@ -233,7 +260,11 @@ function Invoke-LoveJs {
 
     $mb = (Get-ChildItem $Web -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB
     $engine = if ($Threaded) { 'threaded' } else { 'compat' }
-    Write-Host ("compiled -> build/web ({0:N1} MB total, {1})" -f $mb, $engine)
+    # Which flavour this tree holds, for web-publish.ps1 to check against its -Target. A dotfile,
+    # so the publish's glob copy leaves it out of the site.
+    [System.IO.File]::WriteAllText((Join-Path $Web '.flavour'), $Flavour)
+
+    Write-Host ("compiled -> build/{0} ({1:N1} MB total, {2}, {3})" -f (Split-Path -Leaf $Web), $mb, $engine, $Flavour)
 }
 
 # The save directory is an IDBFS mount, and love.js flushes it to IndexedDB from a beforeunload
@@ -304,7 +335,7 @@ function Set-ShippingPage([string]$GameJs, [string]$LoveJs) {
     $template = Join-Path $PSScriptRoot 'web/index.html'
     if (-not (Test-Path $template)) { throw 'web-build: tools/web/index.html is missing' }
 
-    $html = (Get-Content $template -Raw).Replace('__TITLE__', 'Project Tactics').Replace('__MEMORY__', "$Memory").Replace('__GAME_JS__', $GameJs).Replace('__LOVE_JS__', $LoveJs)
+    $html = (Get-Content $template -Raw).Replace('__TITLE__', $Title).Replace('__MEMORY__', "$Memory").Replace('__GAME_JS__', $GameJs).Replace('__LOVE_JS__', $LoveJs)
     # UTF-8 with no BOM: a BOM ahead of the doctype drops the browser into quirks mode.
     $utf8 = New-Object System.Text.UTF8Encoding $false
     [System.IO.File]::WriteAllText((Join-Path $Web 'index.html'), $html, $utf8)
@@ -323,6 +354,6 @@ if (-not $PackageOnly) { Invoke-LoveJs }
 if ($Serve) {
     if (-not $script:NodeExe) { Initialize-Node }
     $server = Resolve-GlobalScript 'http-server' 'http-server/bin/http-server'
-    Write-Host 'serving build/web on http://localhost:8080/ -- Ctrl+C to stop'
+    Write-Host "serving build/$(Split-Path -Leaf $Web) on http://localhost:8080/ -- Ctrl+C to stop"
     & $script:NodeExe $server $Web -p 8080 -c-1
 }

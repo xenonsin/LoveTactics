@@ -1,5 +1,9 @@
 # The Rift, condensed
 
+> **Superseded as the way the rift is played (2026-12-29)** by the free-roam floors in
+> [free-roam.md](free-roam.md). The run container, the relics, the haul and the battle opts below are still
+> the ones a field run uses; the doors are parked behind `FieldRun.ON`.
+
 *2026-12-22. Replaces the Quest Board ([quests.md](quests.md)) and the hunts ([hunts.md](hunts.md)) as the
 campaign. Both are parked, not deleted. Designed over two review rounds (the review page's `rift_r1`
 and `rift_r2`); every line below was approved by the author or is their note.*
@@ -17,8 +21,31 @@ instead was "the Tiny Rogues thing, so other encounters can be present and not j
   walking.
 - There are **eight floors**: one for each of the seven circles, then the Crown.
 - **Every run starts at floor 1.**
-- A floor is **three rooms, then the guardian** (five until 2026-12-28, cut for shorter runs: see "Run
-  length" below). After each room the company sees **two or three doors**. Each
+- A floor is **five rooms, then the guardian** (cut to three on 2026-12-28 for shorter runs, and put back
+  on 2026-12-29 because three left one choice a floor and too few hauls to build from: see "Run length" below).
+- **Floor one is a whole Slay the Spire act** (2026-12-29, the author: "15 loot opportunities before going to the
+  first boss"): fifteen rooms that each stand a fight door, the Camp, then Gula -- 16 rooms before the guardian
+  (`Delve.FLOOR_ROOMS`). Fifteen hauls at ranks 0-1 overdraw a four-class pool of about 17 pieces, so each
+  piece repeated two to four times. Round `wiz_r4` (approved as written) filled the act in: the ranks climb
+  (rooms 1-5 draw 0-1, 6-10 up to 2, 11-15 and Gula up to 3, `Delve.CLIMB`), a second Camp may be dealt from
+  room 7 on, once, without spending the last (`Delve.MID_CAMP`, `run.midCampUsed`), and room 9 is a Chest
+  beside the fight (`Delve.CHEST_ROOM`). About 26 of 45 pieces now differ.
+- **Floor one hands out the engines, as choices** (round `wiz_r5`, approved as written; `models/engine_offer.lua`,
+  `ui/panels/engine_pick.lua`). Every engine's pieces sit at rank 5-9, above anything floor one draws, so its
+  first elite beaten, its chest-row Chest (never a mimic) and Gula each offer every body three engine pieces
+  and it takes one (the author: "Let the engine pieces be choices so the player can choose which direction to
+  build"). The first offer always holds the body's signature piece (`EngineOffer.SIGNATURE`, picked per body
+  in `wiz_r4`); a later one leans on what was taken -- two pieces of an engine the body holds, one of a new
+  engine. An engine piece anybody in the company holds is never offered or hauled again (plain gear may still
+  repeat). `tests/engine_offer_spec.lua`.
+- **A run ranks loot by build role** (round `wiz_r6`, `models/build_role.lua`): under a haul's rank window a
+  root-class piece draws at a RUN rank worked out from its role -- engine build-ups and grid pieces 0-3,
+  multipliers and payoffs 2-7, stat pieces 8-15, the rest at their shelf rank -- and at a role weight
+  (build-up and grid 1/2, multiplier and payoff 1/4, the rest 1). The shelf rank (`Spoils.depthOf`) is
+  untouched, so shops, the forge and the balance passes do not move. Disciplines come after the roots.
+  `. build-roles` reports every item's role, shelf rank and run rank. `tests/build_role_spec.lua`.
+
+After each room the company sees **two or three doors**. Each
   door names the kind of room behind it, and a fight's door says who stands there and how many. The
   company only ever sees one step ahead.
 - Every set of doors includes a fight, and there is never more than one door of a kind in a set.
@@ -52,7 +79,9 @@ five to eight minutes a fight that is a four-to-six hour run, longer than an unc
 changes landed together:
 
 - **Three rooms a floor**, so a floor is at most four fights with the guardian and about 32 a run.
-  `Delve.ROOMS`.
+  `Delve.ROOMS`. **Reversed 2026-12-29**: the author found the floors too short to make a build in, so a
+  floor is five rooms again (an opening fight, three choices, the Camp) -- up to five fights with the
+  guardian, ~40 a run for a company that takes every one, each paying a haul. The other two changes stand.
 - **Enemy turns play at 2x by default.** The battle speed (Settings "Battle speed", 1x-3x, also the
   cycler beside Auto, F, or the right stick) now scales every turn the AI plays, not only Auto's. About
   14 of a fight's ~33 turns are the other side's. A lesson plays at 1x.
@@ -112,6 +141,8 @@ The houses post work that changes the next run (the author's review, `rift_quest
 
 - **One board at the Gate**, beside the receptionist, with four postings. You take up to four, and Go
   down carries them onto the run. A house posts nothing until its door is open in the city.
+  - **One posting per house** (the author, 2026-12-25). Houses are drawn without replacement, so a city
+    with fewer open houses than four shows fewer postings. A taken posting keeps its slot and its house.
 - **A posting is generated** from three parts: a goal, a burden and a boon. Each house leans toward two
   burdens and two boons, used in about half its postings. Titles are plain and lead with the floor.
 - **Goals**:
@@ -179,6 +210,9 @@ could dodge every fight and lose nothing it could count on. Now:
   shelves**, and nothing else (the author, 2026-12-28), all at the floor's rank. Most creatures carry nothing
   that drops, so the party's shelves keep floor one paying, and a haul is always gear somebody in the company
   is built for. Trophies (`unstocked`) still come only off their own body. `Spoils.partyClasses`.
+- **The ward and seal line never comes off a shelf into a haul** (`Spoils.buildsNothing`, the author,
+  2026-12-29): Resistant and Immunity against each damage type are a counter-pick bought against a known
+  foe, not a piece a build is made of, and eleven of them at rank 1 made a third of floor one's draw.
 - **Each floor draws two rungs** of the 0-15 ladder (`Delve.haulRanks`): floor 1 ranks 0-1, floor 2
   ranks 2-3, up to the Crown at 14-15; an elite or guardian reaches one rung deeper. With a four-class party
   that is 21-35 different pieces a floor (floor one had 10 when it drew rung 0 alone).

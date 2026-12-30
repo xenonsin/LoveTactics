@@ -157,7 +157,7 @@ function Tray:draw()
         local tx, tw = r.x + 8 + FACE + 12, r.w - FACE - 32
         love.graphics.setFont(self.nameFont)
         Theme.set(Theme.ink)
-        love.graphics.print(Theme.ellipsize(char.name or char.id or "", self.nameFont, tw), tx, r.y + 6)
+        love.graphics.print(Theme.ellipsize(require("models.class").titleOf(char), self.nameFont, tw), tx, r.y + 6)
         local hp = char.stats and char.stats.health
         local cur, max = 0, 1
         if type(hp) == "table" then cur, max = hp.current or hp.max or 0, math.max(1, hp.max or 1) end

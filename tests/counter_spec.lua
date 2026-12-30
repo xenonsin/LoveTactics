@@ -39,7 +39,7 @@ local function cardFor(player, id)
     error(id .. " is not a card in the city")
 end
 
-return {
+return require("tests.support.old_town")({
     {
         name = "every offer names a panel that exists, and every house's desk scene is authored",
         fn = function()
@@ -668,4 +668,4 @@ return {
             assert(left, "walking out did not reach the host")
         end,
     },
-}
+})

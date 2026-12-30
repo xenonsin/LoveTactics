@@ -35,7 +35,7 @@ local Seed = require("models.seed")
 local Hunt = {}
 
 -- POSTINGS ARE HUNTS ON THE OVERWORLD. False puts them back on the node map (states/quest_map.lua),
--- which the prologue's flight leg still walks either way (QuestRun.prologue).
+-- (the prologue's flight leg walked it until 2026-12-22; it is on the door screen now, Delve.authored).
 -- PARKED WITH THE BOARD (2026-12-22): the Quest Board is off the plaza, so no posting is taken and no hunt
 -- is walked. This stays true so the board comes back with its hunts if it comes back (docs/rift.md).
 Hunt.ON = true

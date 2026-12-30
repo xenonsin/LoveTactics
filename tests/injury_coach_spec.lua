@@ -70,7 +70,7 @@ local function nodeById(def, wanted)
     return nil
 end
 
-return {
+return require("tests.support.old_town")({
     {
         -- THE ANCHOR. The bubble names a BODY, so it hangs off that body's row rather than off the
         -- strip's corner -- which means the strip has to be able to say where a row is, at the origin
@@ -465,4 +465,4 @@ return {
             assert(not text:find("{", 1, true), "...and it leaves no token unfilled")
         end,
     },
-}
+})

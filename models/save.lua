@@ -147,6 +147,8 @@ local function snapshotItem(item)
     -- stores the truth and the game withholds it -- the same arrangement `level` has had since the seal
     -- was built, one line above.
     if type(item.curse) == "string" then snap.curse = item.curse end
+    -- ...and its BLESSING (models/blessing.lua), the same way: an id, looked up on every read.
+    if type(item.blessing) == "string" then snap.blessing = item.blessing end
     -- THE KINDS A TROPHY CORD HAS TAKEN THIS TRIP (data/traits/trait_trophy_cord.lua), as a sorted list
     -- of body ids. A trip spans many saves, so a cord that forgot its count on a reload would be a cord
     -- the player could empty by quitting. Absent on every other piece.
@@ -753,6 +755,11 @@ function Save.snapshot(player)
         -- How each general has been met (models/boss_lines.lua): plain data, written as it stands.
         bossLines = next(player.bossLines or {}) and player.bossLines or nil,
         doorRuleSeen = player.doorRuleSeen or nil, -- the rift's "a door you pass is gone", said once
+        -- The free-roam rift (models/field_run.lua): the deepest floor whose boss has fallen, and how many
+        -- times each floor has been walked (a replay regenerates it, so the count is part of its seed).
+        fieldBeaten = (player.fieldBeaten or 0) > 0 and player.fieldBeaten or nil,
+        fieldVisits = (player.fieldVisits and next(player.fieldVisits)) and player.fieldVisits or nil,
+        findRolls = player.findRolls, -- the count a find's blessing roll is seeded on (Player.grantItem)
         -- Rift quests (models/rift_quest.lua): the Gate's board, each house's completed count, and the
         -- deepest guardian ever beaten (a posting's floor reaches one past it).
         questBoard = require("models.rift_quest").snapshotBoard(player.questBoard),
@@ -1085,6 +1092,9 @@ local function restoreItem(itemSnap)
         if type(itemSnap.curse) == "string" then
             require("models.curse").afflict(item, itemSnap.curse)
         end
+    end
+    if item and type(itemSnap.blessing) == "string" and require("models.blessing").defs[itemSnap.blessing] then
+        item.blessing = itemSnap.blessing
     end
     -- ...and a Trophy Cord's count of kinds taken this trip (see snapshotItem).
     if item and type(itemSnap.trophies) == "table" then
@@ -1509,6 +1519,9 @@ function Save.restore(snap)
         huntLog = type(snap.huntLog) == "table" and snap.huntLog or nil, -- absent: nothing hunted yet
         bossLines = type(snap.bossLines) == "table" and snap.bossLines or nil, -- absent: no general met yet
         doorRuleSeen = snap.doorRuleSeen == true or nil,
+        fieldBeaten = tonumber(snap.fieldBeaten) or 0,
+        fieldVisits = type(snap.fieldVisits) == "table" and snap.fieldVisits or {},
+        findRolls = tonumber(snap.findRolls) or nil,
         questBoard = require("models.rift_quest").restoreBoard(snap.questBoard), -- absent: dealt on first look
         questsDone = require("models.rift_quest").restoreDone(snap.questsDone), -- absent: every house at 0
         deepestStair = tonumber(snap.deepestStair), -- absent: no guardian beaten yet

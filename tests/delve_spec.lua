@@ -78,12 +78,14 @@ return {
             local p, run = delve(seed)
             local c = run.companion
             for floor = 1, Delve.FLOORS do
-                for step = 0, Delve.ROOMS do
+                run.floor = floor
+                local rooms = Delve.roomsOf(run)
+                for step = 0, rooms do
                     run.floor, run.step, run.doors = floor, step, nil
                     local doors = Delve.doors(run)
-                    if step == Delve.ROOMS then
+                    if step == rooms then
                         assert(#doors == 1 and doors[1].kind == "boss", "the guardian's step is one door")
-                    elseif step == Delve.ROOMS - 1 then
+                    elseif step == rooms - 1 then
                         assert(#doors == 1 and doors[1].kind == "rest", "floor " .. floor .. ": the Camp stands alone before the guardian")
                     elseif c and c.floor == floor and step == Delve.COMPANION_STEP then
                         assert(#doors == 1 and doors[1].kind == "companion" and doors[1].quest == c.quest,
@@ -104,7 +106,12 @@ return {
                             if n.kind == "fight" then fights = fights + 1 end
                         end
                         assert(fights == 1, "a fight behind one door")
-                        assert(not seen.rest, "floor " .. floor .. " step " .. step .. ": no Camp before the last room")
+                        local mid = Delve.MID_CAMP[floor]
+                        assert(not seen.rest or (mid and step + 1 >= mid),
+                            "floor " .. floor .. " step " .. step .. ": no Camp before the last room but the mid-floor one")
+                        if Delve.CHEST_ROOM[floor] == step + 1 then
+                            assert(#doors == 2 and seen.fight and seen.treasure, "floor " .. floor .. "'s chest row is a fight and a Chest")
+                        end
                     end
                 end
             end
@@ -138,12 +145,32 @@ return {
         assert(Delve.doors(a) == da, "pinned until a door is taken")
     end },
 
-    { name = "a camp is offered at most once a floor", fn = function()
+    { name = "floor one stands fifteen rooms with a fight door before its Camp, as a Spire act does", fn = function()
+        for seed = 1, 20 do
+            local _, run = delve(seed)
+            run.companion = nil
+            run.floor = 1
+            assert(Delve.roomsOf(run) == 16, "fifteen paying rooms and the Camp before Gula")
+            local paying = 0
+            for step = 0, Delve.roomsOf(run) - 1 do
+                run.step, run.doors = step, nil
+                for _, n in ipairs(Delve.doors(run)) do
+                    if n.kind == "fight" then paying = paying + 1 break end
+                end
+            end
+            assert(paying == 15, "seed " .. seed .. ": " .. paying .. " rooms with a fight door")
+            run.floor = 2
+            assert(Delve.roomsOf(run) == Delve.ROOMS, "the deeper floors keep their length")
+        end
+    end },
+
+    { name = "a camp is offered at most once a floor, and floor one's mid-floor Camp once more", fn = function()
+        local sawMid = false
         for seed = 1, 60 do
             local _, run = delve(seed)
             run.companion = nil
             local camps = 0
-            for _ = 1, Delve.ROOMS do
+            for _ = 1, Delve.roomsOf(run) do
                 local doors = Delve.doors(run)
                 local pick = 1
                 for i, n in ipairs(doors) do if n.kind == "rest" then pick = i end end
@@ -151,8 +178,25 @@ return {
                 if node.kind == "rest" then camps = camps + 1 end
                 Delve.clearRoom(run)
             end
-            assert(camps <= 1, "seed " .. seed .. ": " .. camps .. " camps on one floor")
+            local allowed = Delve.MID_CAMP[run.floor] and 2 or 1
+            assert(camps <= allowed, "seed " .. seed .. ": " .. camps .. " camps on one floor")
+            if camps == 2 then sawMid = true end
+            -- Taking the mid-floor Camp never spends the one before the guardian.
+            assert(run.step == Delve.roomsOf(run), "at the guardian")
         end
+        assert(sawMid, "a company that always camps meets floor one's mid-floor Camp and still the last one")
+    end },
+
+    { name = "floor one's hauls reach deeper as the act goes on", fn = function()
+        local want = { [0] = 1, [4] = 1, [5] = 2, [9] = 2, [10] = 3, [14] = 3, [16] = 3 }
+        for step, hi in pairs(want) do
+            local lo, h = Delve.haulRanks(1, step)
+            assert(lo == 0 and h == hi, "floor one room " .. (step + 1) .. " draws 0-" .. hi .. ", got " .. lo .. "-" .. h)
+        end
+        local lo, hi = Delve.haulRanks(2, 4)
+        assert(lo == 2 and hi == 3, "floor two does not climb")
+        local spec = Delve.haulSpec("fight", 1, 12)
+        assert(spec.lo == 0 and spec.hi == 3, "the spec carries the room's ranks")
     end },
 
     { name = "floor one's general stands with a guard of two, and no other floor's guard is capped", fn = function()
@@ -296,8 +340,11 @@ return {
         assert(Spoils.haulCount(Delve.HAUL.elite, 3) == 4, "elite: one more")
         assert(Spoils.haulCount(nil, 3) == nil, "no spec, no haul")
         -- Ember newts carry only their own spit (bound): the party's shelves pay the haul instead.
-        local player = Player.new()
-        Delve.begin(player, 4)
+        -- A REAL COMPANY (round wiz_r6): the run ranks by role, and one class's shelf alone holds three
+        -- pieces at some floor's window -- the four-class quick-delve company the run is played with never
+        -- fewer than twelve.
+        local QuickDelve = require("models.quick_delve")
+        local player = QuickDelve.start({ QuickDelve.CAST[1], QuickDelve.CAST[2], QuickDelve.CAST[3], QuickDelve.CAST[4] }, 4)
         local classes = Spoils.partyClasses(player)
         assert(next(classes), "the company has classes")
         for floor = 1, Delve.FLOORS do
@@ -313,9 +360,10 @@ return {
                 for _, id in ipairs(s.loot) do
                     local def = Item.defs[id]
                     assert(def and classes[def.class], id .. " (" .. tostring(def and def.class) .. ") is on a party class's shelf")
-                    local r = Spoils.depthOf(def)
+                    local r = require("models.build_role").runRank(id, def) -- the run's rank (round wiz_r6)
                     assert(r >= lo and r <= hi, id .. " is rank " .. r .. ", outside floor " .. floor .. "'s " .. lo .. "-" .. hi)
                     assert(not seen[id], "no repeats inside one haul: " .. id)
+                    assert(not Spoils.buildsNothing(id), "a ward or seal is no build piece: " .. id)
                     seen[id] = true
                 end
             end

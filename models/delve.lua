@@ -43,7 +43,33 @@ Delve.FLOORS = 8   -- seven circles and the Crown (the author's note on "fifteen
 -- is a four-to-six hour run -- longer than an uncondensed Wizardry, never mind a roguelike's. Three rooms and
 -- the guardian is four fights a floor at most, ~32 a run, and about two a floor for a company that ducks
 -- the optional doors. The doors, the kinds and the weights are unchanged; there are only fewer steps.
-Delve.ROOMS = 3
+-- BACK TO FIVE (2026-12-29, the author: "the floors are too short ... not enough rooms to create a build").
+-- Three rooms was an opening fight, ONE choice and the Camp -- one decision a floor, and about three
+-- hauls to kit four bodies from. Five is the opening fight, three choices (each with its fight door) and
+-- the Camp: up to five fights a floor with the guardian, ~15 pieces for a company that takes them. The
+-- fights are shorter than when five was cut (the enemy plays at double speed, one-press holds).
+Delve.ROOMS = 5
+
+-- FLOOR ONE IS A WHOLE SPIRE ACT (2026-12-29, the author: "I'd like the same pacing when teaching the first
+-- boss. 15 loot opportunities before going to the first boss"; a loot opportunity is a ROOM that pays).
+-- Slay the Spire's first act is fifteen floors and then the boss, and its fifteen card rewards are where a
+-- deck stops being the starter. So floor one is fifteen rooms that each stand a fight door -- the opening
+-- fight and fourteen mixed sets -- then the lone Camp, then Gula: 16 rooms before the guardian. The deeper
+-- floors keep Delve.ROOMS. Read through Delve.roomsOf; nothing else counts steps.
+Delve.FLOOR_ROOMS = { [1] = 16 }
+
+-- FLOOR ONE'S ACT, FILLED IN (2026-12-29, round wiz_r4, approved as written):
+--   CLIMB     its rooms reach deeper as the act goes on, as Spire's rewards do: rooms 1-5 draw ranks 0-1,
+--             6-10 up to 2, 11-15 (and Gula) up to 3 -- `every` rooms raise the top rung one, at most `max`.
+--   MID_CAMP  a second Camp may be dealt among the mixed doors from this room on, once (fifteen fights on
+--             one heal was harsher than Spire's act, which deals rest sites from about floor 6).
+--   CHEST_ROOM this room is always a Chest door beside the fight, as Spire's treasure row is.
+Delve.CLIMB = { [1] = { every = 5, max = 2 } }
+Delve.MID_CAMP = { [1] = 7 }
+Delve.CHEST_ROOM = { [1] = 9 }
+-- THE ENGINE MOMENTS (round wiz_r5): where models/engine_offer.lua deals every body a pick of three engine
+-- pieces -- the first elite beaten, the chest row's Chest, and the guardian. Floor one only.
+Delve.ENGINE_MOMENTS = { [1] = { elite = true, chest = true, boss = true } }
 
 -- WHAT A WON FIGHT PAYS: A GUARANTEED HAUL (2026-12-28, the author's pick). About one piece per body that
 -- stood against the company -- every one drawn from those bodies' own lists and kits at the floor's rank,
@@ -62,20 +88,24 @@ Delve.HAUL = {
 -- 14-15. An elite reaches one rung deeper (Spoils.haulBand). It replaces the floor-level ramp for hauls,
 -- which gave floor one rung 0 alone -- ten pieces across a four-class party -- and let floor two reach back
 -- to it.
-function Delve.haulRanks(floor)
+-- `step` (0-based, optional) is the room on the floor: a floor with a CLIMB raises its top rung as it goes.
+function Delve.haulRanks(floor, step)
     local cap = require("models.class").CLASS_LEVEL_CAP
     floor = math.max(1, math.min(Delve.FLOORS, floor or 1))
     local lo = math.min(cap, (floor - 1) * 2)
-    return lo, math.min(cap, lo + 1)
+    local hi = lo + 1
+    local climb = Delve.CLIMB[floor]
+    if climb and step then hi = hi + math.min(climb.max, math.floor(math.max(0, step) / climb.every)) end
+    return lo, math.min(cap, hi)
 end
 
--- The haul spec for a room on `floor`: Delve.HAUL's count with the floor's ranks stamped on.
-function Delve.haulSpec(kind, floor)
+-- The haul spec for a room on `floor` (at `step`): Delve.HAUL's count with the floor's ranks stamped on.
+function Delve.haulSpec(kind, floor, step)
     local base = (kind == "boss") and Delve.HAUL.boss or (kind == "elite") and Delve.HAUL.elite or Delve.HAUL.fight
     if not base then return nil end
     local spec = {}
     for k, v in pairs(base) do spec[k] = v end
-    spec.lo, spec.hi = Delve.haulRanks(floor)
+    spec.lo, spec.hi = Delve.haulRanks(floor, step)
     return spec
 end
 
@@ -167,6 +197,18 @@ function Delve.view(run, opts)
     end
     local tier = Delve.tierOf(run.floor)
     local bossTier = Delve.bossTierOf(run.floor)
+    -- A FREE-ROAM FLOOR (models/field_run.lua) is one of the old rift's fifteen, so it reads at its own
+    -- tier: a circle's first floor fields the lieutenant, its second the general, the fifteenth the Crown.
+    local F = run.fieldFloor
+    if F then
+        tier, bossTier = F, F
+        local posting = { id = "field_" .. F, tier = F, bossTier = F, quest = opts and opts.quest or nil,
+            guardCap = F == 1 and Delve.FIRST_FLOOR_GUARD or nil }
+        local sin = Descent.sinAt({ floor = F, seed = run.seed, shuffled = false }, F)
+        posting.name = sin and (sin.name or sin.id) or "The Hollow Crown"
+        local visit = run.field and run.field.visit or 0
+        return { posting = posting, tier = F, seed = (run.seed or 1) + F * 104729 + visit * 7907 }
+    end
     -- `tier` is how hard the floor is; `bossTier` is whose it is (QuestRun reads the circle, the guardian
     -- and the biome off it), so floor one keeps its general while reading at the old tier 1.
     local posting = { id = "delve_" .. (run.floor or 1), tier = tier, bossTier = bossTier,
@@ -299,11 +341,12 @@ end
 -- The step (0-based) whose one door is the Stranger's, on the floor the companion is dealt to.
 Delve.COMPANION_STEP = 1
 
--- How many rooms stand before this floor's guardian: a rift floor's five, or an authored floor's own count.
+-- How many rooms stand before this floor's guardian: the floor's own count (Delve.FLOOR_ROOMS, floor one's
+-- sixteen) or Delve.ROOMS, or an authored floor's own count.
 function Delve.roomsOf(run)
     local sc = run and run.script
     if sc then return 1 + #(sc.queue or {}) + #(sc.after or {}) end
-    return Delve.ROOMS
+    return (run and Delve.FLOOR_ROOMS[run.floor]) or Delve.ROOMS
 end
 
 -- The guardian's room is the step after the last room.
@@ -312,7 +355,7 @@ function Delve.atGuardian(run) return (run.step or 0) >= Delve.roomsOf(run) end
 -- A FLOOR IS PACED LIKE A SLAY THE SPIRE ACT (2026-12-28, the author: "Merchant should never be the first you
 -- see. Copy slay the spire progression. Start with fights"). Spire's act opens on monsters only, mixes
 -- elites, events, shops and treasure in the middle, and stands a row of rest sites before the boss. On a
--- three-room floor:
+-- five-room floor (open, three mixed, rest):
 --   "open"  the first room: ONE door, a fight. Nothing to buy or rest from before the company has fought.
 --   "mix"   the rooms between: a fight door beside the dealt kinds -- elite, "?", chest, Merchant, shrine --
 --           but never a Camp, which is saved for the end.
@@ -360,8 +403,12 @@ function Delve.doors(run)
     if phase == "open" then n = 1 end
     local banned = { fight = true }
     local campOpen = not (run.campUsed[key(run.floor)] or mods.noCamp)
-    -- The Camp is the room before the guardian (Spire's rest row); the middle never deals one.
-    if not campOpen or phase ~= "rest" then banned.rest = true end
+    -- The Camp is the room before the guardian (Spire's rest row); the middle deals one only where the floor
+    -- has a MID_CAMP, from that room on, once.
+    local midAt = Delve.MID_CAMP[run.floor]
+    local midOpen = phase == "mix" and midAt and run.step + 1 >= midAt and not mods.noCamp
+        and not (run.midCampUsed and run.midCampUsed[key(run.floor)])
+    if not (midOpen or (campOpen and phase == "rest")) then banned.rest = true end
     -- THE CAMP STANDS ALONE BEFORE THE GUARDIAN (the author, 2026-12-28: "Put a camp solo room before the
     -- boss"). Only a quest burden that shuts the camps (`noCamp`) deals this room as a mixed set instead.
     -- A carried quest's marked fight still stands beside it, since that door never shuts until taken.
@@ -372,6 +419,11 @@ function Delve.doors(run)
         return doors
     end
     doors[1] = { id = prefix .. "d1", kind = "fight" }
+    -- THE CHEST ROW (Delve.CHEST_ROOM): a Chest beside the fight, and nothing else dealt.
+    if phase == "mix" and Delve.CHEST_ROOM[run.floor] == run.step + 1 then
+        doors[2] = { id = prefix .. "d2", kind = "treasure", row = true }
+        n = 2
+    end
     for i = #doors + 1, n do
         local kind = pickKind(rng, banned, mods.eliteWeight)
         banned[kind] = true
@@ -426,7 +478,13 @@ function Delve.enter(run, i)
         run.waiting = other
     end
     if node.kind == "rest" then
-        run.campUsed[key(run.floor)] = true
+        -- The mid-floor Camp (Delve.MID_CAMP) spends its own mark, so the Camp before the guardian still stands.
+        if not run.script and Delve.phaseOf(run) == "mix" then
+            run.midCampUsed = run.midCampUsed or {}
+            run.midCampUsed[key(run.floor)] = true
+        else
+            run.campUsed[key(run.floor)] = true
+        end
         -- A rift quest's boon: Camps heal fully (the screen reads `node.full`, as Act 0's camp does).
         if RiftQuest.mods(run).campFull then node.full = true end
     end
@@ -522,6 +580,8 @@ end
 -- The chest's nature, rolled once and pinned: "plain", "trapped" or "mimic".
 function Delve.chestKind(run, node)
     if node.chest then return node.chest end
+    -- The chest row's Chest is a promise (it holds the engine pick), so it never has teeth.
+    if node.row then node.chest = "plain" return node.chest end
     local rng = rngFor(run, node.id .. "chest")
     local roll = rng(100)
     if roll <= Delve.MIMIC_CHANCE then node.chest = "mimic"
@@ -732,7 +792,7 @@ function Delve.battleOpts(run, node, player, cb)
     end
     -- THE HAUL (Delve.HAUL): on a copy of the encounter for the same reason as the quests' mods above.
     if opts.encounter then
-        local spec = Delve.haulSpec(node.kind, run.floor)
+        local spec = Delve.haulSpec(node.kind, run.floor, run.step)
         local enc = {}
         for k, v in pairs(opts.encounter) do enc[k] = v end
         enc.haul = spec
@@ -798,6 +858,8 @@ function Delve.guardianDown(player, run)
     run.doors = nil
     run.room = nil
     Delve.standUp(run)
+    -- The guardian is floor one's last engine moment (models/engine_offer.lua; the state opens the pick).
+    require("models.engine_offer").deal(run, player, "boss")
     -- A FULL HEAL AT THE STAIR (2026-12-28), as Slay the Spire heals to full between acts: every body's
     -- health and mana back to their maximum (Player.camp at a share of one, so an injury still caps it).
     require("models.player").camp(player, 1)
