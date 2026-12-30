@@ -34,6 +34,16 @@
     bundles live on the same origin, and IndexedDB is keyed on origin + save path, so without it a
     debug session's seed overrides and instant wins would write straight into the player's save.
 
+    A dev build is also SHRUNK (2026-12-29), because it is the one re-published every session and a
+    first visit downloads all of it before Play. tools/web_shrink.py palette-quantizes every PNG
+    under assets/ and re-encodes the music to ~82 kbps into build/web-shrink/ (cached on mtime, so a
+    rebuild with unchanged art costs a walk), and the packager takes those copies over the tree's.
+    It also leaves out the 801 composed token skins (assets/chars/*_bone.png, *_crowned.png) --
+    models/skin_bake.lua redraws one from its base token the first time a body wears the skin --
+    and ships the two cut marks that redraw needs. Measured: 46 MB -> about 20 MB. The release
+    bundle is untouched by all of it; -NoShrink packs a dev build the old way. Needs Python with
+    `pip install soundfile imagequant pillow`.
+
 .EXAMPLE
     powershell -File tools/web-build.ps1
     powershell -File tools/web-build.ps1 -SkipPackage -Serve   # recompile only, then serve it
@@ -54,7 +64,9 @@ param(
     [switch]$Serve,
     # Bytes of heap handed to the Emscripten runtime. love.js's own default (16 MB) is smaller
     # than this game's virtual filesystem, and it refuses outright below the packaged size.
-    [int]$Memory = 536870912
+    [int]$Memory = 536870912,
+    # Pack a dev build from the tree as-is: no tools/web_shrink.py, composed skins included.
+    [switch]$NoShrink
 )
 
 $ErrorActionPreference = 'Stop'
@@ -183,6 +195,17 @@ function New-LovePackage {
         Write-Warning 'assets/ is missing -- run the art build first, or the bundle ships with no art.'
     }
 
+    # A dev build packs the shrunk copies (see the header). Throw rather than fall back: a silently
+    # unshrunk debug bundle is twice the download and reads like a working build.
+    $shrink = (-not $Release) -and (-not $NoShrink)
+    $shrinkRoot = Join-Path $Build 'web-shrink'
+    if ($shrink) {
+        & python (Join-Path $PSScriptRoot 'web_shrink.py')
+        if ($LASTEXITCODE -ne 0) {
+            throw 'web-build: tools/web_shrink.py failed (pip install soundfile imagequant pillow), or pass -NoShrink'
+        }
+    }
+
     # Entry by entry rather than CreateFromDirectory: staging a 40 MB copy into a temp tree only
     # to delete it again is the slowest part of an otherwise quick build.
     $zip = [System.IO.Compression.ZipFile]::Open($Love, 'Create')
@@ -204,11 +227,26 @@ function New-LovePackage {
             foreach ($file in Get-ChildItem -Path $base -Recurse -File) {
                 # Zip entry names are '/'-separated by spec, and LOVE's mount does not forgive a backslash.
                 $rel = $file.FullName.Substring($Root.Length + 1).Replace('\', '/')
+                if ($shrink -and $rel -match '^assets/chars/[^/]+_(bone|crowned)\.png$') { continue }
                 if ($Release -and $rel -eq 'models/debug.lua') {
                     Add-TextEntry $zip $rel (Set-ReleaseDebugFlag $file.FullName)
                 } else {
-                    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $rel, 'Optimal') | Out-Null
+                    $src = $file.FullName
+                    if ($shrink) {
+                        $small = Join-Path $shrinkRoot $rel
+                        if (Test-Path -LiteralPath $small) { $src = $small }
+                    }
+                    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $src, $rel, 'Optimal') | Out-Null
                 }
+                $count++
+            }
+        }
+        if ($shrink) {
+            # Files that exist only in the shrunk bundle: the skin marks models/skin_bake.lua stamps.
+            $extra = Join-Path $shrinkRoot 'extra'
+            foreach ($file in Get-ChildItem -Path $extra -Recurse -File -ErrorAction SilentlyContinue) {
+                $rel = $file.FullName.Substring($extra.Length + 1).Replace('\', '/')
+                [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $rel, 'Optimal') | Out-Null
                 $count++
             }
         }

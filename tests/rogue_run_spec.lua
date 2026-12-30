@@ -109,8 +109,23 @@ return {
         local who = run.party[1]
         local before = RogueRun.freeCells(who)
         assert(before > 0, "the fighter has room")
-        assert(RogueRun.answer(run, o.ids[1], who))
-        assert(RogueRun.freeCells(who) == before - 1)
+        -- Take a find that needs a cell of its own. A draught the body already carries stacks onto it and
+        -- takes none, which is right -- and which failed this case one run in three, whenever a healing
+        -- potion was dealt first, because the deal is drawn off love.math.random (Spoils.cache), which LOVE
+        -- seeds from the clock, so it is not the same from run to run.
+        local Item = require("models.item")
+        local pick = o.ids[1]
+        for _, id in ipairs(o.ids) do
+            local it = Item.instantiate(id)
+            if it and it.type ~= "consumable" then pick = id break end
+        end
+        assert(RogueRun.answer(run, pick, who))
+        local after = RogueRun.freeCells(who)
+        if Item.instantiate(pick).type == "consumable" then
+            assert(after == before or after == before - 1, "a draught stacks or takes one cell")
+        else
+            assert(after == before - 1, "the find takes one cell")
+        end
         assert(not RogueRun.offer(run))
     end },
 
@@ -120,7 +135,15 @@ return {
         local Item = require("models.item")
         for i = 1, 9 do if not who.inventory[i] then who.inventory[i] = Item.instantiate("consumable_healing_potion") end end
         RogueRun.win(run, { kind = "combat", depth = 1 })
-        local id = RogueRun.offer(run).ids[1]
+        -- A find that needs a cell: a dealt draught would stack onto one already carried and be taken
+        -- without a cell, and the deal is drawn off love.math.random (Spoils.cache), so it is not the same
+        -- from run to run -- this case failed whenever a healing potion came up first.
+        local ids = RogueRun.offer(run).ids
+        local id
+        for _, cand in ipairs(ids) do
+            if Item.instantiate(cand).type ~= "consumable" then id = cand break end
+        end
+        if not id then return end -- an all-draught deal has nothing to refuse; the case cannot speak
         assert(not RogueRun.answer(run, id, who), "no room and no cell named")
         assert(RogueRun.answer(run, id, who, 9))
         assert(who.inventory[9].id == id)

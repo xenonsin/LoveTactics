@@ -58,6 +58,23 @@ function Seed.mix(...)
     return h % Seed.SPAN
 end
 
+-- A NUMBER SCRAMBLED, for seeding a generator off a family of seeds that differ by a counter (a fight's
+-- index on a floor, a pickup's). Seed.mix and every Lehmer step are affine, and an affine map of
+-- base + i*c is still base' + i*c' -- so neighbours in, a fixed stride out, however many draws are thrown
+-- away first. The free-roam field shipped that twice in one day: its hidden fights walked two entries of a
+-- fifteen-fight pool, and its pickups all rolled gold in a climbing sequence (2026-12-29). Squaring is what
+-- breaks it. Each round squares the low piece and multiplies the two pieces together, mod a prime under
+-- 2^20, so every product stays below 2^41 and the answer is exact on every machine. Full 0..2^31-2 range.
+local SQ = 1000003
+function Seed.scramble(n)
+    local x = math.floor(math.abs(tonumber(n) or 0)) % MOD
+    for k = 1, 3 do
+        local a, b = x % SQ, math.floor(x / SQ) % SQ
+        x = (a * a + (a * b) % SQ * 2053 + b * 7919 + k * 104729) % MOD
+    end
+    return x
+end
+
 -- A string folded into the same space, so a seed can be taken against something named rather than
 -- numbered (a quest id, a ground). Byte-wise and order-sensitive; the same rule about staying inside
 -- the exact range applies, which is why it mods every step rather than at the end.

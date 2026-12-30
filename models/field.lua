@@ -78,6 +78,7 @@ Field.SPOTS = { "stair", "camp", "chest", "shrine", "event", "merchant" }
 --   rewards     how the branch dead ends are dealt, in order (cycled if branches outnumber them)
 --   merchant    chance a reward branch is the merchant instead (0..1)
 --   stepsPerFight  the hidden fodder roll: about one fight per this many tiles walked outside safe zones
+--   pickups     resource pickups scattered over the floor (default Field.PICKUPS)
 --   terrain     which generator, plus its own knobs
 -- ---------------------------------------------------------------------------------------------------
 local REWARDS = { "chest", "event", "shrine", "chest", "event" }
@@ -800,7 +801,49 @@ function Field.generate(opts)
     end
     if not ok then f.problems = problems end
     f.core, f.trail = nil, nil -- generation scaffolding; zoneAt stays (the walker asks which zone it is in)
+    Field.scatter(f, r.pickups or Field.PICKUPS)
     return f
+end
+
+-- RESOURCE PICKUPS (2026-12-29, the author: "there should be resource pick ups scattered throughout the
+-- map"). The rewards keep the dead ends (a reward is what a branch is FOR, docs/free-roam.md); these are
+-- the small finds between them -- a purse, forging stock, a draught -- lying on open ground and taken by
+-- walking over them, so the line from the stair to the lair is not empty walking. WHAT each one holds is
+-- rolled when it is taken (FieldRun.pickup); here is only where they lie.
+--
+-- Off a generator of its own, after the floor is final, so adding or re-counting them never moves a
+-- tile, a zone or a spot of a floor somebody has already walked. Spaced from every spot, the entry, the
+-- lair and each other, so a pickup is never read as the reward it stands beside.
+Field.PICKUPS = 12
+Field.PICKUP_GAP = 7       -- tiles between two pickups
+Field.PICKUP_CLEAR = 4     -- tiles from a spot, the entry or the lair
+function Field.scatter(f, count)
+    f.pickups = {}
+    if not count or count <= 0 then return f.pickups end
+    local rng = love.math.newRandomGenerator((f.seed or 0) * 3 + 104723)
+    local open = {}
+    for y = 1, f.h do
+        for x = 1, f.w do
+            if Field.walkable(f, x, y) then open[#open + 1] = { x, y } end
+        end
+    end
+    local keep = { f.entry, f.lair }
+    for _, s in ipairs(f.spots) do keep[#keep + 1] = { s.x, s.y } end
+    local function clear(x, y)
+        for _, k in ipairs(keep) do
+            if k and (k[1] - x) ^ 2 + (k[2] - y) ^ 2 < Field.PICKUP_CLEAR ^ 2 then return false end
+        end
+        for _, p in ipairs(f.pickups) do
+            if (p.x - x) ^ 2 + (p.y - y) ^ 2 < Field.PICKUP_GAP ^ 2 then return false end
+        end
+        return true
+    end
+    for _ = 1, count * 40 do
+        if #f.pickups >= count or #open == 0 then break end
+        local t = open[rng:random(1, #open)]
+        if clear(t[1], t[2]) then f.pickups[#f.pickups + 1] = { x = t[1], y = t[2] } end
+    end
+    return f.pickups
 end
 
 -- Is the hidden fodder roll live on this tile? Not in a safe zone (entry, camp, merchant, lair: the lair
@@ -851,7 +894,7 @@ function Field.authored(layout)
     local f = { biome = layout.biome or "forest", recipeIndex = 1, seed = 0, w = w, h = h, authored = true,
         standIn = false, stepsPerFight = math.huge, recipe = { walk = { 0, math.huge } },
         tiles = {}, zones = { { id = 1, x = w / 2, y = h / 2, r = math.max(w, h), kind = "main" } },
-        edges = {}, zoneAt = {}, spots = {}, roamers = {}, safe = { [1] = true }, attempts = 1 }
+        edges = {}, zoneAt = {}, spots = {}, roamers = {}, pickups = {}, safe = { [1] = true }, attempts = 1 }
     local CODE = { ["#"] = wall, ["."] = Field.T.GROUND, [","] = Field.T.PATH, ["~"] = Field.T.WATER,
         ["="] = Field.T.BRIDGE }
     for y = 1, h do

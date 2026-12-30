@@ -791,8 +791,13 @@ function Delve.battleOpts(run, node, player, cb)
         opts.encounter = enc
     end
     -- THE HAUL (Delve.HAUL): on a copy of the encounter for the same reason as the quests' mods above.
+    -- A FIELD'S HIDDEN FIGHT PAYS NO HAUL (2026-12-29, the author: "fights are paying too much"). The haul
+    -- was priced for a door floor of three rooms; a field deals a hidden fight every forty-odd steps, so
+    -- the same guarantee there was a dozen pieces a floor before the elite. Those fights take the ordinary
+    -- roll instead (Spoils.rollLoot's chance of a piece, and of a second); elites and the boss keep it, and
+    -- the floor's steady trickle is the pickups lying on it (Field.scatter).
     if opts.encounter then
-        local spec = Delve.haulSpec(node.kind, run.floor, run.step)
+        local spec = (not node.fodder) and Delve.haulSpec(node.kind, run.floor, run.step) or nil
         local enc = {}
         for k, v in pairs(opts.encounter) do enc[k] = v end
         enc.haul = spec

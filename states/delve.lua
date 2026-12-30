@@ -745,6 +745,14 @@ local function openLairStair(r)
     })
 end
 
+-- THE CUT TO A FIGHT (ui/battle_transition.lua): a field's fight opens behind a half-second flash-and-close
+-- rather than on the frame it was met. The walk freezes and input waits while it plays; the battle opens
+-- on its last, fully black frame (dv.update).
+local BattleTransition = require("ui.battle_transition")
+local function cutToFight(node)
+    dv.transition = { fx = BattleTransition.new(node.kind), node = node }
+end
+
 -- Act on the spot under the leader (E, Space, Enter, the pad's A, or a press on the prompt).
 local function fieldAct()
     local r = run()
@@ -757,7 +765,7 @@ local function fieldAct()
     local w = FieldRun.walk(r)
     local k = node.kind
     r.room = node
-    if k == "companion" or k == "fight" or k == "elite" or k == "boss" then save() return fight(node) end
+    if k == "companion" or k == "fight" or k == "elite" or k == "boss" then save() return cutToFight(node) end
     if k == "event" then
         Walk.clear(w, node.spot)
         save()
@@ -786,6 +794,10 @@ local function fieldStep(dt)
     if not w then return end
     local ix, iy = dv.fieldView:input()
     for _, e in ipairs(Walk.update(w, math.min(dt, 1 / 20), ix, iy)) do
+        if e.type == "pickup" then
+            say(FieldRun.pickup(dv.player, r, e.index))
+            save()
+        end
         local node
         if e.type == "fodder" then node = FieldRun.fodderNode(r)
         elseif e.type == "roamer" then node = FieldRun.roamerNode(r, e.index) end
@@ -793,7 +805,7 @@ local function fieldStep(dt)
             dv.fieldView.stick = nil
             r.room = node
             save()
-            return fight(node)
+            return cutToFight(node)
         end
     end
 end
@@ -844,6 +856,7 @@ function dv.enter(self, args)
         dv.focus = nil
         dv.act0 = args.act0 -- { run, hooks } for Act 0's floor; nil for the rift
     end
+    dv.transition = nil
     dv.tray = dv.tray or dv.newTray()
     dv.fieldView = dv.fieldView or FieldView.new()
     dv.fieldView.stick = nil
@@ -872,6 +885,14 @@ function dv.enter(self, args)
 end
 
 function dv.update(dt)
+    if dv.transition then
+        if dv.transition.fx:update(dt) then
+            local node = dv.transition.node
+            dv.transition = nil
+            fight(node)
+        end
+        return
+    end
     if dv.panel and dv.panel.update then dv.panel:update(dt) end
     if fieldOn() and not dv.panel and not require("models.conversation").isActive() then fieldStep(dt) end
     -- ACT 0'S FORK LINE: the first time two doors stand side by side, Rowan says the other one waits.
@@ -1199,7 +1220,7 @@ local function homeFocus(list)
 end
 dv.homeFocus = homeFocus
 
-function dv.draw()
+local function drawDelve()
     local r = run()
     Theme.drawMount(W, H)
     if not r then
@@ -1219,7 +1240,7 @@ function dv.draw()
         -- THE FIELD: the ground fills the screen, the frame draws over it on a dark band.
         local w = FieldRun.walk(r)
         dv.fieldView:draw(FieldRun.field(r), w, {
-            action = not dv.panel and FieldRun.action(r) or nil, bossDown = r.field.bossDown })
+            action = not dv.panel and not dv.transition and FieldRun.action(r) or nil, bossDown = r.field.bossDown })
         love.graphics.setColor(0, 0, 0, 0.55)
         love.graphics.rectangle("fill", 0, 0, W, 90)
         drawTopBar(r, hotKind, focusKind)
@@ -1296,6 +1317,12 @@ function dv.draw()
     if dv.panel then dv.panel:draw() end
 end
 
+-- Every branch above returns on its own; the cut to a fight draws over whichever one ran.
+function dv.draw()
+    drawDelve()
+    if dv.transition then dv.transition.fx:draw() end
+end
+
 function dv.mousemoved(x, y, dx, dy)
     if dv.fieldView then dv.fieldView:mousemoved(x, y) end
     if dv.panel and dv.panel.mousemoved then return dv.panel:mousemoved(x, y, dx, dy) end
@@ -1316,6 +1343,7 @@ function dv.textinput(t)
 end
 
 function dv.mousepressed(x, y, button)
+    if dv.transition then return end
     if dv.panel then return dv.panel:mousepressed(x, y, button) end
     local r = run()
     if button ~= 1 or not r then return end
@@ -1342,6 +1370,7 @@ local function moveFocus(d)
 end
 
 function dv.keypressed(key)
+    if dv.transition then return end
     if dv.panel then return dv.panel:keypressed(key) end
     if not run() then return end
     if fieldOn() then
@@ -1358,6 +1387,7 @@ function dv.keypressed(key)
 end
 
 function dv.gamepadpressed(joystick, button)
+    if dv.transition then return end
     if dv.panel then return dv.panel:gamepadpressed(joystick, button) end
     if not run() then return end
     if fieldOn() then

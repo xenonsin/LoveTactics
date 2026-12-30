@@ -60,6 +60,12 @@ What a floor holds:
 - A reward at every dead-end branch: a chest, a "?", a shrine. Some floors have a merchant.
 - Elites patrolling main zones, and the boss in the lair.
 - The run's stranger (`Delve.dealCompanion`) waits at the first "?" on the floors of its circle.
+- About twelve **resource pickups** lying on open ground (`Field.scatter`), taken by walking over them:
+  a purse, a stack of the floor's forging stock (Iron Scrap to floor 5, Steel to 10, then Mythril), or a
+  healing or mana draught (`FieldRun.pickupRoll`). They are drawn as a small pale glint. They come off a
+  generator of their own, after the floor is final, so re-counting them never moves a tile or a spot.
+  Added 2026-12-29 because the walk between the dead ends was empty: the rewards keep the branches, the
+  pickups fill the line between them.
 
 A roll that fails its checks (every spot reachable, the walk to the lair inside its band) re-rolls on a
 new seed, up to twelve times. `tests/field_spec.lua` holds all fifteen floors over several seeds.
@@ -70,6 +76,20 @@ new seed, up to twelve times. `tests/field_spec.lua` holds all fifteen floors ov
   merchant, the lair). It fires a fodder fight every `stepsPerFight` tiles on average, never sooner than
   45% of it. The lantern in the corner reads "Quiet", "Restless" or "Something near", and that is the
   roll's only tell.
+- **What a hidden fight pays** (2026-12-29, the author: "fights are paying too much"). The guaranteed
+  haul (`Delve.HAUL`, two to four pieces) was priced for a door floor of three rooms; a field deals a
+  hidden fight every forty-odd steps, so it is off for them (`node.fodder`) and they take the ordinary
+  chance roll. Elites and the boss keep the haul.
+- **The cut to a fight** (2026-12-29, the author: "a transition vfx similar to pokemon but a bit faster").
+  `ui/battle_transition.lua`: two quick pulses toward black (never white: "don't flash white"), then
+  black closes over the field, and the battle opens on the black. 0.55 s end to end, because a field
+  deals a fight every forty-odd steps. A hidden fight closes in alternating bands; an elite or the boss
+  pulses blood-dark and closes in a clock sweep. The walk
+  freezes and input waits while it plays.
+- **The roll is a roll.** Each hidden fight's id carries a counter, and the hash it seeded from is
+  affine, so the first build walked a fixed stride through the pool: one or two fights a floor, all of
+  them the same. Seeds built from a counter now go through `Seed.scramble`, which squares. Discarding
+  draws does not fix it, because a Lehmer step is affine too. `tests/field_pickup_spec.lua`.
 - **Roamers.** An elite or the boss patrols its zone. It gives chase when it sees the company, unless the
   company stands on safe ground (the boss's own lair is not safe from the boss). A chaser is slower than
   the leader, so a chase can be outrun, and it turns back past its leash.

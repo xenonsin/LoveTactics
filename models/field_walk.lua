@@ -17,6 +17,7 @@ Walk.SPACING = 1.15       -- tiles between one follower and the next on the trai
 Walk.FOLLOWERS = 3
 Walk.TALK = 1.4           -- how close the leader must be to a spot to act on it
 Walk.CONTACT = 0.85       -- how close a roamer must come to start its fight
+Walk.PICK = 0.75          -- how close the leader must pass to a pickup to take it
 Walk.GRACE = 1.6          -- seconds after a fight with no contact and no roll
 -- Roamers: a patrol pace, a chase pace slower than the leader (so a chase can be outrun), how far they
 -- see, and how far from home they will follow before turning back.
@@ -62,6 +63,7 @@ function Walk.new(f, opts)
     w.trail = {}
     for i = 1, Walk.FOLLOWERS * 6 do w.trail[i] = { w.x, w.y } end
     w.cleared = opts.cleared or {}
+    w.picked = opts.picked or {}
     w.beaten = opts.beaten or {}
     w.meter = opts.meter or 0
     w.next = opts.next or rollNext(w)
@@ -83,7 +85,8 @@ end
 function Walk.snapshot(w)
     local explored = {}
     for k, v in pairs(w.explored) do explored[k] = v end
-    return { at = { w.x, w.y }, cleared = w.cleared, beaten = w.beaten, meter = w.meter, next = w.next, explored = explored }
+    return { at = { w.x, w.y }, cleared = w.cleared, picked = w.picked, beaten = w.beaten, meter = w.meter, next = w.next,
+        explored = explored }
 end
 
 -- The coarse map of where the company has been (for the corner map): cells of 4x4 tiles.
@@ -254,6 +257,17 @@ function Walk.update(w, dt, ix, iy)
             w.next = rollNext(w)
             w.grace = Walk.GRACE
             events[#events + 1] = { type = "fodder" }
+        end
+    end
+
+    -- the pickups (Field.scatter): taken by walking over them, once a visit
+    for i, p in ipairs(f.pickups or {}) do
+        if not w.picked[i] then
+            local dx, dy = p.x + 0.5 - w.x, p.y + 0.5 - w.y
+            if dx * dx + dy * dy <= Walk.PICK * Walk.PICK then
+                w.picked[i] = true
+                events[#events + 1] = { type = "pickup", index = i }
+            end
         end
     end
 

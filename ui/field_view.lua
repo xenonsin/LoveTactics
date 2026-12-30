@@ -34,6 +34,8 @@ FieldView.SPOT = { stair = "ece4d4", camp = "e0724f", chest = "d4ba72", shrine =
     merchant = "3d9b61", companion = "f0d79a",
     -- an authored map's rooms (Act 0), named by the room kind rather than the spot kind
     treasure = "d4ba72", rest = "e0724f", fight = "d0623c", boss = "c8323a" }
+-- A pickup's glint: paler and cooler than the chest's gold, so a find on the ground never reads as a chest.
+FieldView.PICKUP = "f4eec0"
 
 local rgbCache = {}
 local function rgb(hex)
@@ -206,6 +208,23 @@ function FieldView:draw(f, w, opts)
                 g.circle("fill", cx, cy, T * 0.5)
             else
                 g.polygon("fill", cx, cy - T * 0.55, cx + T * 0.5, cy, cx, cy + T * 0.55, cx - T * 0.5, cy)
+            end
+        end
+    end
+    -- the pickups (Field.scatter): a small four-point glint, breathing, gone once taken. Smaller than any
+    -- spot and drawn under the roamers, so it reads as something lying on the ground, not a place to stop.
+    local now = love.timer and love.timer.getTime() or 0
+    for i, p in ipairs(f.pickups or {}) do
+        if not (w.picked and w.picked[i]) then
+            local cx, cy = at(p.x + 0.5, p.y + 0.5)
+            if cx > -T and cx < W + T and cy > -T and cy < H + T then
+                local pulse = 0.75 + 0.25 * math.sin(now * 3 + i * 1.7)
+                local a, b = T * 0.42 * pulse, T * 0.12
+                g.setColor(0, 0, 0, 0.35)
+                g.circle("fill", cx, cy + 3, T * 0.22)
+                g.setColor(rgb(FieldView.PICKUP))
+                g.polygon("fill", cx, cy - a, cx + b, cy - b, cx + a, cy, cx + b, cy + b, cx, cy + a,
+                    cx - b, cy + b, cx - a, cy, cx - b, cy - b)
             end
         end
     end

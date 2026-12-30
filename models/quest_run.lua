@@ -114,6 +114,15 @@ local function hash(s)
     return h
 end
 
+-- A generator for one node, its seed SCRAMBLED first (Seed.scramble). djb2 is affine in its last character,
+-- so `..._fodder7` and `..._fodder8` hash one apart, and the free-roam field's hidden fights all picked the
+-- same one or two entries out of a fifteen-fight pool (2026-12-29: "the only random encounters are
+-- exploding shrooms"). Discarding draws does not help -- a Lehmer step is affine too, so it only changes the
+-- stride. See the memory note on linear hashes: an id with a counter in it is not a roll.
+local function nodeRandom(seed)
+    return Combat.newRandom(require("models.seed").scramble(seed))
+end
+
 function QuestRun.ctx(run)
     local sin = QuestRun.sin(run)
     local d = tierRun(run)
@@ -170,7 +179,7 @@ function QuestRun.encounterFor(run, node)
     if kind ~= "fight" and kind ~= "elite" then return nil end
     local list, ctx = QuestRun.candidates(run, kind)
     if #list == 0 and kind == "elite" then list, ctx = QuestRun.candidates(run, "fight") end
-    local rng = Combat.newRandom((run.seed % 1000003) * 7919 + hash(node.id))
+    local rng = nodeRandom((run.seed % 1000003) * 7919 + hash(node.id))
     for _ = 1, #list do
         local total = 0
         for _, e in ipairs(list) do total = total + e.weight end
@@ -217,7 +226,7 @@ QuestRun.UNKNOWN_WEIGHTS = { scene = 60, fight = 50, treasure = 30, merchant = 2
 function QuestRun.unknownAs(run, node)
     if node.as then return node.as end
     local scenes = require("models.stop").events(QuestRun.ctx(run))
-    local rng = Combat.newRandom((run.seed % 1000003) * 104729 + hash(node.id))
+    local rng = nodeRandom((run.seed % 1000003) * 104729 + hash(node.id))
     local order = { "scene", "fight", "treasure", "merchant" }
     local total = 0
     for _, k in ipairs(order) do

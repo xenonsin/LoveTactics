@@ -61,7 +61,7 @@ function FieldRun.walk(run)
     local c = cache[run]
     if not c.walk then
         local s = run.field.walk or {}
-        c.walk = Walk.new(f, { seed = run.field.seed, at = s.at, cleared = s.cleared, beaten = s.beaten,
+        c.walk = Walk.new(f, { seed = run.field.seed, at = s.at, cleared = s.cleared, picked = s.picked, beaten = s.beaten,
             meter = s.meter, next = s.next, explored = s.explored })
     end
     return c.walk
@@ -212,6 +212,60 @@ function FieldRun.action(run)
         end
     end
     return nil
+end
+
+-- WHAT A PICKUP HOLDS (Field.scatter places them; the walk takes them). Rolled off the floor's seed and the
+-- pickup's index, so a resumed walk and a fresh one agree, and paid where every find goes (Player.stow:
+-- the bag underground). Small on purpose: a hidden fight's roll is the bigger find, and these are what
+-- keep the walk between the rewards from being empty.
+--   gold       a purse, growing with the floor
+--   material   forging stock of the floor's tier (Iron Scrap, then Steel, then Mythril)
+--   draught    a healing or a mana potion
+FieldRun.PICKUP_SHARES = { { "gold", 45 }, { "material", 35 }, { "draught", 20 } }
+FieldRun.PICKUP_STOCK = { { 5, "material_iron_scrap" }, { 10, "material_steel_ingot" }, { 15, "material_mythril" } }
+FieldRun.PICKUP_DRAUGHTS = { "consumable_healing_potion", "consumable_mana_potion" }
+
+function FieldRun.pickupRoll(run, index)
+    local st = run.field
+    -- Scrambled, never a bare counter: an affine seed walks a fixed stride (Seed.scramble's header).
+    local rng = require("models.combat").newRandom(
+        require("models.seed").scramble(require("models.seed").mix(st.seed or 0, st.floor or 0, index)))
+    local F = math.max(1, st.floor or 1)
+    local total, roll = 0, nil
+    for _, e in ipairs(FieldRun.PICKUP_SHARES) do total = total + e[2] end
+    roll = rng(total)
+    local kind = FieldRun.PICKUP_SHARES[#FieldRun.PICKUP_SHARES][1]
+    for _, e in ipairs(FieldRun.PICKUP_SHARES) do
+        if roll <= e[2] then kind = e[1] break end
+        roll = roll - e[2]
+    end
+    if kind == "gold" then return { kind = "gold", amount = 4 + 2 * F + rng(4 + 2 * F) } end
+    if kind == "material" then
+        local id = FieldRun.PICKUP_STOCK[#FieldRun.PICKUP_STOCK][2]
+        for _, e in ipairs(FieldRun.PICKUP_STOCK) do if F <= e[1] then id = e[2] break end end
+        return { kind = "material", id = id, amount = rng(2) }
+    end
+    return { kind = "draught", id = FieldRun.PICKUP_DRAUGHTS[rng(#FieldRun.PICKUP_DRAUGHTS)], amount = 1 }
+end
+
+-- Take pickup `index`: pay it and say what it was.
+function FieldRun.pickup(player, run, index)
+    local got = FieldRun.pickupRoll(run, index)
+    local Item = require("models.item")
+    if got.kind == "gold" then
+        player.gold = (player.gold or 0) + got.amount
+        return ("Found %d gold."):format(got.amount)
+    end
+    if got.kind == "material" then
+        local Player = require("models.player")
+        Player.addMaterial(player, got.id, got.amount)
+        local def = require("models.material").get(got.id)
+        local name = def and def.name or got.id
+        return got.amount > 1 and ("Found %s x%d."):format(name, got.amount) or ("Found %s."):format(name)
+    end
+    local Player = require("models.player")
+    local item = Player.grantItem(player, got.id)
+    return ("Found a %s."):format(item and item.name or (Item.defs and Item.defs[got.id] and Item.defs[got.id].name) or got.id)
 end
 
 FieldRun.LABEL = { boss = "Face the Champion", treasure = "Open the chest", fight = "Step in", rest = "Make camp",

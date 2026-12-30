@@ -240,7 +240,12 @@ function Character.spriteOf(char)
             local skin = item.wearerSkin
             if type(skin) == "string" and skin ~= "" then
                 local variant = base:gsub("%.png$", "_" .. skin .. ".png")
-                if variant ~= base and Sprite.exists(variant) then return Sprite.load(variant) end
+                if variant ~= base then
+                    if Sprite.exists(variant) then return Sprite.load(variant) end
+                    -- The debug web bundle ships no composed skins and bakes them here instead.
+                    local baked = require("models.skin_bake").variant(base, skin)
+                    if baked then return baked end
+                end
             end
         end
     end
