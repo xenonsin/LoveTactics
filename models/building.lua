@@ -236,7 +236,9 @@ function Building.list(playerOrPrestige, opts)
         local bx, by, bw, bh = Scale.fromAuthored(def.x, def.y, def.w, def.h)
         list[#list + 1] = {
             id = id,
-            name = def.name,
+            -- In the free-roam town a house is named for its keeper's job ("Blacksmith", not "The
+            -- Bastion"; models/keeper.lua). The house id underneath is unchanged.
+            name = (require("models.offer").FIELD_TOWN and require("models.keeper").jobOf(id)) or def.name,
             order = def.order or 0,
             x = bx,
             y = by,

@@ -32,14 +32,11 @@ House.BAR_H = 72
 local BACK = { x = 0, y = 0, w = 72, h = 72 }
 local TAB_PAD = 28
 
--- The short name a room goes by on a tab and on its house's card (states/hub.lua reads this too).
--- Who keeps each house, by building id: the bar's lead word in the free-roam town (models/offer.lua's
--- FIELD_TOWN), named for what the keeper does there now.
-House.KEEPER_ROLE = {
-    bastion = "Smith", cathedral = "Priest", undercroft = "Merchant", alchemist = "Reader",
-    hunters_lodge = "Host", arcanum = "Scholar", colosseum = "Arena Master",
-}
+-- Who keeps each house, by building id: in the free-roam town the card and this sheet are named for the
+-- keeper's job (models/keeper.lua owns the list; this is the same table).
+House.KEEPER_ROLE = require("models.keeper").JOB
 
+-- The short name a room goes by on a tab and on its house's card (states/hub.lua reads this too).
 House.ROOM_LABEL = {
     shelf = "Shelf", counter = "Market", forge = "Forge", mend = "Mend", lift = "Lift", bless = "Bless", read = "Read a find",
     supper = "Supper", hire = "Hire", bestiary = "Bestiary", study = "Study", duel = "Duel",

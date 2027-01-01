@@ -131,6 +131,18 @@ GATES.broken = function(player)
     return player ~= nil and #require("models.player").brokenKit(player) > 0
 end
 
+-- THE COMPANY HAS MET THE THING THIS ROOM WORKS ON (models/keeper.lua): a one-way fact on the save --
+-- salvage, a broken piece, a blessed piece, an elite put down, an ability found, a Stray Delver saved.
+-- The free-roam town's keepers open on these.
+GATES.noticed = function(player, fact)
+    return require("models.keeper").noticed(player, fact)
+end
+
+-- THE DEEPEST FREE-ROAM FLOOR WHOSE BOSS HAS FALLEN is at least `need` (models/field_run.lua).
+GATES.floorBeaten = function(player, need)
+    return ((player and player.fieldBeaten) or 0) >= need
+end
+
 -- THE ROOM HAS BEEN ADMITTED BY THE CITY SCHEDULE (Offer.SCHEDULE, below). `gate = { city = "<house>.<answer>" }`
 -- -- the value names the room's line in the schedule, which is where its trip, its event and its slot
 -- all live, so a blueprint carries one word and the trip table is in one place.
@@ -412,17 +424,24 @@ end
 -- blessed items"). Every house's SHELF is shut, and every other room -- the forge, the rites, the reading,
 -- the mending, the town counter, the hiring desk -- stands open from the first morning, with no trip
 -- schedule. Off, the schedule and the shelves come back as they were.
+--
+-- ...AND EACH KEEPER WAITS FOR SOMETHING TO BRING THEM (2026-12-31, the author: "they should also be
+-- locked until the player finds something to interact with them"). A room opens on the object it works
+-- on -- the forge on salvage or a broken piece, the reading on a sealed find -- as models/keeper.lua's
+-- Keeper.GATE lists, and the card reads the keeper's job rather than the house's name.
 Offer.FIELD_TOWN = true
 
-function Offer.fieldTownOpen(offer)
-    return offer.answer ~= "shelf"
+function Offer.fieldTownOpen(player, offer, vendorId)
+    if offer.answer == "shelf" then return false end
+    local gate = require("models.keeper").GATE[offer.answer]
+    return gate == nil or Offer.open(player, gate, vendorId)
 end
 
 function Offer.list(player, building)
     local out = {}
     for _, offer in ipairs((building and building.offers) or {}) do
         local open
-        if Offer.FIELD_TOWN then open = Offer.fieldTownOpen(offer)
+        if Offer.FIELD_TOWN then open = Offer.fieldTownOpen(player, offer, building.vendor)
         else open = Offer.open(player, offer.gate, building.vendor) end
         out[#out + 1] = {
             answer = offer.answer,
@@ -488,9 +507,11 @@ end
 function Offer.any(player, building)
     local offers = (building and building.offers) or {}
     if #offers == 0 then return true end
-    -- In the free-roam town every house with a service stands on the plaza.
+    -- In the free-roam town a house stands on the plaza once its keeper has something to work on.
     if Offer.FIELD_TOWN then
-        for _, offer in ipairs(offers) do if Offer.fieldTownOpen(offer) then return true end end
+        for _, offer in ipairs(offers) do
+            if Offer.fieldTownOpen(player, offer, building.vendor) then return true end
+        end
         return false
     end
     for _, offer in ipairs(offers) do

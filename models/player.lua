@@ -343,6 +343,13 @@ function Player.grantItem(player, itemId, level)
         local rng = require("models.combat").newRandom(((player.seed or 1) % 1000003) * 7919 + player.findRolls * 104729)
         require("models.blessing").maybeBless(item, rng)
     end
+    -- What the town's keepers open on (models/keeper.lua): a blessed find for the Priest's Bless, an
+    -- ability found in the rift for the Scholar's Study. Stamped only on a live run.
+    if item then
+        local Keeper = require("models.keeper")
+        if require("models.blessing").isBlessed(item) then Keeper.noticeFind(player, "blessed") end
+        if item.type == "ability" then Keeper.noticeFind(player, "ability") end
+    end
     Player.stow(player, item)
     -- Unseen until looked at: the Armory dots it so a reward found mid-quest is still findable in a
     -- sixty-row stash an hour later. See Player.markNew.
@@ -1116,6 +1123,8 @@ function Player.addMaterial(player, id, amount)
     local Material = require("models.material") -- lazily, beside the descent require below
     local left = math.max(0, math.floor(amount or 0))
     if left <= 0 or not Material.get(id) then return 0 end
+    -- Forging stock found underground opens the Blacksmith (models/keeper.lua). Coin is not stock.
+    if id ~= Material.GOLD then require("models.keeper").noticeFind(player, "salvage") end
     local toPack = Player.findsToPack(player)
     local list
     if toPack then

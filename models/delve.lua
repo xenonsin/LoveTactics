@@ -824,6 +824,8 @@ function Delve.won(player, run, spoils, fallen, tally)
     end
     QuestRun.grant(player, Delve.view(run), spoils)
     require("models.gate").markWon(d)
+    -- A Stray Delver walked out alive: the Innkeeper's hiring desk opens on it (models/keeper.lua).
+    if spoils and spoils.delvers and spoils.delvers[1] then require("models.keeper").notice(player, "delver") end
     -- The run's quests read the win: the marked fight's errand, an elite room toward the elites goal, and
     -- the company's deeds (`tally`, Class.companyTally) toward a deed goal.
     local room = run.room
@@ -848,6 +850,8 @@ end
 -- The relic an elite room pays (approved: relic-elite). Dealt onto the run's relic state as an offer the
 -- screen opens; nil when relics are parked.
 function Delve.eliteRelic(player, run, node)
+    -- The first elite put down opens the Scholar's bestiary in town (models/keeper.lua).
+    require("models.keeper").notice(player, "elite")
     local Relic = require("models.relic")
     local state = Relic.stateOf(player.descentRun)
     -- Keyed by the room rather than the floor: every elite room pays, not one a floor.

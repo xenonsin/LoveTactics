@@ -111,8 +111,24 @@ new seed, up to twelve times. `tests/field_spec.lua` holds all fifteen floors ov
 
 ## The town
 
-- `Offer.FIELD_TOWN` shuts every house's shelf and opens every other room from the first morning, with no
-  trip schedule: the forge, the rites, the reading, the mending, the town counter and the hiring desk.
+- `Offer.FIELD_TOWN` shuts every house's shelf and drops the trip schedule. Each house is named for its
+  keeper's job, and each room opens the first time the company finds what it works on (2026-12-31,
+  `models/keeper.lua`). A card stays a locked plate until one of its rooms is open. The house ids
+  underneath are unchanged.
+
+  | Card (house) | Room | Opens on |
+  |---|---|---|
+  | Blacksmith (Bastion) | Forge | forging stock found underground, or a piece worn through |
+  | Priest (Cathedral) | Mend · Lift · Bless | an injury · a cursed piece · a blessed find |
+  | Merchant (Undercroft) | Market | the first counted trip home |
+  | Appraiser (Crucible) | Read a find | a sealed find |
+  | Innkeeper (Hunter's Lodge) | Supper · Hire | floor 1's boss · a Stray Delver saved, or floor 1's boss |
+  | Scholar (Arcanum) | Bestiary · Study | an elite put down · an ability found underground |
+  | Arena Master (Colosseum) | Duel | floor 1's boss |
+
+  A find counts only on a live run (`player.descentRun`), so Act 0's chests open nothing. Each fact is a
+  one-way flag in `player.flags` (`keeper_<fact>`). No line announces a card when it opens: the plaza
+  coaches nothing. `tests/keeper_spec.lua` holds it.
 - `Market.FIELD_TOWN` stands the thirteen starter weapons on the market's standing rack beside the
   draughts, for every company. It bands the three rolled wares on the company's highest level instead of
   its depth, and no quest count shuts a ware.
@@ -149,6 +165,6 @@ holds it.
 
 - The merchant's level is read as the roster's highest level. The author has not confirmed this reading.
 - In the tray's chips, a long "X, the Knight" title is cut off with an ellipsis.
-- Each house sheet now leads with its keeper's role ("Smith", then "The Bastion"; `House.KEEPER_ROLE`), and
-  its tabs are the services. The rooms under the tabs are still the existing panels, each inside its own
+- Each house sheet is titled with its keeper's job ("Blacksmith"; `Keeper.JOB`), and its tabs are the
+  services. The rooms under the tabs are still the existing panels, each inside its own
   box, rather than the canvas's single right-hand column.

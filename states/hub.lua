@@ -543,8 +543,8 @@ function hub.openCounter(building)
     Counter.visit(hub.player, building, function(visit)
         local sheet = House.new({
             visit = visit,
-            title = building.name,
-            role = Offer.FIELD_TOWN and House.KEEPER_ROLE[building.id or building.vendor] or nil,
+            -- In the free-roam town the sheet is the keeper's, named for the job (models/keeper.lua).
+            title = (Offer.FIELD_TOWN and House.KEEPER_ROLE[building.id or building.vendor]) or building.name,
             player = hub.player,
             makeRoom = function(room, onClose, embedded)
                 return newPanel(room.panel, room.vendor, nil, onClose, embedded)
