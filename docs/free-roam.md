@@ -79,7 +79,11 @@ new seed, up to twelve times. `tests/field_spec.lua` holds all fifteen floors ov
 - **What a hidden fight pays** (2026-12-29, the author: "fights are paying too much"). The guaranteed
   haul (`Delve.HAUL`, two to four pieces) was priced for a door floor of three rooms; a field deals a
   hidden fight every forty-odd steps, so it is off for them (`node.fodder`) and they take the ordinary
-  chance roll. Elites and the boss keep the haul.
+  chance roll. Elites and the boss keep the haul. **But every fight pays at least one piece that is not a
+  resource** (2026-12-31, the author: "fights should drop at least one item that isn't resources"): when
+  the chance roll deals nothing, or only a draught or stock, `Spoils.rollLoot` draws one more with
+  consumables and materials passed over -- the bodies' lists first, then the party's class shelves, never a
+  body's standout (which stays a chase). `tests/spoils_spec.lua`.
 - **The cut to a fight** (2026-12-29, the author: "a transition vfx similar to pokemon but a bit faster").
   `ui/battle_transition.lua`: two quick pulses toward black (never white: "don't flash white"), then
   black closes over the field, and the battle opens on the black. 0.55 s end to end, because a field

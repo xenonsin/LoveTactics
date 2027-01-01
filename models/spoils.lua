@@ -907,7 +907,7 @@ Spoils.PRIZE_CHANCE = 0.4
 -- however a body carries it) and RANK AS RARITY (a rank is picked off the band the way slotDrawer picks
 -- one, so a body's deep piece stays the rare one -- docs/drops.md). What the company does not hold comes
 -- first; only when every listed piece is held does a body repeat itself.
-local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel, classes, band)
+local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel, classes, band, keep, noPrize)
     local broken = brokenHeadsIn(enemyUnits)
     local lo, hi, centre = Spoils.rankBand({ floorLevel = floorLevel, day = day or 1, kind = kind or "combat" })
     -- `band` ({ lo, hi }, the delve's haul): an explicit rank window in place of the floor-level ramp.
@@ -935,6 +935,8 @@ local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel,
     local function add(id, fromUnit)
         local def = Item.defs[id]
         if not def or def.bound or def.noSteal or seen[id] then return end
+        -- `keep` (a predicate on the id): the guaranteed piece's draw, which passes resources over.
+        if keep and not keep(id, def) then return end
         if def.onlyWhenBroken and not (fromUnit and broken[def.onlyWhenBroken]) then return end
         if gated then
             local d = rankOf(id, def)
@@ -1002,7 +1004,8 @@ local function dropsOnlyDrawer(enemyUnits, player, extra, day, kind, floorLevel,
         if not gated then return pick(poolOf(nil, fresh)) end
         for r = rank, lo, -1 do
             local id = pick(poolOf(r, fresh))
-            if id and not (prize[id] and rnd() >= Spoils.PRIZE_CHANCE) then return id end
+            -- `noPrize`: the guaranteed piece's draw never lands on a standout, which stays a chase.
+            if id and not (prize[id] and (noPrize or rnd() >= Spoils.PRIZE_CHANCE)) then return id end
         end
         return nil
     end
@@ -1057,7 +1060,38 @@ local function rollLoot(day, kind, override, enemyUnits, scale, floorLevel, play
     if rnd() < math.min(0.80, (elite and 0.45 or 0.18) * bump) then
         local id = fill(); if id then out[#out + 1] = id end
     end
+    -- EVERY FIGHT PAYS ONE PIECE THAT IS NOT A RESOURCE (2026-12-31, the author: "fights should drop at
+    -- least one item that isn't resources"). When the chance rolls above came up empty, or dealt only a
+    -- draught or stock, one piece is drawn with resources passed over: off the bodies' lists first, so the
+    -- bestiary still decides what drops where it can, then off the party's own class shelves -- the haul's
+    -- pool -- because most creatures carry nothing droppable (their kit is bound organs). The haul branch
+    -- above needs no guard: every piece it draws is a body's list or a class shelf's gear already. A body's
+    -- standout (Spoils.PRIZE_CHANCE) is passed over here: a guarantee that could deal it would turn the
+    -- chase into a wage.
+    local hasPiece = false
+    for _, id in ipairs(out) do
+        if not Spoils.isResource(id) then hasPiece = true; break end
+    end
+    if not hasPiece then
+        local keep = function(id) return not Spoils.isResource(id) end
+        local id = dropsOnlyDrawer(enemyUnits, player, nil, day, kind, floorLevel, nil, nil, keep, true)()
+        if not id then
+            local classes = Spoils.partyClasses(player)
+            if next(classes) then
+                id = dropsOnlyDrawer(enemyUnits, player, nil, day, kind, floorLevel, classes, nil, keep, true)()
+            end
+        end
+        if id then out[#out + 1] = id end
+    end
     return out
+end
+
+-- A RESOURCE is what is spent rather than worn: a consumable (a draught) or a material (forging stock,
+-- the coin). The pickups deal these; the guaranteed piece a fight pays (rollLoot) is never one.
+function Spoils.isResource(id)
+    local def = Item.defs[id]
+    if not def then return true end
+    return def.type == "consumable" or def.type == "material"
 end
 
 -- The classes of the company walking the run (Descent.party), as a set -- the shelves a haul draws from

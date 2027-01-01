@@ -983,4 +983,31 @@ return {
                 .. string.format("%.2f vs %.2f", husk, deep))
         end,
     },
+    {
+        -- 2026-12-31, the author: "fights should drop at least one item that isn't resources". The hard
+        -- case is a creature: its kit is bound organs and its list may be empty, so the piece has to come
+        -- off the party's own shelves. Nothing here may be a draught or stock.
+        name = "every fight pays a piece that is not a resource, even against a body with nothing to drop",
+        fn = function()
+            local undo = withDrops("character_adder", {})
+            local ok, err = pcall(function()
+                local player = { roster = { Character.instantiate("character_adv_knight") }, stash = {} }
+                local units = realRoster("character_adder", 2)
+                for floorLevel = 1, 15, 7 do
+                    for _ = 1, 150 do
+                        local loot = Spoils.roll({ enemyUnits = units, day = 1, floorLevel = floorLevel,
+                            player = player }).loot
+                        local piece
+                        for _, id in ipairs(loot) do
+                            if not Spoils.isResource(id) then piece = id end
+                        end
+                        assert(piece, "a fight on floor level " .. floorLevel .. " paid no piece: {"
+                            .. table.concat(loot, ", ") .. "}")
+                    end
+                end
+            end)
+            undo()
+            assert(ok, err)
+        end,
+    },
 }
