@@ -82,7 +82,28 @@ local MAX_SIZE, MIN_SIZE, ROWS = 22, 15, 2
 -- reserved and the bust is not drawn; the name plate still says who is talking.
 SpeechBox.NARROW = 400
 
-function SpeechBox.bustLeft(x, w)
+-- A SHORT BOX IS ONE ROW OF THREE COLUMNS. The battle's mentor speaks from the strip under the board
+-- (states/battle.speechRect), which is about sixty pixels tall: no room for a plate straddling the top
+-- edge (it would sit on the board's last row, over the HP bars standing there), a bust rising out of
+-- it, or a footer band under the line. So under SHORT the speaker's name takes a column at the left,
+-- the controls a column at the right, and the line the middle -- every piece inside the box.
+SpeechBox.SHORT = 90
+SpeechBox.NAME_W = 104
+
+function SpeechBox.isShort(h)
+    return h ~= nil and h < SpeechBox.SHORT
+end
+
+-- The right-hand column a short box keeps for its controls: wide enough for the widest row the
+-- dialogue ever puts there, so the line measures the same whichever caller is drawing it.
+function SpeechBox.controlsW()
+    return ButtonPrompt.width({
+        { glyph = "Enter", label = "Choose" }, { glyph = "Esc", label = "Skip" },
+    }) + 8
+end
+
+function SpeechBox.bustLeft(x, w, h)
+    if SpeechBox.isShort(h) then return x + w - SpeechBox.PAD - SpeechBox.controlsW() end
     if w < SpeechBox.NARROW then return x + w end
     return x + w - SpeechBox.PAD - SpeechBox.PORTRAIT_W
 end
@@ -91,8 +112,12 @@ end
 -- callers, and (in the dialogue's case) for pagination as well as drawing, so a page is measured
 -- against exactly the box it renders into.
 function SpeechBox.textArea(x, y, w, h)
+    if SpeechBox.isShort(h) then
+        local tx = x + SpeechBox.NAME_W
+        return tx, y + 8, SpeechBox.bustLeft(x, w, h) - SpeechBox.PAD - tx, h - 16
+    end
     local tx = x + TEXT_X
-    local tw = SpeechBox.bustLeft(x, w) - SpeechBox.PAD - tx
+    local tw = SpeechBox.bustLeft(x, w, h) - SpeechBox.PAD - tx
     return tx, y + TEXT_TOP, tw, h - TEXT_TOP - math.max(TEXT_BOTTOM, SpeechBox.footerH())
 end
 
@@ -105,6 +130,7 @@ end
 -- The row the hints are drawn on, as ButtonPrompt.draw wants it (its pill starts 2px above the y it
 -- is handed), sat on the band's floor.
 function SpeechBox.footerY(y, h)
+    if SpeechBox.isShort(h) then return y + math.floor((h - ButtonPrompt.height()) / 2) + 2 end
     return y + h - FOOTER_BOTTOM - ButtonPrompt.height() + 2
 end
 
@@ -175,9 +201,25 @@ function SpeechBox.draw(x, y, w, h, opts)
 
     -- The bust IN FRONT of the box: drawn behind it the opaque fill swallows everything but a sliver
     -- of head.
-    if opts.bust and w >= SpeechBox.NARROW then
+    local short = SpeechBox.isShort(h)
+    if opts.bust and w >= SpeechBox.NARROW and not short then
         drawBust(opts.portrait, opts.name,
-            SpeechBox.bustLeft(x, w) + SpeechBox.PORTRAIT_W / 2, y + h - 8, h + 78, h - 16, alpha)
+            SpeechBox.bustLeft(x, w, h) + SpeechBox.PORTRAIT_W / 2, y + h - 8, h + 78, h - 16, alpha)
+    end
+
+    -- A short box names its speaker in its own left column, ruled off from the line (see SHORT).
+    if short then
+        if opts.name and opts.name:match("%S") then
+            local font = Theme.display(18)
+            love.graphics.setFont(font)
+            Theme.set(Theme.accentAmber, alpha)
+            love.graphics.printf(opts.name, x + 8, y + math.floor((h - font:getHeight()) / 2),
+                SpeechBox.NAME_W - 24, "center")
+            Theme.set(Theme.hairline, alpha)
+            love.graphics.line(x + SpeechBox.NAME_W - 10, y + 10, x + SpeechBox.NAME_W - 10, y + h - 10)
+        end
+        love.graphics.setColor(1, 1, 1)
+        return
     end
 
     -- The name plate straddling the top edge, at the LEFT end -- the corner the line itself starts

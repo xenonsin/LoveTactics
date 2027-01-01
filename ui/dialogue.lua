@@ -430,7 +430,8 @@ end
 -- The footer control's segment list -- glyph + the file's own name, which is what you would have
 -- searched for anyway. Nil when there is no file to open.
 function Dialogue:sourceSegments()
-    if not self.sourcePath then return nil end
+    -- A short box has no footer for it to share: the key still opens the file.
+    if not self.sourcePath or self:shortBox() then return nil end
     local name = self.sourcePath:match("([^/]+)$") or self.sourcePath
     -- A NARROW BOX (a lesson's opening, speaking from the battle's left column) has no room for the
     -- file name beside Advance and Skip: the name gives way to a bare "edit", so the pills never
@@ -474,6 +475,10 @@ end
 -- over a live scene, and starting where the development-only source control stops -- so a long file
 -- name pushes the buttons along instead of printing underneath them.
 function Dialogue:hintRow()
+    if self:shortBox() then
+        local w = SpeechBox.controlsW()
+        return self.boxX + self.boxW - SpeechBox.PAD - w, self:hintY(), w
+    end
     local x = self.boxX
     local w = self.overScene and (self:sideBustLeft() - SIDE_PAD - self.boxX) or (self.boxW - 24)
     local src = self:sourceRect()
@@ -776,7 +781,13 @@ end
 -- Left edge of the over-scene bust's column. Everything else in the box (the line, the name plate,
 -- the footer hints, the choice list) stops short of it, so one place decides where that column is.
 function Dialogue:sideBustLeft()
-    return SpeechBox.bustLeft(self.boxX, self.boxW)
+    return SpeechBox.bustLeft(self.boxX, self.boxW, self.boxH)
+end
+
+-- A short over-scene box (the strip under the battle board) is one row: the controls take the box's
+-- right-hand column rather than a footer band under the line. See ui/speech_box.lua's SHORT.
+function Dialogue:shortBox()
+    return self.overScene and SpeechBox.isShort(self.boxH)
 end
 
 -- Put the box back inside the live space if the space moved under it.

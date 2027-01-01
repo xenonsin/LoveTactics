@@ -99,10 +99,25 @@ function Walk.explore(w)
 end
 function Walk.seen(w, tx, ty) return w.explored[floor(ty / 4) * 1000 + floor(tx / 4)] == true end
 
--- Where follower `k` (1..FOLLOWERS) stands: a point back along the trail.
+-- Where follower `k` (1..FOLLOWERS) stands: k * SPACING back along the line the leader walked, measured
+-- from the leader through the trail's points and interpolated between them. (It used to stand ON every
+-- third point, and since a point is only dropped every third of a tile, the followers hopped a third of a
+-- tile at a time instead of walking.)
 function Walk.follower(w, k)
-    local p = w.trail[min(#w.trail, k * 3)]
-    return p[1], p[2]
+    local want = k * Walk.SPACING
+    local px, py = w.x, w.y
+    for i = 1, #w.trail do
+        local q = w.trail[i]
+        local dx, dy = q[1] - px, q[2] - py
+        local seg = sqrt(dx * dx + dy * dy)
+        if seg >= want then
+            local t = want / seg
+            return px + dx * t, py + dy * t
+        end
+        want = want - seg
+        px, py = q[1], q[2]
+    end
+    return px, py
 end
 
 -- The spot the leader is close enough to act on, or nil. Returns the spot and its index.
@@ -313,5 +328,137 @@ function Walk.resume(w)
 end
 
 function Walk.clear(w, spotIndex) w.cleared[spotIndex] = true end
+
+-- ---------------------------------------------------------------------------
+-- PATHS (2026-12-30, the author: "add pathfinding so it walks around walls"). A click on the field walks
+-- the leader to that spot (ui/field_view.lua); this is the route. A* over tiles, eight ways, a diagonal
+-- only where both tiles beside it are open (a body cannot squeeze between two corners), each step priced
+-- by the ground's speed so the route goes round shallows when it cheaply can. The tile route is then
+-- pulled taut: a corner is skipped wherever the body could walk straight past it. A goal on blocked or
+-- unreachable ground walks to the nearest tile the search did reach.
+-- ---------------------------------------------------------------------------
+Walk.PATH_LIMIT = 20000   -- tiles the search may open before it settles for the nearest it reached
+
+-- Can a body of radius r walk the straight segment from (ax, ay) to (bx, by)? Sampled every quarter tile.
+local function clearLine(f, ax, ay, bx, by, r)
+    local dx, dy = bx - ax, by - ay
+    local n = math.max(1, math.ceil(sqrt(dx * dx + dy * dy) * 4))
+    for i = 1, n do
+        local t = i / n
+        if not free(f, ax + dx * t, ay + dy * t, r) then return false end
+    end
+    return true
+end
+Walk.clearLine = clearLine
+
+local function stepCost(f, x, y)
+    local t = Field.TERRAIN[f.tiles[y][x]]
+    return 1 / ((t and t.speed) or 1)
+end
+
+-- The route from (fx, fy) to (tx, ty), in tile units, as a list of points to walk through in order, the
+-- last being the goal itself (or the centre of the nearest reachable tile). Nil when the leader is not on
+-- walkable ground at all.
+function Walk.path(f, fx, fy, tx, ty, r)
+    r = r or Walk.RADIUS
+    local sx, sy, gx, gy = tileOf(fx), tileOf(fy), tileOf(tx), tileOf(ty)
+    if not Field.walkable(f, sx, sy) then return nil end
+    local W = f.w + 2
+    local function key(x, y) return y * W + x end
+    local goalOpen = Field.walkable(f, gx, gy)
+    -- straight there if nothing is in the way
+    if goalOpen and clearLine(f, fx, fy, tx, ty, r) then return { { tx, ty } } end
+
+    local function h(x, y)
+        local dx, dy = abs(x - gx), abs(y - gy)
+        return max(dx, dy) + 0.4142 * min(dx, dy)
+    end
+    -- a binary heap of keys ordered by fscore
+    local heap, fs, gs, from = {}, {}, {}, {}
+    local function push(k)
+        heap[#heap + 1] = k
+        local i = #heap
+        while i > 1 do
+            local p = floor(i / 2)
+            if fs[heap[p]] <= fs[heap[i]] then break end
+            heap[p], heap[i] = heap[i], heap[p]
+            i = p
+        end
+    end
+    local function pop()
+        local top, n = heap[1], #heap
+        heap[1] = heap[n]
+        heap[n] = nil
+        n = n - 1
+        local i = 1
+        while true do
+            local l, rr, s = i * 2, i * 2 + 1, i
+            if l <= n and fs[heap[l]] < fs[heap[s]] then s = l end
+            if rr <= n and fs[heap[rr]] < fs[heap[s]] then s = rr end
+            if s == i then break end
+            heap[s], heap[i] = heap[i], heap[s]
+            i = s
+        end
+        return top
+    end
+    local start = key(sx, sy)
+    gs[start] = 0
+    fs[start] = h(sx, sy)
+    push(start)
+    local closed, opened = {}, 0
+    local best, bestH = start, h(sx, sy)
+    local found
+    while #heap > 0 do
+        local k = pop()
+        if not closed[k] then
+            closed[k] = true
+            local x, y = k % W, floor(k / W)
+            local hk = h(x, y)
+            if hk < bestH then best, bestH = k, hk end
+            if x == gx and y == gy then found = k break end
+            opened = opened + 1
+            if opened > Walk.PATH_LIMIT then break end
+            for dy = -1, 1 do
+                for dx = -1, 1 do
+                    if (dx ~= 0 or dy ~= 0) and Field.walkable(f, x + dx, y + dy)
+                        and (dx == 0 or dy == 0 or (Field.walkable(f, x + dx, y) and Field.walkable(f, x, y + dy))) then
+                        local nk = key(x + dx, y + dy)
+                        if not closed[nk] then
+                            local c = stepCost(f, x + dx, y + dy) * ((dx ~= 0 and dy ~= 0) and 1.4142 or 1)
+                            local ng = gs[k] + c
+                            if not gs[nk] or ng < gs[nk] then
+                                gs[nk], from[nk] = ng, k
+                                fs[nk] = ng + h(x + dx, y + dy)
+                                push(nk)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local last = found or best
+    -- the tile route, start excluded, as tile centres
+    local tiles = {}
+    local k = last
+    while k and k ~= start do
+        table.insert(tiles, 1, { k % W + 0.5, floor(k / W) + 0.5 })
+        k = from[k]
+    end
+    if found and goalOpen then
+        if #tiles > 0 then tiles[#tiles] = { tx, ty } else tiles[1] = { tx, ty } end
+    end
+    if #tiles == 0 then return {} end
+    -- pull it taut: from where we stand, jump to the farthest point still in a clear straight line
+    local out, cx, cy, i = {}, fx, fy, 1
+    while i <= #tiles do
+        local j = i
+        while j < #tiles and clearLine(f, cx, cy, tiles[j + 1][1], tiles[j + 1][2], r) do j = j + 1 end
+        out[#out + 1] = tiles[j]
+        cx, cy = tiles[j][1], tiles[j][2]
+        i = j + 1
+    end
+    return out
+end
 
 return Walk

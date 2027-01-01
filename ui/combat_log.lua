@@ -62,7 +62,42 @@ function CombatLog.new(combat, opts)
     self.y = opts.y or 150
     self.w = opts.w or 300
     self.h = opts.h or (Scale.HEIGHT - self.y - 44) -- leave the bottom control hint clear
+    -- `expandable` puts an open-the-whole-record button in the top-right corner (the in-battle strip
+    -- shows two lines; the window it opens is states/battle.lua's log review). The host does the
+    -- opening: this widget only draws the button and answers :overExpand.
+    self.expandable = opts.expandable == true
     return self
+end
+
+local EXPAND = 22 -- the expand button's side
+
+-- The expand button's rect, top-right inside the panel; nil when the log has none or is hidden.
+function CombatLog:expandRect()
+    if not (self.expandable and self.visible) then return nil end
+    return { x = self.x + self.w - EXPAND - 4, y = self.y + 4, w = EXPAND, h = EXPAND }
+end
+
+function CombatLog:overExpand(px, py)
+    local r = self:expandRect()
+    return r ~= nil and px >= r.x and px <= r.x + r.w and py >= r.y and py <= r.y + r.h
+end
+
+-- Four corner ticks pointing outward: the usual "open this bigger" mark, drawn rather than a glyph so
+-- it cannot fall back to a missing-character box.
+local function drawExpand(r, hovered)
+    Theme.set(Theme.slot, hovered and 0.95 or 0.7)
+    love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 3, 3)
+    Theme.set(hovered and Theme.frame or Theme.hairline)
+    love.graphics.setLineWidth(1)
+    love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 3, 3)
+    Theme.set(hovered and Theme.accentAmber or Theme.ink)
+    love.graphics.setLineWidth(1.5)
+    local l, t, rt, b, k = r.x + 6, r.y + 6, r.x + r.w - 6, r.y + r.h - 6, 4
+    love.graphics.line(l, t + k, l, t, l + k, t)
+    love.graphics.line(rt - k, t, rt, t, rt, t + k)
+    love.graphics.line(l, b - k, l, b, l + k, b)
+    love.graphics.line(rt - k, b, rt, b, rt, b - k)
+    love.graphics.setLineWidth(1)
 end
 
 function CombatLog:toggle()
@@ -97,7 +132,8 @@ end
 -- sits under which pixel.
 function CombatLog:contentMetrics()
     local contentTop = self.y + VPAD
-    local wrapW = self.w - PAD * 2
+    -- An expandable log keeps its lines clear of the button in the top-right corner.
+    local wrapW = self.w - PAD * 2 - (self.expandable and (EXPAND + 4) or 0)
     local visibleCount = math.max(1, math.floor((self.h - VPAD * 2) / self.lineH))
     return contentTop, wrapW, visibleCount
 end
@@ -201,14 +237,18 @@ function CombatLog:draw()
 
     -- "more above / below" affordance so scroll state is legible.
     love.graphics.setFont(self.font)
+    local inset = self.expandable and (EXPAND + 4) or 0
     if startIdx > 1 then
         Theme.set(Theme.muted, 0.9)
-        love.graphics.printf("^ older", self.x, contentTop - 2, self.w - PAD, "right")
+        love.graphics.printf("^ older", self.x, contentTop - 2, self.w - PAD - inset, "right")
     end
     if self.scroll > 0 then
         Theme.set(Theme.muted, 0.9)
-        love.graphics.printf("v newer", self.x, self.y + self.h - VPAD - self.lineH, self.w - PAD, "right")
+        love.graphics.printf("v newer", self.x, self.y + self.h - VPAD - self.lineH, self.w - PAD - inset, "right")
     end
+
+    local er = self:expandRect()
+    if er then drawExpand(er, overMx ~= nil and self:overExpand(overMx, overMy)) end
 
     -- The hover tooltip, drawn last so it sits above the log's own lines. A damage line shows its
     -- own breakdown; an action or status line borrows the shared item / status tooltips, so a name in

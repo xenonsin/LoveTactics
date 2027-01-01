@@ -475,6 +475,9 @@ openChest = function(node)
             local Spoils = require("models.spoils")
             for _, id in ipairs(loot) do Player.grantItem(player, id, Spoils.foundLevel(floorLevel)) end
             node.loot = {}
+            -- an emptied chest on a field is spent: its spot clears, or the prompt stays over it
+            local w = node.spot and FieldRun.walk(r)
+            if w then Walk.clear(w, node.spot) end
             dv.panel = nil
             save()
             openEnginePick()
@@ -792,7 +795,7 @@ local function fieldStep(dt)
     local r = run()
     local w = FieldRun.walk(r)
     if not w then return end
-    local ix, iy = dv.fieldView:input()
+    local ix, iy = dv.fieldView:input(w)
     for _, e in ipairs(Walk.update(w, math.min(dt, 1 / 20), ix, iy)) do
         if e.type == "pickup" then
             say(FieldRun.pickup(dv.player, r, e.index))
@@ -803,7 +806,7 @@ local function fieldStep(dt)
         elseif e.type == "roamer" then node = FieldRun.roamerNode(r, e.index)
         elseif e.type == "ambush" then node = FieldRun.ambushNode(r, e.spot) end
         if node then
-            dv.fieldView.stick = nil
+            dv.fieldView:reset()
             r.room = node
             save()
             return cutToFight(node)
@@ -860,7 +863,7 @@ function dv.enter(self, args)
     dv.transition = nil
     dv.tray = dv.tray or dv.newTray()
     dv.fieldView = dv.fieldView or FieldView.new()
-    dv.fieldView.stick = nil
+    dv.fieldView:reset()
     if not run() then return toCity() end
     if fieldOn() then Walk.resume(FieldRun.walk(run())) end
     if dv.pendingScene then
@@ -1076,10 +1079,12 @@ local function drawTerms(r)
     for _, id in ipairs(RiftQuest.BOON_ORDER) do
         if boons[id] then ol[#ol + 1] = RiftQuest.boonText(id, boons[id]) end
     end
+    -- On a field the terms stop at the side column (FieldView.SIDE), which is the corner map's.
+    local span = fieldOn(r) and (FieldView.VIEW.w - 48) or (W - 48)
     Theme.set(Theme.panel2)
-    love.graphics.rectangle("fill", 24, TERMS_Y, W - 48, 44, Theme.R, Theme.R)
+    love.graphics.rectangle("fill", 24, TERMS_Y, span, 44, Theme.R, Theme.R)
     love.graphics.setFont(fonts.small)
-    local half = (W - 48) / 2
+    local half = span / 2
     local function row(x, word, color, text)
         love.graphics.setColor(color)
         love.graphics.print(word, x, TERMS_Y + 11)

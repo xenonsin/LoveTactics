@@ -7,7 +7,8 @@ are parked, not deleted: `FieldRun.ON = false` brings them back whole.*
 
 - "The overworld will now be not grid based but a generated map with random fights and placed
   encounters." The map replaces the doors.
-- The leader moves with WASD, a controller's stick, or a virtual stick dragged with the mouse or a finger.
+- The leader moves with WASD, a controller's stick, or the mouse or a finger: a quick click or tap walks
+  the leader to that spot (a ring marks it), and a press held (0.2 s) or dragged brings up a virtual stick.
 - "Your party should be visible following you around like Octopath Traveler."
 - "Elites and bosses are roamers. The fodder are random and hidden."
 - Map generation depends on the floor's biome. "There are 15 floors."
@@ -31,6 +32,16 @@ are parked, not deleted: `FieldRun.ON = false` brings them back whole.*
 | `ui/panels/floor_pick.lua` | The Gate's "where to start" grid of fifteen floors. |
 | `states/delve.lua` | Draws and walks the field when the run carries one (`fieldOn`). |
 | `tools/field_preview.lua` | `. field-preview [seed=N] [floors=1,2,5,6]` renders floors to a PNG sheet. |
+
+## The screen
+
+The band between the top bar and the tray is split in two (`FieldView.VIEW`, `FieldView.SIDE`). The
+field is drawn in the view on the left, and the camera centres the leader there. The side column on the
+right is an opaque panel holding the corner map and, under it, the lantern. Until 2026-12-30 the corner
+map floated over the field's top-right. Because the camera centres the leader, whatever stood 12-20
+tiles right of it and 3-9 up was drawn underneath, which on a generated floor was often the boss. No
+generated floor can be laid out around that, so the screen gives the corner map its own column instead.
+The run's terms bar stops at the column's edge. `tests/field_view_spec.lua` holds the split.
 
 ## A floor
 
@@ -158,9 +169,7 @@ time the company steps onto that room's open ground (`f.roomOf`, `Walk.update`'s
 survivors' fight is in the wounded delver's room, and the way out's fight is in the Renewal chest's
 room. Both rooms are on the one road to the Champion, so neither fight can be walked past. The room's own
 encounter waits until after the fight. Every clearing on the map holds a room. The wood runs on a
-diagonal, from the start in the bottom right to the Champion in the top left. The camera centres on the
-leader and the corner map covers a fixed patch up and to the right of it, so on a diagonal no room or
-boss can be drawn under it. The spec measures this from every walkable tile. The Champion is a visible roamer
+diagonal, from the start in the bottom right to the Champion in the top left. The Champion is a visible roamer
 (`roamingBoss`), patrolling its clearing and giving chase only inside it. There are no fodder rolls. Once
 the Champion falls, the stair is the door screen's, with Descend shut. `tests/prologue_field_spec.lua`
 holds it.

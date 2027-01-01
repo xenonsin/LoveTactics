@@ -51,6 +51,28 @@ return {
         assert(d3 >= d1, "the last follower is nearer than the first")
     end },
 
+    { name = "the followers walk, never hop: no frame moves one farther than the leader's own step", fn = function()
+        local f = floorOne()
+        local w = Walk.new(f, { seed = 1 })
+        w.roamers, w.grace = {}, math.huge
+        local dirs = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 1, 1 } }
+        local prev = {}
+        for frame = 1, 480 do
+            local d = dirs[math.floor((frame - 1) / 120) + 1]
+            local ox, oy = w.x, w.y
+            Walk.update(w, 1 / 60, d[1], d[2])
+            local lead = math.sqrt((w.x - ox) ^ 2 + (w.y - oy) ^ 2)
+            for k = 1, Walk.FOLLOWERS do
+                local x, y = Walk.follower(w, k)
+                if prev[k] then
+                    local step = math.sqrt((x - prev[k][1]) ^ 2 + (y - prev[k][2]) ^ 2)
+                    assert(step <= lead + 1e-6, ("frame %d: follower %d moved %.3f, the leader %.3f"):format(frame, k, step, lead))
+                end
+                prev[k] = { x, y }
+            end
+        end
+    end },
+
     { name = "the hidden roll fires off safe ground and never on it", fn = function()
         local f = floorOne()
         local w = Walk.new(f, { seed = 3 })
@@ -154,5 +176,36 @@ return {
             walkTo(w, best[2], best[3], 1)
         end
         assert(math.floor(w.x) == f.lair[1] and math.floor(w.y) == f.lair[2], "the lair was not reached")
+    end },
+
+    -- PATHS (Walk.path, 2026-12-30): a click walks round walls.
+    { name = "a path goes round a wall, every leg walkable, and ends on the goal", fn = function()
+        -- a 12x8 room with a wall down column 6 from row 1 to row 6, open at the bottom
+        local rows = {}
+        for y = 1, 8 do
+            rows[y] = {}
+            for x = 1, 12 do
+                local edge = x == 1 or x == 12 or y == 1 or y == 8
+                rows[y][x] = (edge or (x == 6 and y <= 6)) and Field.T.ROCK or Field.T.GROUND
+            end
+        end
+        local f = { w = 12, h = 8, tiles = rows }
+        local p = Walk.path(f, 3.5, 3.5, 9.5, 3.5)
+        assert(p and #p >= 2, "a route round the wall has corners")
+        local last = p[#p]
+        assert(last[1] == 9.5 and last[2] == 3.5, "the route ends on the goal")
+        local cx, cy = 3.5, 3.5
+        for _, pt in ipairs(p) do
+            assert(Walk.clearLine(f, cx, cy, pt[1], pt[2], Walk.RADIUS), "a leg of the route crosses a wall")
+            cx, cy = pt[1], pt[2]
+        end
+        -- a straight shot is one point
+        local s = Walk.path(f, 2.5, 7.5, 10.5, 7.5)
+        assert(#s == 1, "an open line needs no corners")
+        -- a goal in the wall walks to the nearest open tile beside it
+        local q = Walk.path(f, 3.5, 3.5, 6.5, 2.5)
+        local e = q[#q]
+        assert(Field.walkable(f, math.floor(e[1]), math.floor(e[2])), "the route ends on open ground")
+        assert(math.abs(e[1] - 6.5) <= 1.01, "and next to the wall that was clicked")
     end },
 }

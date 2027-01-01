@@ -464,11 +464,10 @@ end
 -- EVERY CLEARING HOLDS A ROOM. The old wood had two clearings the hidden fights left behind, which a player
 -- walked into and found nothing in.
 --
--- NOTHING ON IT CAN SIT UNDER THE CORNER MAP. The camera centres the leader and the corner map covers the
--- band 12-20 tiles right of it and 3-9 up (ui/field_view.lua's MINIMAP), so the wood runs on a DIAGONAL --
--- the start bottom-right, the Champion top-left -- and climbing it always puts what is ahead UP AND LEFT,
--- never in that band. The one side pocket (the shrine) sits level with the delver's room, not below it.
--- tests/prologue_field_spec.lua measures both from every walkable tile.
+-- The wood runs on a DIAGONAL, the start bottom-right and the Champion top-left. It was drawn that way to
+-- keep its rooms out from under the corner map, back when the corner map floated over the field; the
+-- corner map has its own column now (ui/field_view.lua's SIDE), on every floor, so the diagonal is simply
+-- the shape of the climb. tests/prologue_field_spec.lua holds that every clearing holds a room.
 --
 -- The walk: the start and the bow chest east of the stream (the bow first, still: Mark Target needs it);
 -- over the bridge to the wounded delver's room, where the survivors' fight is hidden; the shrine in a pocket

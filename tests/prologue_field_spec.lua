@@ -120,37 +120,6 @@ return {
         end end
     end },
 
-    -- THE CORNER MAP COVERS A FIXED PATCH OF SCREEN and the camera centres the leader, so a marker a set
-    -- offset up-right of the leader is drawn under it. Measured with the walk screen's own numbers
-    -- (FieldView.camera, TILE, MINIMAP), from anywhere in every walkable tile, against every room's plate
-    -- and every tile of the Champion's clearing, so a re-cut of the corner map re-asks the question.
-    { name = "nothing on the map is ever drawn under the corner map, wherever the leader stands", fn = function()
-        local FieldView = require("ui.field_view")
-        local f = Field.authored(layout())
-        local T, m = FieldView.TILE, FieldView.MINIMAP
-        local Scale = require("scale")
-        local marks = {}
-        for _, s in ipairs(f.spots) do marks[#marks + 1] = { s.x, s.y, s.spec.id } end
-        local lairZone = f.roamers[1].zone
-        for y = 1, f.h do for x = 1, f.w do
-            if f.zoneAt[y][x] == lairZone then marks[#marks + 1] = { x, y, "the Champion" } end
-        end end
-        local r = T * 0.75 -- the boss's ring, the largest mark the field draws
-        for y = 1, f.h do for x = 1, f.w do
-            if Field.walkable(f, x, y) then
-                for _, ox in ipairs({ 0.2, 0.5, 0.8 }) do for _, oy in ipairs({ 0.2, 0.5, 0.8 }) do
-                    local camX, camY = FieldView.camera(f, { x = x + ox, y = y + oy }, Scale.WIDTH, Scale.HEIGHT)
-                    for _, mk in ipairs(marks) do
-                        local sx, sy = (mk[1] + 0.5) * T - camX, (mk[2] + 0.5) * T - camY
-                        assert(not (sx + r > m.x - 6 and sx - r < m.x + m.w + 6 and sy + r > m.y - 6
-                            and sy - r < m.y + m.h + 6),
-                            ("%s at %d,%d is under the corner map from %d,%d"):format(mk[3], mk[1], mk[2], x, y))
-                    end
-                end end
-            end
-        end end
-    end },
-
     { name = "both hidden fights stand on the one road to the Champion: neither room can be walked round", fn = function()
         local f = Field.authored(layout())
         for i, s in ipairs(f.spots) do

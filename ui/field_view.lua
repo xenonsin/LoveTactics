@@ -66,8 +66,9 @@ end
 -- ---------------------------------------------------------------------------
 
 -- The leader's input this frame, in -1..1: the keys, the pad's left stick and d-pad, and the virtual
--- stick, summed (the model clamps the length).
-function FieldView:input()
+-- stick, summed (the model clamps the length), plus the pull toward a tapped goal when `w` (the walk) is
+-- given.
+function FieldView:input(w)
     local ix, iy = 0, 0
     local kb = love.keyboard
     if kb then
@@ -88,6 +89,9 @@ function FieldView:input()
             end
         end
     end
+    -- a press held long enough becomes the stick, whether or not the pointer has moved
+    local p = self.press
+    if p and FieldView.now() - p.t >= FieldView.HOLD then self:promote() end
     local s = self.stick
     if s then
         local dx, dy = s.x - s.ox, s.y - s.oy
@@ -97,35 +101,126 @@ function FieldView:input()
             ix, iy = ix + dx * k, iy + dy * k
         end
     end
+    if w then
+        self.camX, self.camY = FieldView.camera(nil, w)
+        ix, iy = self:steer(w, ix, iy)
+    end
     return ix, iy
 end
 
--- A press on the field: the prompt acts ("act"); anywhere else plants the virtual stick.
+-- CLICK TO WALK, HOLD FOR THE STICK (2026-12-30, the author: "when you click and let go it should move you
+-- towards that location. holding will bring up the virtual joystick"). A press is undecided until it is
+-- either let go quickly and close to where it landed -- a TAP, which sets a goal on the ground the leader
+-- walks to -- or held past FieldView.HOLD or dragged past FieldView.TAP_SLOP, which plants the virtual
+-- stick at the press point exactly as before. A finger is the same pointer.
+FieldView.HOLD = 0.2        -- seconds a press is held before the stick comes up
+FieldView.TAP_SLOP = 10     -- pixels a press may drift and still be a tap
+FieldView.ARRIVE = 0.2      -- tiles from the goal that count as arrived
+FieldView.WAYPOINT = 0.35   -- tiles from a corner of the route that count as passing it
+FieldView.STALL = 0.35      -- seconds without progress before a goal is given up (a wall)
+
+function FieldView.now() return love.timer and love.timer.getTime() or 0 end
+
+function FieldView:promote()
+    local p = self.press
+    if not p then return end
+    self.press = nil
+    self.goal = nil
+    self.stick = { ox = p.ox, oy = p.oy, x = p.x, y = p.y }
+end
+
+-- The goal's pull, added to the other inputs. Any other input takes the leader back and drops the goal;
+-- so does arriving, or a stall against a wall.
+function FieldView:steer(w, ix, iy)
+    local gl = self.goal
+    if not gl then return ix, iy end
+    if ix * ix + iy * iy > 0.01 then self.goal = nil return ix, iy end
+    -- the route round the walls, found once per goal (models/field_walk.lua's Walk.path)
+    if not gl.path then
+        gl.path = (w.field and Walk.path(w.field, w.x, w.y, gl.x, gl.y)) or { { gl.x, gl.y } }
+        gl.step = 1
+    end
+    local pt = gl.path[gl.step]
+    if not pt then self.goal = nil return ix, iy end
+    local dx, dy = pt[1] - w.x, pt[2] - w.y
+    local d = math.sqrt(dx * dx + dy * dy)
+    local final = gl.step == #gl.path
+    if d <= (final and FieldView.ARRIVE or FieldView.WAYPOINT) then
+        if final then self.goal = nil return ix, iy end
+        gl.step, gl.best = gl.step + 1, nil
+        return self:steer(w, ix, iy)
+    end
+    local now = FieldView.now()
+    if not gl.best or d < gl.best - 0.02 then gl.best, gl.since = d, now
+    elseif now - gl.since >= FieldView.STALL then self.goal = nil return ix, iy end
+    -- full speed until the last stretch of the route, then ease in so the leader does not overshoot
+    local k = (final and math.min(1, d * 2) or 1) / d
+    return dx * k, dy * k
+end
+
+-- Drop every pointer state: the press, the stick and the goal (a fight starts, the screen is entered).
+function FieldView:reset()
+    self.press, self.stick, self.goal = nil, nil, nil
+end
+
+-- A press on the field: the prompt acts ("act"); anywhere else starts a press that becomes a tap or the stick.
 function FieldView:mousepressed(x, y)
     local r = self.promptRect
     if r and x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h then return "act" end
-    self.stick = { ox = x, oy = y, x = x, y = y }
-    return "stick"
+    -- the side column is not ground: a press there does nothing
+    local sd = FieldView.SIDE
+    if x >= sd.x and y >= sd.y and y <= sd.y + sd.h then return nil end
+    self.stick, self.goal = nil, nil
+    self.press = { ox = x, oy = y, x = x, y = y, t = FieldView.now() }
+    return "press"
 end
 
 function FieldView:mousemoved(x, y)
+    local p = self.press
+    if p then
+        p.x, p.y = x, y
+        local dx, dy = x - p.ox, y - p.oy
+        if dx * dx + dy * dy > FieldView.TAP_SLOP * FieldView.TAP_SLOP then self:promote() end
+    end
     if self.stick then self.stick.x, self.stick.y = x, y end
 end
 
-function FieldView:mousereleased() self.stick = nil end
+-- Letting go: a press that never became the stick is a tap, and a tap inside the view sets the goal. The
+-- route to it is found on the next frame, when the walk is in hand.
+function FieldView:mousereleased()
+    local p = self.press
+    self.press, self.stick = nil, nil
+    if not (p and self.camX) then return end
+    local v = FieldView.VIEW
+    if p.ox < v.x or p.ox > v.x + v.w or p.oy < v.y or p.oy > v.y + v.h then return end
+    local T = FieldView.TILE
+    self.goal = { x = (p.ox + self.camX) / T, y = (p.oy + self.camY) / T }
+end
 
 -- ---------------------------------------------------------------------------
 -- Drawing
 -- ---------------------------------------------------------------------------
 
--- Where the camera's top-left sits, in pixels: the leader at the centre of the clear band between the
--- top bar and the tray (FieldView.BAND), never clamped to the map's edge -- past it is dark ground, and a
--- clamp put the company under the tray on a small authored map.
+-- Where the camera's top-left sits, in pixels: the leader at the centre of the field's VIEW, never clamped
+-- to the map's edge -- past it is dark ground, and a clamp put the company under the tray on a small
+-- authored map.
+--
+-- THE CORNER MAP HAS A COLUMN OF ITS OWN (2026-12-30, the author: "make the minimap not cover the field").
+-- It used to float over the field's top-right, and because the camera centres the leader, whatever stood
+-- 12-20 tiles right of it and 3-9 up was drawn underneath -- on a generated floor that was the boss as
+-- often as not, and no map can be authored around a roll. The band between the top bar and the tray is
+-- split: the VIEW on the left, where the field is drawn and the leader centred, and the SIDE column on the
+-- right, an opaque panel holding the corner map and the lantern. Nothing the field draws can sit under
+-- either, on any floor. tests/field_view_spec.lua holds the split.
 FieldView.BAND = { top = 90, bottom = Scale.HEIGHT - 96 }
-function FieldView.camera(f, w, viewW, viewH)
-    local T = FieldView.TILE
-    local midY = (FieldView.BAND.top + FieldView.BAND.bottom) / 2
-    return w.x * T - viewW / 2, w.y * T - midY
+FieldView.SIDE_W = 268
+FieldView.VIEW = { x = 0, y = FieldView.BAND.top, w = Scale.WIDTH - FieldView.SIDE_W,
+    h = FieldView.BAND.bottom - FieldView.BAND.top }
+FieldView.SIDE = { x = FieldView.VIEW.w, y = FieldView.BAND.top, w = FieldView.SIDE_W,
+    h = FieldView.BAND.bottom - FieldView.BAND.top }
+function FieldView.camera(f, w)
+    local T, v = FieldView.TILE, FieldView.VIEW
+    return w.x * T - (v.x + v.w / 2), w.y * T - (v.y + v.h / 2)
 end
 
 local function tileShade(x, y)
@@ -140,7 +235,7 @@ function FieldView:draw(f, w, opts)
     local g = love.graphics
     local W, H = Scale.WIDTH, Scale.HEIGHT
     local T = FieldView.TILE
-    local camX, camY = FieldView.camera(f, w, W, H)
+    local camX, camY = FieldView.camera(f, w)
     local pal = f.standIn and FieldView.PAL.standIn or FieldView.PAL[f.biome] or FieldView.PAL.standIn
     local x0, x1 = math.max(1, math.floor(camX / T)), math.min(f.w, math.floor((camX + W) / T) + 1)
     local y0, y1 = math.max(1, math.floor(camY / T)), math.min(f.h, math.floor((camY + H) / T) + 1)
@@ -266,10 +361,23 @@ function FieldView:draw(f, w, opts)
         end
     end
 
+    -- the tapped goal: a ring on the ground until the leader reaches it -- where the route ends, which is
+    -- the nearest reachable ground when the click landed on a wall or water
+    if self.goal then
+        local gp = self.goal.path
+        local last = gp and gp[#gp]
+        local gx, gy = at(last and last[1] or self.goal.x, last and last[2] or self.goal.y)
+        local pulse = 0.5 + 0.2 * math.sin(t * 5)
+        g.setColor(1, 1, 1, pulse)
+        g.setLineWidth(2)
+        g.circle("line", gx, gy, T * 0.35)
+        g.circle("fill", gx, gy, 3)
+    end
     self:drawPrompt(opts.action, at(w.x, w.y))
-    self:drawStick()
+    self:drawSide()
     self:drawMinimap(f, w, opts)
     self:drawLantern(w)
+    self:drawStick()
     g.setColor(1, 1, 1)
     g.setLineWidth(1)
 end
@@ -311,8 +419,19 @@ function FieldView:drawStick()
     g.circle("fill", s.ox + dx, s.oy + dy, 22)
 end
 
--- The corner map: only ground the company has walked near, the spots it has seen, and the leader.
-FieldView.MINIMAP = { x = Scale.WIDTH - 24 - 220, y = 92, w = 220, h = 150 }
+-- The side column: an opaque panel over whatever ground lies right of the view, with a rule on its edge.
+function FieldView:drawSide()
+    local g, sd = love.graphics, FieldView.SIDE
+    Theme.set(Theme.panel)
+    g.rectangle("fill", sd.x, sd.y, sd.w, sd.h)
+    Theme.set(Theme.frame)
+    g.setLineWidth(1)
+    g.line(sd.x + 0.5, sd.y, sd.x + 0.5, sd.y + sd.h)
+end
+
+-- The corner map: only ground the company has walked near, the spots it has seen, and the leader. It sits
+-- at the top of the side column, never over the field.
+FieldView.MINIMAP = { x = FieldView.SIDE.x + 24, y = FieldView.SIDE.y + 24, w = FieldView.SIDE_W - 48, h = 150 }
 function FieldView:drawMinimap(f, w, opts)
     local g = love.graphics
     local m = FieldView.MINIMAP
@@ -350,8 +469,9 @@ function FieldView:drawMinimap(f, w, opts)
     g.circle("fill", ox + (w.x - 1) * k, oy + (w.y - 1) * k, 3)
 end
 
--- THE LANTERN: how restless the ground is, the hidden roll's only tell. A word and a glow, bottom left
--- above the tray.
+-- THE LANTERN: how restless the ground is, the hidden roll's only tell. A word and a glow, in the side
+-- column under the corner map.
+FieldView.LANTERN = { x = FieldView.SIDE.x + 42, y = FieldView.MINIMAP.y + FieldView.MINIMAP.h + 44 }
 local LANTERN = {
     quiet = { "Quiet", "8fd0a0" },
     restless = { "Restless", "e0c070" },
@@ -361,7 +481,7 @@ function FieldView:drawLantern(w)
     local g = love.graphics
     local state = Walk.danger(w)
     local l = LANTERN[state]
-    local x, y = 40, Scale.HEIGHT - 170
+    local x, y = FieldView.LANTERN.x, FieldView.LANTERN.y
     local r, gg, b = rgb(l[2])
     local t = love.timer and love.timer.getTime() or 0
     local glow = state == "close" and (0.35 + 0.15 * math.sin(t * 6)) or 0.25

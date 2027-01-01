@@ -123,14 +123,6 @@ local PANEL_W = CombatPanel.WIDTH
 -- has to read as a board and not as an inlay, and 24 was pinching it.
 local LEFT_W = 320
 
--- The gutter under the board: the free strip between the left button column and the combat panel,
--- below the last row of tiles. Mirrors ui/tutorial_prompt.lua's own PAD/GAP/BOTTOM so the mentor's
--- panel and a LESSON's opening conversation land in exactly the same rect -- one speaks during the
--- lesson and the other before it, and they should not sit an inch apart while doing it. Only a guided
--- fight stages its opening here; every other battle opening uses the ordinary full-screen scene UI.
-local GUTTER_PAD = 16    -- inset from the columns on either side
-local GUTTER_GAP = 8     -- between the board's bottom edge and the box
-local GUTTER_BOTTOM = 12 -- between the box and the bottom of the screen
 -- On-screen tile size, and deliberately the SAME number as the arena's logical Arena.TILE_SIZE: the
 -- board used to draw at 60 for breathing room, which made every sprite land on a fractional multiple of
 -- its source cell. Bought art is authored AT its display size (cells cluster at 16/32/48/64), so 64 is
@@ -2886,6 +2878,15 @@ local function lessonAddressesPlayer()
     return Combat.isPlayerControlled(current) and current.char.id == step.actor
 end
 
+-- Whether the combat-log strip is on screen this frame. It yields to a conversation over the fight,
+-- and on a desktop to the mentor's panel, both of which speak from its rect (battle.speechRect); it
+-- is not drawn before the bell. One function because draw and the expand button's click must agree.
+-- A field on `battle` rather than a file local, for the local-ceiling reason at deploySettingsButton.
+function battle.logShown()
+    return battle.log ~= nil and battle.log.visible and not battle.deploy
+        and not (Conversation.active or (lessonAddressesPlayer() and not Scale.inHandheldSpace))
+end
+
 -- Sheathe the armed item back to move mode. A player-initiated cancel (Esc, gamepad B, re-clicking
 -- the armed slot, cycling past the last ability) sounds the back cue; `quiet` suppresses it for the
 -- INTERNAL disarms -- switching to Blink, or the tutorial's per-frame auto-disarm -- which are not a
@@ -5318,20 +5319,12 @@ function battle.speechRect()
         local h = math.floor(Scale.HEIGHT * 0.24)
         return { x = 12, y = Scale.HEIGHT - h - 10, w = Scale.WIDTH - PANEL_W - 24, h = h }
     end
-    local _, by, _, bh = battle.map:boardRect()
-    local x = LEFT_W + GUTTER_PAD
-    local y = by + bh + GUTTER_GAP
-    -- STEP 1 TOOK THE STRIP (BOARD_TILE): 50 under the board where there was 100, which holds two
-    -- lines and crushes the bust. The left column's middle is empty for the whole fight -- the menu
-    -- above it, the docked readings stacked up from its foot -- so she speaks from there instead.
-    if Scale.HEIGHT - GUTTER_BOTTOM - y < 90 then
-        return { x = GUTTER_PAD, y = 196, w = LEFT_W - 2 * GUTTER_PAD, h = 240 }
-    end
-    return {
-        x = x, y = y,
-        w = Scale.WIDTH - PANEL_W - GUTTER_PAD - x,
-        h = Scale.HEIGHT - GUTTER_BOTTOM - y,
-    }
+    -- UNDER THE BOARD, in the combat log's own rect (the log yields while she speaks, battle.draw).
+    -- Step 1 (BOARD_TILE) cut that strip to about sixty pixels, and for a while she spoke from the
+    -- left column's empty middle instead; the author moved her back under the map (2026-12-30), so
+    -- the panel lays itself out as one row at this height (ui/speech_box.lua's SHORT) -- name, line,
+    -- controls -- with nothing standing up over the board's last row.
+    return gutterRect()
 end
 
 -- Re-stamp the gutter onto whatever is living in it: the combat log's own rect, and the deployment
@@ -6204,7 +6197,8 @@ function battle.enter(self, opts)
     -- The deployment phase borrows exactly this rect for its hint line (gutterRect), which is why the
     -- geometry lives in one function rather than being written out twice.
     local g = gutterRect()
-    battle.log = CombatLog.new(battle.combat, { x = g.x, y = g.y, w = g.w, h = g.h })
+    -- Its top-right button opens the whole record in the log-review window (openLogReview).
+    battle.log = CombatLog.new(battle.combat, { x = g.x, y = g.y, w = g.w, h = g.h, expandable = true })
 
     -- The deployment phase, or straight into the fight for a caller that already decided placement.
     -- Opened here but not INTERACTED with until the opening conversation below is dismissed -- a scene is
@@ -6451,6 +6445,8 @@ function battle.update(dt)
         battle.settingsMenu:update(dt)
         return
     end
+    -- So does the log window opened mid-fight: the record being read should not grow under it.
+    if battle.logReview and not battle.summary then return end
 
     -- The overruled fight's ending (battle.endOverruled): the world goes out. Nothing else advances --
     -- the board holds on its last frame under the black, which is what the scenes that follow play
@@ -6900,8 +6896,7 @@ function battle.draw()
     -- takes this very rect and is only mostly opaque, so the record printed through the line she was
     -- saying. Only on a desktop -- on a handheld she does not speak while the fight is being fought
     -- at all (below), and the log keeps the column it was given.
-    if not (Conversation.active
-        or (lessonAddressesPlayer() and not Scale.inHandheldSpace)) then battle.log:draw() end
+    if battle.logShown() then battle.log:draw() end
     -- The tutorial's instruction panel shares the gutter under the board with the combat log, and is
     -- drawn after it: a lesson the player is mid-way through outranks a log they can toggle back.
     -- Same rule as the coach bubble: the mentor's direction is a direction, so it waits for a turn
@@ -7900,6 +7895,8 @@ function battle.keypressed(key)
         return
     end
     if key == "l" then -- toggle the combat log (works whether or not the battle is over)
+        -- Shift+L opens the whole record instead: the keyboard's way to the strip's expand button.
+        if love.keyboard.isDown("lshift", "rshift") then openLogReview(); return end
         battle.log:toggle()
         return
     end
@@ -8315,6 +8312,13 @@ function battle.mousepressed(x, y, button)
     -- The summary overlay swallows every click while it is up (it sits over the forfeit/log buttons
     -- and the board, which mousepressed does NOT gate on battle.over).
     if battle.summary then battle.summary:mousepressed(x, y, button); return end
+    -- The strip's expand button opens the whole record mid-fight -- the same window the summary's
+    -- Review Combat Log opens. Only while the strip is drawn (battle.logShown), so a click on the
+    -- spot where a hidden or yielded log's button would be reaches whatever is really there.
+    if button == 1 and battle.logShown() and battle.log:overExpand(x, y) then
+        openLogReview()
+        return
+    end
     -- Speed cycler, handled before reclaimAutoTurn so a click on it fast-forwards the AI instead of
     -- handing the turn back. Only live while the drawer is open AND auto is running (its own draw gate).
     if battle.menuOpen and battle.speedAllowed() and button == 1 and pointIn(speedButton, x, y) then
